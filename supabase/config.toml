@@ -1,4 +1,4 @@
-project_id = "sdberrkfwoozezletfuq"
+project_id = "planiflow-local"
 
 [functions.delete-user]
 verify_jwt = true

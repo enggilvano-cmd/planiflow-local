@@ -253,7 +253,7 @@ export function UserManagement() {
       }
 
       const response = await fetch(
-        `https://sdberrkfwoozezletfuq.supabase.co/functions/v1/delete-user`,
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/delete-user`,
         {
           method: 'POST',
           headers: {
