@@ -9,6 +9,7 @@ import { AccountsHeader } from "@/components/accounts/AccountsHeader";
 import { CategoriesHeader } from "@/components/categories/CategoriesHeader";
 import { FixedTransactionsHeader } from "@/components/fixedtransactions/FixedTransactionsHeader";
 import { AnalyticsHeader } from "@/components/analytics/AnalyticsHeader";
+import { requestAnalyticsPdfExport } from "@/lib/analytics/exportEvent";
 
 // Lazy load componentes pesados para otimizar bundle
 const AccountsPage = lazy(() => 
@@ -776,11 +777,7 @@ const PlaniFlowApp = () => {
         ) : currentPage === 'analytics' ? (
           <AnalyticsHeader
             hasData={analyticsTransactions.length > 0}
-            onExportPDF={() => {
-              // Será chamado da página
-              const button = document.querySelector('[data-action="export-pdf"]') as HTMLButtonElement;
-              button?.click();
-            }}
+            onExportPDF={requestAnalyticsPdfExport}
           />
         ) : null
       }
