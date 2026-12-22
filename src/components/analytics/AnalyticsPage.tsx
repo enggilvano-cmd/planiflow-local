@@ -125,6 +125,13 @@ interface DotProps {
 
 const COLORS = CHART_COLORS;
 
+// Captura dos cartões para o PDF. Antes: PNG com pixelRatio 3. O jsPDF descompacta
+// cada PNG (≈22 MB por cartão) e, com ~13 cartões, estourava a memória
+// ("Array buffer allocation failed") e o PDF não era gerado. JPEG entra no PDF
+// sem descompactar; 2x numa folha A4 dá ~390 dpi.
+const PDF_CAPTURE_PIXEL_RATIO = 2;
+const PDF_CAPTURE_JPEG_QUALITY = 0.92;
+
 interface AccountChartSpec {
   key: string;
   title: string;
@@ -327,8 +334,9 @@ export default function AnalyticsPage({
         currentY += 8;
 
         // Captura dos cards de resumo
-        const dataUrl = await htmlToImage.toPng(summarySection, {
-          pixelRatio: 3,
+        const dataUrl = await htmlToImage.toJpeg(summarySection, {
+          pixelRatio: PDF_CAPTURE_PIXEL_RATIO,
+          quality: PDF_CAPTURE_JPEG_QUALITY,
           backgroundColor: "#ffffff",
           style: { color: '#0f172a' }
         });
@@ -336,7 +344,7 @@ export default function AnalyticsPage({
         const imgProps = pdf.getImageProperties(dataUrl);
         const imgHeight = (imgProps.height * contentWidth) / imgProps.width;
 
-        pdf.addImage(dataUrl, "PNG", margin, currentY, contentWidth, imgHeight);
+        pdf.addImage(dataUrl, "JPEG", margin, currentY, contentWidth, imgHeight);
         currentY += imgHeight + 15;
       }
 
@@ -367,8 +375,9 @@ export default function AnalyticsPage({
         if (!card) { i++; continue; }
 
         // Captura do card atual
-        const dataUrl1 = await htmlToImage.toPng(card, {
-             pixelRatio: 3,
+        const dataUrl1 = await htmlToImage.toJpeg(card, {
+             pixelRatio: PDF_CAPTURE_PIXEL_RATIO,
+          quality: PDF_CAPTURE_JPEG_QUALITY,
              backgroundColor: "#ffffff",
              style: { color: '#0f172a' }
         });
@@ -389,8 +398,9 @@ export default function AnalyticsPage({
             const isWide2 = title2.includes("Evolução Mensal");
 
             if (!isTable1 && !isTable2 && !isWide1 && !isWide2) {
-                 const dataUrl2 = await htmlToImage.toPng(nextCard, {
-                    pixelRatio: 3,
+                 const dataUrl2 = await htmlToImage.toJpeg(nextCard, {
+                    pixelRatio: PDF_CAPTURE_PIXEL_RATIO,
+          quality: PDF_CAPTURE_JPEG_QUALITY,
                     backgroundColor: "#ffffff",
                     style: { color: '#0f172a' }
                  });
@@ -414,8 +424,8 @@ export default function AnalyticsPage({
                     currentY = 45;
                  }
 
-                 pdf.addImage(dataUrl1, "PNG", margin, currentY, colWidth, h1);
-                 pdf.addImage(dataUrl2, "PNG", margin + colWidth + gap, currentY, colWidth, h2);
+                 pdf.addImage(dataUrl1, "JPEG", margin, currentY, colWidth, h1);
+                 pdf.addImage(dataUrl2, "JPEG", margin + colWidth + gap, currentY, colWidth, h2);
 
                  currentY += maxHeight + 15;
                  i += 2;
@@ -435,7 +445,7 @@ export default function AnalyticsPage({
                 currentY = 45;
             }
 
-            pdf.addImage(dataUrl1, "PNG", margin, currentY, contentWidth, imgHeight);
+            pdf.addImage(dataUrl1, "JPEG", margin, currentY, contentWidth, imgHeight);
             currentY += imgHeight + 15;
             i++;
         }
