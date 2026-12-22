@@ -5,6 +5,7 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { offlineQueue } from '@/lib/offlineQueue';
 import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
+import { newClientId } from '@/lib/clientId';
 import { getErrorMessage } from '@/types/errors';
 import { queryKeys } from '@/lib/queryClient';
 import { toLocalDateString } from '@/lib/dateUtils';
@@ -22,11 +23,14 @@ export function useOfflineTransferMutations() {
       amount: number,
       date: Date
     ) => {
+      // Mesma chave na tentativa online e no fallback offline
+      const clientId = newClientId();
       const enqueueOfflineTransfer = async () => {
         try {
           await offlineQueue.enqueue({
             type: 'transfer',
             data: {
+              client_id: clientId,
               from_account_id: fromAccountId,
               to_account_id: toAccountId,
               amount,
@@ -68,7 +72,8 @@ export function useOfflineTransferMutations() {
             fromAccountId,
             toAccountId,
             amount,
-            date
+            date,
+            clientId
           );
           return result;
         } catch (error) {

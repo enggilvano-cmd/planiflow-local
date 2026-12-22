@@ -1,5 +1,6 @@
 import { logger } from './logger';
 import { offlineDatabase } from './offlineDatabase';
+import { newClientId } from './clientId';
 import type {
   QueuedOperationData,
   TransactionOperationData,
@@ -25,8 +26,9 @@ export interface QueuedOperation {
   id: string;
   type: 
     | 'transaction' 
-    | 'edit' 
-    | 'delete' 
+    | 'edit'
+    | 'edit_fixed_series'
+    | 'delete'
     | 'transfer' 
     | 'credit_payment' 
     | 'logout'
@@ -53,32 +55,26 @@ const STORE_NAME = 'operations-queue';
 
 class OfflineQueueManager {
   
-  // ✅ BUG FIX #3: Generate idempotent ID based on content hash
-  private generateIdempotentId(operation: Omit<QueuedOperation, 'id' | 'timestamp' | 'retries'>): string {
-    // Create deterministic ID based on operation content
-    const content = JSON.stringify({
-      type: operation.type,
-      data: operation.data,
-      // Don't include timestamp/random to make it deterministic
-    });
-    
-    // Simple hash function (for better security, use crypto.subtle.digest in production)
-    let hash = 0;
-    for (let i = 0; i < content.length; i++) {
-      const char = content.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash; // Convert to 32bit integer
+  /**
+   * ID da operação na fila.
+   * - Com client_id (chave de idempotência da ação do usuário): determinístico,
+   *   então enfileirar a MESMA ação duas vezes não duplica.
+   * - Sem client_id: único. Antes era um hash de 32 bits do conteúdo, que
+   *   descartava em silêncio operações idênticas legítimas (dois "Café R$ 5"
+   *   no mesmo dia) e podia colidir entre operações diferentes.
+   */
+  private generateOperationId(operation: Omit<QueuedOperation, 'id' | 'timestamp' | 'retries'>): string {
+    const clientId = operation.data?.client_id;
+    if (typeof clientId === 'string' && clientId.length > 0) {
+      return `${operation.type}-${clientId}`;
     }
-    
-    // Return hash as base36 string with type prefix
-    return `${operation.type}-${Math.abs(hash).toString(36)}`;
+    return `${operation.type}-${newClientId()}`;
   }
-  
+
   async enqueue(operation: Omit<QueuedOperation, 'id' | 'timestamp' | 'retries'>): Promise<void> {
     const db = await offlineDatabase.getDB();
 
-    // ✅ BUG FIX #3: Use content-based idempotent ID
-    const idempotentId = this.generateIdempotentId(operation);
+    const idempotentId = this.generateOperationId(operation);
     
     // Check if operation already exists
     const existing = await this.getOperationById(idempotentId);

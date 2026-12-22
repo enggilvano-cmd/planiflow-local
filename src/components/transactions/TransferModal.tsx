@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useSubmitGuard } from "@/hooks/useSubmitGuard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -24,7 +25,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
     amountInCents: 0,
     date: getTodayString()
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isSubmitting, run } = useSubmitGuard();
   const { toast } = useToast();
 
   // Contas de origem podem ser qualquer tipo, exceto crédito.
@@ -38,16 +39,22 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
 
   // ✅ Validação de saldo movida para o top level (fora do handler)
   const fromAccount = sourceAccounts.find(acc => acc.id === formData.fromAccountId);
-  // BUGFIX: O hook useBalanceValidation compara com account.balance que está em REAIS
-  // mas amountInCents está em CENTAVOS, então precisamos converter para reais
+  // useBalanceValidation trabalha em CENTAVOS (converte o saldo da conta internamente).
+  // Antes recebia o valor em reais para "casar" com o saldo, mas o limite seguia em
+  // centavos e o cheque especial liberava valores ~100x acima do disponível.
   const balanceValidation = useBalanceValidation({
     account: fromAccount,
-    amountInCents: formData.amountInCents / 100, // Converte centavos para reais
+    amountInCents: formData.amountInCents,
     transactionType: 'expense',
   });
 
+  // Trava imediata (useSubmitGuard): dois cliques/Enter no mesmo instante não enviam duas vezes
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    await run(() => submit());
+  };
+
+  const submit = async () => {
 
     // Validação Zod - ajustar nomes dos campos para corresponder ao schema
     const validationResult = transferSchema.safeParse({
@@ -99,8 +106,6 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
         return;
       }
     }
-
-    setIsSubmitting(true);
     try {
       // formData.amountInCents está em CENTAVOS (do CurrencyInput)
       // Converter para REAIS antes de enviar para a API
@@ -140,8 +145,6 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
         description: getErrorMessage(error) || "Não foi possível realizar a transferência. Tente novamente.",
         variant: "destructive",
       });
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

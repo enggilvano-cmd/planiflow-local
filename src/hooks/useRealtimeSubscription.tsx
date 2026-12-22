@@ -3,101 +3,61 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useQueryInvalidation } from '@/hooks/useQueryInvalidation';
 import { logger } from '@/lib/logger';
-import { globalResourceManager } from '@/lib/globalResourceManager';
+import { createRealtimeCoalescer, type RealtimeTable } from '@/lib/realtimeCoalescer';
 
 export function useRealtimeSubscription() {
-  const { invalidateTransactions, invalidateAccounts, invalidateCategories, helper } = useQueryInvalidation();
+  const { invalidateTransactions, invalidateCategories } = useQueryInvalidation();
   const { user } = useAuth();
 
   useEffect(() => {
     if (!user) {return;}
 
     logger.info('Setting up realtime subscriptions for user:', user.id);
-    
-    // ✅ BUG FIX #2: Track resources for proper cleanup with global manager
-    const timerIds: string[] = [];
-    const listenerIds: string[] = [];
 
-    const channel = supabase
-      .channel('db-changes')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'transactions',
-        },
-        (payload) => {
-          logger.info('Realtime update received for transactions:', payload);
-          invalidateTransactions();
-          invalidateAccounts();
-          
-          // Retry de segurança após 500ms para garantir consistência
-          const timer1 = setTimeout(() => {
-            invalidateTransactions();
-            invalidateAccounts();
-          }, 500);
-          const timer1Id = globalResourceManager.registerTimeout(timer1, 'Realtime transactions retry');
-          timerIds.push(timer1Id);
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'accounts',
-        },
-        (payload) => {
-          logger.info('Realtime update received for accounts:', payload);
-          invalidateAccounts();
-          invalidateTransactions();
-          
-          const timer2 = setTimeout(() => {
-            invalidateAccounts();
-            invalidateTransactions();
-          }, 500);
-          const timer2Id = globalResourceManager.registerTimeout(timer2, 'Realtime accounts retry');
-          timerIds.push(timer2Id);
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'categories',
-        },
-        (payload) => {
-          logger.info('Realtime update received for categories:', payload);
-          invalidateCategories();
-          invalidateTransactions();
-        }
-      )
+    // Eventos são agrupados: uma rajada (ex.: editar série fixa de 24 meses)
+    // vira UMA recarga do que está em tela. Antes: 2 recargas por evento
+    // (imediata + "retry de segurança" de 500 ms), dezenas por operação em lote.
+    const coalescer = createRealtimeCoalescer((tables) => {
+      logger.info('Realtime: aplicando mudanças agrupadas', [...tables]);
+      // invalidateTransactions já inclui as contas (saldos); categorias e contas
+      // também mudam nomes/cores exibidos junto das transações.
+      void invalidateTransactions();
+      if (tables.has('categories')) {
+        void invalidateCategories();
+      }
+    });
+
+    const onChange = (table: RealtimeTable) => () => coalescer.push(table);
+    // INSERT/UPDATE filtrados por usuário no próprio canal (o servidor nem
+    // envia eventos de outras contas). DELETE NÃO aceita filtro no Supabase
+    // Realtime (a linha apagada só traz a chave): com filtro, exclusões feitas
+    // em outro aparelho deixariam de atualizar a tela — então fica sem filtro.
+    const filter = `user_id=eq.${user.id}`;
+    const tables: RealtimeTable[] = ['transactions', 'accounts', 'categories'];
+
+    let channel = supabase.channel('db-changes');
+    for (const table of tables) {
+      channel = channel
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter }, onChange(table))
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter }, onChange(table))
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table }, onChange(table));
+    }
+    channel
       // (lançamentos fixos ficam na própria tabela transactions — não existe
       // tabela fixed_transactions; escutá-la podia derrubar o canal inteiro)
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
-            logger.info('Successfully subscribed to realtime changes');
+          logger.info('Successfully subscribed to realtime changes');
         } else if (status === 'CHANNEL_ERROR') {
-            logger.error('Failed to subscribe to realtime changes');
+          logger.error('Failed to subscribe to realtime changes');
         }
       });
 
     return () => {
       logger.info('Cleaning up realtime subscriptions');
-      
-      // ✅ BUG FIX #2: Complete cleanup to prevent memory leaks using global manager
-      // Clear all registered timers
-      timerIds.forEach(id => globalResourceManager.unregister(id));
-      
-      // Clear all registered listeners
-      listenerIds.forEach(id => globalResourceManager.unregister(id));
-      
-      // Remove channel and all its listeners
-      supabase.removeChannel(channel);
-      
+      coalescer.cancel();
+      void supabase.removeChannel(channel);
       logger.info('Realtime subscription cleanup complete');
     };
-  }, [user, invalidateTransactions, invalidateAccounts, invalidateCategories]);
+  }, [user, invalidateTransactions, invalidateCategories]);
 }

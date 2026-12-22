@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { z } from 'https://deno.land/x/zod@v3.22.4/mod.ts';
+import { parseClientId, InvalidClientIdError } from '../_shared/idempotency.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -69,8 +70,21 @@ Deno.serve(async (req) => {
     const transaction = validation.data;
     console.log('Validated transaction:', JSON.stringify(transaction));
 
-    // Usar função PL/pgSQL atômica
-    const { data: result, error: functionError } = await supabaseClient.rpc('atomic_create_transaction', {
+    let clientId: string | null;
+    try {
+      clientId = parseClientId(body.client_id, body.transaction?.client_id);
+    } catch (e) {
+      if (e instanceof InvalidClientIdError) {
+        return new Response(JSON.stringify({ error: e.message, success: false }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      throw e;
+    }
+
+    // Usar função PL/pgSQL atômica (versão idempotente quando o app envia client_id)
+    const { data: result, error: functionError } = await supabaseClient.rpc(
+      clientId ? 'atomic_create_transaction_idem' : 'atomic_create_transaction', {
+      ...(clientId ? { p_client_id: clientId } : {}),
       p_user_id: user.id,
       p_description: transaction.description,
       p_amount: transaction.amount,
@@ -137,6 +151,7 @@ Deno.serve(async (req) => {
         },
         balance: record.new_balance,
         success: true,
+        replayed: record.replayed === true,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

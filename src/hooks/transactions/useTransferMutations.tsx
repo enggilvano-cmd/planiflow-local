@@ -8,6 +8,7 @@ import { logger } from '@/lib/logger';
 import { queryKeys } from '@/lib/queryClient';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { toLocalDateString } from '@/lib/dateUtils';
+import { newClientId, isMissingRpc } from '@/lib/clientId';
 
 export function useTransferMutations() {
   const { user } = useAuth();
@@ -19,7 +20,8 @@ export function useTransferMutations() {
     fromAccountId: string,
     toAccountId: string,
     amount: number,
-    date: Date
+    date: Date,
+    clientId: string = newClientId()
   ) => {
     if (!user) {throw new Error('Usuário não autenticado');}
 
@@ -28,8 +30,7 @@ export function useTransferMutations() {
       const toAccount = accounts.find((acc) => acc.id === toAccountId);
       if (!fromAccount || !toAccount) {throw new Error('Contas não encontradas');}
 
-      // Chamada direta RPC para evitar problemas com Edge Function
-      const { data, error } = await supabase.rpc('atomic_create_transfer', {
+      const transferArgs = {
         p_user_id: user.id,
         p_from_account_id: fromAccountId,
         p_to_account_id: toAccountId,
@@ -38,7 +39,14 @@ export function useTransferMutations() {
         p_outgoing_description: `Transferência para ${toAccount.name}`,
         p_incoming_description: `Transferência de ${fromAccount.name}`,
         p_status: 'completed',
-      });
+      };
+
+      // Chamada direta RPC (versão idempotente; cai para a antiga se a migração não foi aplicada)
+      let { data, error } = await supabase.rpc('atomic_create_transfer_idem', { ...transferArgs, p_client_id: clientId });
+      if (isMissingRpc(error)) {
+        logger.warn('atomic_create_transfer_idem indisponível no servidor; usando versão não idempotente');
+        ({ data, error } = await supabase.rpc('atomic_create_transfer', transferArgs));
+      }
 
       if (error) {throw error;}
 

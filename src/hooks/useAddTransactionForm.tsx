@@ -1,4 +1,6 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useSubmitGuard } from "@/hooks/useSubmitGuard";
+import { newClientId } from "@/lib/clientId";
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
 import { trackUserAction, setSentryContext } from "@/lib/sentry";
@@ -67,7 +69,10 @@ export function useAddTransactionForm({
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [manualStatusChange, setManualStatusChange] = useState(false);
   const [manualInvoiceMonthChange, setManualInvoiceMonthChange] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitGuard = useSubmitGuard();
+  // Uma chave de idempotência por formulário aberto: tentar de novo após um erro
+  // ambíguo (ex.: rede caiu depois de gravar) não duplica o lançamento
+  const clientIdRef = useRef(newClientId());
 
   // Reset form quando o modal abre ou fecha
   useEffect(() => {
@@ -82,7 +87,7 @@ export function useAddTransactionForm({
       setValidationErrors({});
       setManualStatusChange(false);
       setManualInvoiceMonthChange(false);
-      setIsSubmitting(false);  // ⚠️ Reset isSubmitting ao abrir modal
+      clientIdRef.current = newClientId();
     } else {
       // Cleanup: Reseta o formulário APÓS modal fechar (evita flash visual)
       const timer = setTimeout(() => {
@@ -93,7 +98,6 @@ export function useAddTransactionForm({
         });
         setCustomInstallments("");
         setValidationErrors({});
-        setIsSubmitting(false);  // ⚠️ Reset isSubmitting ao fechar modal
       }, 200); // Aguarda animação de fechamento
       return () => clearTimeout(timer);
     }
@@ -168,13 +172,10 @@ export function useAddTransactionForm({
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // ⚠️ CRÍTICO: Evitar submissões duplicadas ao clicar múltiplas vezes
-    if (isSubmitting) {
-      return;
-    }
-    
-    setIsSubmitting(true);
+
+    // Trava imediata (ref): dois cliques no mesmo instante não passam os dois.
+    // Liberada sempre ao final, inclusive nos retornos de validação.
+    await submitGuard.run(async () => {
     setValidationErrors({});
 
     // Validação com Zod
@@ -212,9 +213,6 @@ export function useAddTransactionForm({
         });
         
         logger.error("Validation errors:", errors);
-        
-        // ✅ Resetar isSubmitting em caso de erro de validação
-        setIsSubmitting(false);
         return;
       }
     }
@@ -230,9 +228,6 @@ export function useAddTransactionForm({
         description: "Número de parcelas deve estar entre 2 e 360",
         variant: "destructive",
       });
-      
-      // ✅ Resetar isSubmitting em caso de erro de validação
-      setIsSubmitting(false);
       return;
     }
 
@@ -242,9 +237,6 @@ export function useAddTransactionForm({
         description: "Conta não encontrada",
         variant: "destructive",
       });
-      
-      // ✅ Resetar isSubmitting em caso de erro de validação
-      setIsSubmitting(false);
       return;
     }
 
@@ -264,13 +256,10 @@ export function useAddTransactionForm({
         categoryId: formData.category_id,
       });
 
-      // ✅ Fechar modal IMEDIATAMENTE para melhor UX
-      onClose();
-      
-      // ✅ Resetar isSubmitting
-      setIsSubmitting(false);
-      
-      // Processar transação em background (não bloqueia o fechamento do modal)
+      // O modal fica aberto (botão "Adicionando...") até a resposta. Antes fechava
+      // ANTES de enviar e o efeito de fechamento apagava o formulário: num erro, o
+      // usuário perdia tudo o que tinha digitado. No modo offline a resposta é
+      // imediata (só enfileira).
       if (isInstallment) {
         await handleInstallmentTransaction(installments);
       } else if (formData.isFixed) {
@@ -284,23 +273,27 @@ export function useAddTransactionForm({
         isInstallment,
         installmentCount: isInstallment ? installments : undefined,
       });
+
+      // Sucesso: nova chave para o próximo lançamento e fecha (o efeito limpa o formulário)
+      clientIdRef.current = newClientId();
+      onClose();
     } catch (error: unknown) {
+      // Erro: o modal continua aberto COM os dados; o usuário corrige ou tenta de novo
+      // (a mesma chave de idempotência evita duplicar se o envio anterior chegou a gravar)
       logger.error("Error creating transaction(s):", error);
       trackUserAction('Transaction Create Failed', 'transaction', {
         type: formData.type,
         error: getErrorMessage(error),
       });
       
-      // ✅ Resetar isSubmitting em caso de erro
-      setIsSubmitting(false);
-      
       toast({
-        title: "Erro",
-        description: getErrorMessage(error) || "Erro ao criar transação",
+        title: "Não foi possível salvar",
+        description: `${getErrorMessage(error) || "Erro ao criar transação"}. Seus dados foram mantidos.`,
         variant: "destructive",
       });
     }
-  }, [formData, customInstallments, selectedAccount, toast, onClose, isSubmitting]);
+    });
+  }, [formData, customInstallments, selectedAccount, toast, onClose, submitGuard]);
 
   const handleInstallmentTransaction = async (installments: number) => {
     if (!onAddInstallmentTransactions) {
@@ -414,60 +407,50 @@ export function useAddTransactionForm({
     });
   };
 
+  // Falhas são LANÇADAS: o handleSubmit mantém o modal aberto com os dados e
+  // mostra o motivo. Antes cada erro era só avisado e a função retornava
+  // normalmente — o fluxo principal registrava sucesso.
   const handleFixedTransaction = useCallback(async () => {
-    try {
-      const { data, error } = await supabase.functions.invoke('atomic-create-fixed', {
-        body: {
-          description: formData.description,
-          amount: formData.amount / 100,
-          date: formData.date,
-          type: formData.type,
-          category_id: formData.category_id,
-          account_id: formData.account_id,
-          status: formData.status,
-        },
-      });
+    const { data, error } = await supabase.functions.invoke('atomic-create-fixed', {
+      body: {
+        client_id: clientIdRef.current, // idempotência: tentar de novo não cria outra série
+        description: formData.description,
+        amount: formData.amount / 100,
+        date: formData.date,
+        type: formData.type,
+        category_id: formData.category_id || null,
+        account_id: formData.account_id,
+        status: formData.status,
+      },
+    });
 
-      if (error) {
-        logger.error('Failed to create fixed transaction:', error);
-        toast({
-          title: 'Erro',
-          description: error.message || 'Erro ao criar transação fixa',
-          variant: 'destructive',
-        });
-        return;
+    if (error) {
+      logger.error('Failed to create fixed transaction:', error);
+      let message = error.message || 'Erro ao criar transação fixa';
+      try {
+        const body = await (error as { context?: { json?: () => Promise<{ error?: string; details?: string }> } }).context?.json?.();
+        message = body?.details || body?.error || message;
+      } catch {
+        // corpo da resposta indisponível: mantém a mensagem genérica
       }
-
-      const result = Array.isArray(data) ? data[0] : data;
-
-      if (!result?.success) {
-        toast({
-          title: 'Erro',
-          description: result?.error || 'Erro ao criar transação fixa',
-          variant: 'destructive',
-        });
-        return;
-      }
-
-      toast({
-        title: 'Sucesso',
-        description: `Transação fixa criada com ${result.created_count} ocorrências`,
-      });
-
-      // ✅ P2-1 FIX: Usar hook centralizado para invalidação
-      // Fire and forget para não bloquear UI
-      invalidateTransactions().catch(console.error);
-      onSuccess?.();
-      onClose();
-    } catch (error: unknown) {
-      logger.error('Unexpected error creating fixed transaction:', error);
-      toast({
-        title: 'Erro',
-        description: getErrorMessage(error) || 'Erro inesperado ao criar transação fixa',
-        variant: 'destructive',
-      });
+      throw new Error(message);
     }
-  }, [formData, onClose, onSuccess, invalidateTransactions, toast]);
+
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result?.success) {
+      throw new Error(result?.error || 'Erro ao criar transação fixa');
+    }
+
+    toast({
+      title: 'Sucesso',
+      description: `Transação fixa criada com ${result.created_count} ocorrências`,
+    });
+
+    // ✅ P2-1 FIX: Usar hook centralizado para invalidação
+    // Fire and forget para não bloquear UI
+    invalidateTransactions().catch(console.error);
+    onSuccess?.();
+  }, [formData, onSuccess, invalidateTransactions, toast]);
 
   const handleSingleTransaction = async () => {
     // Transação simples
@@ -483,6 +466,7 @@ export function useAddTransactionForm({
       status: formData.status,
       invoiceMonth: formData.invoiceMonth || undefined,
       invoiceMonthOverridden: manualInvoiceMonthChange,
+      clientId: clientIdRef.current, // idempotência entre tentativas do mesmo formulário
     };
 
     await onAddTransaction(transactionPayload);
@@ -509,6 +493,6 @@ export function useAddTransactionForm({
     handleSubmit,
     setManualStatusChange,
     setManualInvoiceMonthChange,
-    isSubmitting,  // ⚠️ Exportar state de submissão
+    isSubmitting: submitGuard.isSubmitting,
   };
 }

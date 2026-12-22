@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState, useEffect, createContext, useContext } from 'react';
+import { useState, useEffect, useRef, createContext, useContext } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -8,6 +8,19 @@ import { setSentryUser, trackUserAction, setSentryContext } from '@/lib/sentry';
 import { getErrorMessage } from '@/types/errors';
 import { getTabSynchronizer } from '@/lib/tabSync';
 import { globalResourceManager } from '@/lib/globalResourceManager';
+import { saveCachedProfile, loadCachedProfile, clearCachedProfiles, isNetworkError } from '@/lib/profileCache';
+
+/**
+ * Estado do carregamento do perfil (separado de `loading`, que só indica que a
+ * sessão já foi verificada). Antes não havia como distinguir "carregando" de
+ * "falhou" e o ProtectedRoute devolvia `null`: tela em branco para sempre.
+ */
+export type ProfileStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
+
+type FetchProfileResult =
+  | { status: 'ready'; profile: Profile }
+  | { status: 'missing' }
+  | { status: 'error'; message: string };
 
 interface Profile {
   id: string;
@@ -31,6 +44,11 @@ interface AuthContextType {
   session: Session | null;
   profile: Profile | null;
   loading: boolean;
+  profileStatus: ProfileStatus;
+  profileError: string | null;
+  /** true quando o perfil exibido veio do cache local (app aberto offline) */
+  profileFromCache: boolean;
+  retryProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: SupabaseAuthError | null }>;
   signUp: (email: string, password: string, fullName: string, whatsapp?: string) => Promise<{ error: SupabaseAuthError | null }>;
   signOut: () => Promise<{ error: SupabaseAuthError | null }>;
@@ -50,12 +68,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileStatus, setProfileStatus] = useState<ProfileStatus>('idle');
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileFromCache, setProfileFromCache] = useState(false);
   const { toast } = useToast();
 
-  const fetchProfile = async (userId: string) => {
+  // Espelho síncrono do perfil atual (os handlers de auth são closures antigas)
+  const profileRef = useRef<Profile | null>(null);
+  // Evita buscas duplicadas simultâneas (getSession + INITIAL_SESSION)
+  const inflightProfile = useRef<{ userId: string; promise: Promise<void> } | null>(null);
+  const mountedRef = useRef(true);
+
+  const fetchProfile = async (userId: string): Promise<FetchProfileResult> => {
     try {
       logger.debug('Fetching profile for user:', userId);
-      
+
       // Fetch profile data
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
@@ -65,18 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (profileError) {
         logger.error('Error fetching profile:', profileError);
-        toast({
-          title: "Erro",
-          description: "Não foi possível carregar o perfil do usuário.",
-          variant: "destructive",
-        });
-        return null; // CRITICAL: Return null to signal failure
+        return { status: 'error', message: profileError.message };
       }
 
       if (!profileData) {
-        return null; // CRITICAL: Return null if no profile
+        return { status: 'missing' };
       }
-      
+
       // Fetch user role from user_roles table (security best practice)
       const { data: rolesData, error: rolesError } = await supabase
         .from('user_roles')
@@ -84,7 +106,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq('user_id', userId);
 
       if (rolesError) {
+        // Antes seguia como 'user': admin perdia o painel e trial expirado
+        // passava a ser tratado como ativo. Agora é falha de carregamento.
         logger.error('Error fetching user roles:', rolesError);
+        return { status: 'error', message: rolesError.message };
       }
 
       // Determine highest priority role
@@ -108,24 +133,105 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         subscription_expires_at: profileData.subscription_expires_at ?? undefined,
       };
       
-      return enrichedProfile; // CRITICAL: Return profile data
+      return { status: 'ready', profile: enrichedProfile };
     } catch (error: unknown) {
       logger.error('Error fetching profile:', error);
-      toast({
-        title: "Erro",
-        description: getErrorMessage(error) || "Erro inesperado ao carregar perfil.",
-        variant: "destructive",
-      });
-      return null; // CRITICAL: Return null on error
+      return { status: 'error', message: getErrorMessage(error) || 'Erro inesperado ao carregar perfil.' };
     }
+  };
+
+  const applyProfile = (next: Profile, fromCache: boolean) => {
+    profileRef.current = next;
+    setProfile(next);
+    setProfileFromCache(fromCache);
+    setProfileStatus('ready');
+    setProfileError(null);
+    setSentryUser({
+      id: next.user_id,
+      email: next.email,
+      username: next.full_name || next.email,
+      role: next.role,
+    });
+  };
+
+  const resetProfile = () => {
+    profileRef.current = null;
+    inflightProfile.current = null;
+    setProfile(null);
+    setProfileFromCache(false);
+    setProfileStatus('idle');
+    setProfileError(null);
+  };
+
+  /**
+   * Carrega o perfil e decide o estado da tela:
+   * - sucesso: 'ready' (e atualiza o cache local)
+   * - já havia perfil deste usuário (refresh em segundo plano, ex.: renovação do
+   *   token): uma falha MANTÉM o perfil atual — não derruba a tela
+   * - falha de rede sem perfil: usa o cache local (app aberto offline)
+   * - demais falhas: 'error' (tela com "Tentar novamente"); sem linha: 'missing'
+   */
+  const loadProfile = (targetUser: User): Promise<void> => {
+    if (inflightProfile.current?.userId === targetUser.id) {
+      return inflightProfile.current.promise;
+    }
+    const hadProfile = profileRef.current?.user_id === targetUser.id;
+    if (!hadProfile) {
+      setProfileStatus('loading');
+      setProfileError(null);
+    }
+
+    const promise = (async () => {
+      const result = await fetchProfile(targetUser.id);
+      if (!mountedRef.current) {return;}
+
+      if (result.status === 'ready') {
+        applyProfile(result.profile, false);
+        saveCachedProfile(result.profile);
+        return;
+      }
+      if (hadProfile) {
+        logger.warn('Atualização do perfil em segundo plano falhou; mantendo o atual', result);
+        return;
+      }
+      if (result.status === 'error') {
+        const cached = isNetworkError(result.message) ? loadCachedProfile<Profile>(targetUser.id) : null;
+        if (cached) {
+          logger.warn('Sem conexão: usando perfil do cache local');
+          applyProfile(cached, true);
+          return;
+        }
+        setProfileStatus('error');
+        setProfileError(result.message);
+        return;
+      }
+      setProfileStatus('missing');
+    })().finally(() => {
+      if (inflightProfile.current?.promise === promise) {inflightProfile.current = null;}
+    });
+
+    inflightProfile.current = { userId: targetUser.id, promise };
+    return promise;
+  };
+
+  const retryProfile = async () => {
+    if (!user) {return;}
+    await loadProfile(user);
   };
 
   const refreshProfile = async () => {
     if (!user) {return;}
 
-    const profileData = await fetchProfile(user.id);
-    if (profileData) {
-      setProfile(profileData);
+    const result = await fetchProfile(user.id);
+    if (result.status === 'ready') {
+      applyProfile(result.profile, false);
+      saveCachedProfile(result.profile);
+    } else {
+      toast({
+        title: "Erro",
+        description: "Não foi possível atualizar o perfil do usuário.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -218,7 +324,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     
     // CRITICAL: Flag to track if component is still mounted (prevents race conditions)
     let isMounted = true;
-    
+    mountedRef.current = true;
+
     // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
@@ -234,23 +341,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Execute profile operations sequentially to avoid race conditions
           (async () => {
             try {
-              const profileData = await fetchProfile(session.user.id);
-              
-              // CRITICAL: Check if mounted before state update
-              if (!isMounted) {return;}
-              
-              if (profileData) {
-                setProfile(profileData);
-                
-                // Set Sentry user context
-                setSentryUser({
-                  id: profileData.user_id,
-                  email: profileData.email,
-                  username: profileData.full_name || profileData.email,
-                  role: profileData.role,
-                });
-              }
-              
+              // loadProfile define profileStatus (o ProtectedRoute mostra
+              // carregando/erro em vez de tela em branco) e não derruba a
+              // tela quando um refresh em segundo plano (TOKEN_REFRESHED) falha
+              await loadProfile(session.user);
+
               // CRITICAL: Check again before continuing
               if (!isMounted) {return;}
               
@@ -273,7 +368,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
           })();
         } else {
-          setProfile(null);
+          resetProfile();
+          clearCachedProfiles(); // perfil em cache não sobrevive ao logout
           setSentryUser(null); // Clear Sentry user context on sign out
         }
         
@@ -296,23 +392,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       
       if (session?.user) {
         try {
-          const profileData = await fetchProfile(session.user.id);
-          
-          // CRITICAL: Check if mounted before state update
-          if (!isMounted) {return;}
-          
-          if (profileData) {
-            setProfile(profileData);
-            
-            // Set Sentry user context
-            setSentryUser({
-              id: profileData.user_id,
-              email: profileData.email,
-              username: profileData.full_name || profileData.email,
-              role: profileData.role,
-            });
-          }
-          
+          await loadProfile(session.user);
+
           if (!isMounted) {return;}
           
           await syncProfileEmail(session.user.id, session.user.email);
@@ -332,6 +413,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // CRITICAL: Cleanup function to prevent race conditions
     return () => {
       isMounted = false;
+      mountedRef.current = false;
       subscription.unsubscribe();
     };
   }, []);
@@ -345,7 +427,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logger.info('Logout detected from another tab, signing out locally');
         setSession(null);
         setUser(null);
-        setProfile(null);
+        resetProfile();
+        clearCachedProfiles();
         setSentryUser(null);
       });
 
@@ -603,6 +686,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         profile,
         loading,
+        profileStatus,
+        profileError,
+        profileFromCache,
+        retryProfile,
         signIn,
         signUp,
         signOut,

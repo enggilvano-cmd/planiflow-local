@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useSubmitGuard } from "@/hooks/useSubmitGuard";
 import {
   Dialog,
   DialogContent,
@@ -53,7 +54,7 @@ export function CreditPaymentModal({
     paymentType: "invoice" as "invoice" | "total_balance" | "partial",
     date: getTodayString(),
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isSubmitting, run } = useSubmitGuard();
   const { toast } = useToast();
   const { accounts: allAccounts = [] } = useAccounts();
   
@@ -70,11 +71,12 @@ export function CreditPaymentModal({
     [allAccounts, formData.bankAccountId]
   );
 
-  // BUGFIX: O hook useBalanceValidation compara com account.balance que está em REAIS
-  // mas amountInCents está em CENTAVOS, então precisamos converter para reais
+  // useBalanceValidation trabalha em CENTAVOS (converte o saldo da conta internamente).
+  // Antes recebia o valor em reais para "casar" com o saldo, mas o limite seguia em
+  // centavos e o cheque especial liberava valores ~100x acima do disponível.
   const balanceValidation = useBalanceValidation({
     account: selectedBankAccount,
-    amountInCents: formData.amountInCents / 100, // Converte centavos para reais
+    amountInCents: formData.amountInCents,
     transactionType: 'expense',
   });
 
@@ -106,8 +108,13 @@ export function CreditPaymentModal({
     }
   }, [open, invoiceValueNorm, totalDebtNorm]); 
 
+  // Trava imediata (useSubmitGuard): dois cliques/Enter no mesmo instante não enviam duas vezes
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    await run(() => submit());
+  };
+
+  const submit = async () => {
     
     if (!creditAccount) {return;}
     
@@ -162,8 +169,6 @@ export function CreditPaymentModal({
       });
       return;
     }
-
-    setIsSubmitting(true);
     try {
       await onPayment({
         creditCardAccountId: creditAccount.id,
@@ -186,8 +191,6 @@ export function CreditPaymentModal({
         description: `Falha ao processar o pagamento. ${error instanceof Error ? error.message : ''}`,
         variant: "destructive"
       });
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

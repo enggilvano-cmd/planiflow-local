@@ -8,6 +8,7 @@ import type { Account, Transaction } from '@/types';
 import { logger } from '@/lib/logger';
 import { queryKeys } from '@/lib/queryClient';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { newClientId } from '@/lib/clientId';
 
 export function useCreditPaymentMutations() {
   const { user } = useAuth();
@@ -21,12 +22,15 @@ export function useCreditPaymentMutations() {
     amount,
     paymentDate,
     invoiceMonth,
+    clientId,
   }: {
     creditCardAccountId: string;
     debitAccountId: string;
     amount: number;
     paymentDate: string;
     invoiceMonth?: string;
+    /** Chave de idempotência (ver src/lib/clientId.ts) */
+    clientId?: string;
   }): Promise<{ creditAccount: Account; bankAccount: Account }> => {
     if (!user) {throw new Error('Usuário não autenticado');}
 
@@ -40,6 +44,7 @@ export function useCreditPaymentMutations() {
 
       const { data, error } = await supabase.functions.invoke('atomic-pay-bill', {
         body: {
+          client_id: clientId ?? newClientId(),
           credit_account_id: creditCardAccountId,
           debit_account_id: debitAccountId,
           amount: Math.abs(amount),

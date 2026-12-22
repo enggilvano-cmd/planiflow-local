@@ -120,7 +120,10 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
-    componentTagger(),
+    // Só no desenvolvimento (padrão do template Lovable). Na versão instalada o
+    // plugin já não faz nada fora do sandbox da Lovable (LOVABLE_DEV_SERVER),
+    // mas fica explícito que ele não participa do build de produção.
+    mode === 'development' && componentTagger(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],

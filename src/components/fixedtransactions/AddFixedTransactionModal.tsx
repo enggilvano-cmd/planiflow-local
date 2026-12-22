@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useSubmitGuard } from "@/hooks/useSubmitGuard";
 import {
   Dialog,
   DialogContent,
@@ -42,7 +43,7 @@ interface FixedTransactionInput {
 interface AddFixedTransactionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddTransaction: (transaction: FixedTransactionInput) => void;
+  onAddTransaction: (transaction: FixedTransactionInput) => void | Promise<void>;
   accounts: Account[];
 }
 
@@ -63,7 +64,7 @@ export function AddFixedTransactionModal({
     is_provision: false,
   });
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isSubmitting, run } = useSubmitGuard();
   const { toast } = useToast();
   const { categories } = useCategories();
 
@@ -92,13 +93,13 @@ export function AddFixedTransactionModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // ⚠️ CRÍTICO: Evitar submissões duplicadas
-    if (isSubmitting) {
-      return;
-    }
-    
-    setIsSubmitting(true);
+    void run(() => submit());
+  };
+
+  // Executado sob a trava de useSubmitGuard: liberada só quando a criação
+  // TERMINA. Antes a trava era liberada logo após disparar a criação (sem
+  // esperar) e um clique duplo criava duas séries de 12+ meses.
+  const submit = async () => {
     const errors: Record<string, string> = {};
 
     if (!formData.description.trim()) {
@@ -134,16 +135,16 @@ export function AddFixedTransactionModal({
         description: "Por favor, corrija os erros no formulário.",
         variant: "destructive",
       });
-      setIsSubmitting(false);
       return;
     }
 
-    try {
+    {
       // formData.amount está em CENTAVOS (do CurrencyInput)
       // Converter para REAIS antes de enviar
       const amountInReais = formData.amount / 100;
-      
-      onAddTransaction({
+
+      // O pai fecha o modal no sucesso; num erro avisa e o modal fica aberto
+      await onAddTransaction({
         description: formData.description,
         amount: amountInReais,
         date: formData.date,
@@ -154,9 +155,6 @@ export function AddFixedTransactionModal({
         is_fixed: true,
         is_provision: formData.is_provision,
       });
-    } finally {
-      // ⚠️ CRÍTICO: Sempre resetar isSubmitting
-      setIsSubmitting(false);
     }
   };
 

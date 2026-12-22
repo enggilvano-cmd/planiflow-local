@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { parseClientId, InvalidClientIdError } from '../_shared/idempotency.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -61,10 +62,22 @@ Deno.serve(async (req) => {
       type: typeof amountValue
     });
 
-    // Call atomic SQL function
+    let clientId: string | null;
+    try {
+      clientId = parseClientId(body.client_id);
+    } catch (e) {
+      if (e instanceof InvalidClientIdError) {
+        return new Response(JSON.stringify({ error: e.message, success: false }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      throw e;
+    }
+
+    // Call atomic SQL function (versão idempotente quando o app envia client_id)
     const { data, error } = await supabaseClient.rpc(
-      'atomic_create_fixed_transaction',
+      clientId ? 'atomic_create_fixed_transaction_idem' : 'atomic_create_fixed_transaction',
       {
+        ...(clientId ? { p_client_id: clientId } : {}),
         p_user_id: user.id,
         p_description: body.description,
         p_amount: amountValue,
@@ -116,6 +129,7 @@ Deno.serve(async (req) => {
         success: true,
         created_count: result.created_count,
         parent_id: result.parent_id,
+        replayed: result.replayed === true,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

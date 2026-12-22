@@ -1,4 +1,5 @@
 import type { Account } from "@/types";
+// UNIDADES: balance e dívida em REAIS (x100 para formatCurrency); limit_amount e getAvailableBalance em CENTAVOS.
 import { formatCurrency, getAvailableBalance, getCreditCardDebt, hasCreditInFavor } from "@/lib/formatters";
 
 interface AccountBalanceDetailsProps {
@@ -24,7 +25,7 @@ export function AccountBalanceDetails({ account }: AccountBalanceDetailsProps) {
               Crédito a favor: {formatCurrency(account.balance * 100)}
             </p>
             <p>
-              Disponível: {formatCurrency(available * 100)}
+              Disponível: {formatCurrency(available)}
             </p>
           </>
         ) : (
@@ -33,13 +34,13 @@ export function AccountBalanceDetails({ account }: AccountBalanceDetailsProps) {
               Dívida: {formatCurrency(debt * 100)}
             </p>
             <p>
-              Disponível: {formatCurrency(available * 100)}
+              Disponível: {formatCurrency(available)}
             </p>
           </>
         )}
         {account.limit_amount && account.limit_amount > 0 && (
           <span className="block text-xs text-muted-foreground">
-            (Limite: {formatCurrency(account.limit_amount * 100)})
+            (Limite: {formatCurrency(account.limit_amount)})
           </span>
         )}
       </div>
@@ -49,10 +50,10 @@ export function AccountBalanceDetails({ account }: AccountBalanceDetailsProps) {
   // Outras contas
   return (
     <p className="text-sm text-muted-foreground">
-      Disponível: {formatCurrency(getAvailableBalance(account) * 100)}
+      Disponível: {formatCurrency(getAvailableBalance(account))}
       {account.limit_amount && account.limit_amount > 0 ? (
         <span className="block text-xs text-primary">
-          (Saldo: {formatCurrency(account.balance * 100)} + Limite: {formatCurrency(account.limit_amount * 100)})
+          (Saldo: {formatCurrency(account.balance * 100)} + Limite: {formatCurrency(account.limit_amount)})
         </span>
       ) : null}
     </p>

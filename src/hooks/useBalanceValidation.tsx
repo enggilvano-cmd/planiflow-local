@@ -4,6 +4,23 @@ import { formatCurrency } from '@/lib/formatters';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 
+/**
+ * UNIDADES — este módulo trabalha inteiro em CENTAVOS:
+ * - accounts.balance vem do banco em REAIS  -> convertido na entrada (withBalanceInCents)
+ * - accounts.limit_amount é guardado em CENTAVOS
+ * - transactions.amount vem do banco em REAIS -> convertido na soma dos pendentes
+ * - amountInCents e os valores de edição (newAmount/oldAmount): CENTAVOS
+ * - details.* devolvidos: CENTAVOS (prontos para formatCurrency)
+ *
+ * Antes o saldo (reais) era misturado com limite e valor (centavos): com cheque
+ * especial ou cartão, o "disponível" saía ~100x maior e valores acima do limite
+ * eram aceitos.
+ */
+function withBalanceInCents(account: Account): Account {
+  return { ...account, balance: Math.round((account.balance ?? 0) * 100) };
+}
+const reaisToCents = (value: number): number => Math.round(value * 100);
+
 export type ValidationStatus = 'success' | 'warning' | 'danger';
 
 export interface BalanceValidationResult {
@@ -35,7 +52,7 @@ interface UseBalanceValidationOptions {
  * Elimina duplicação de lógica de validação nos modais
  */
 export function useBalanceValidation({
-  account,
+  account: accountInput,
   amountInCents,
   transactionType,
   excludeTransactionId,
@@ -43,6 +60,7 @@ export function useBalanceValidation({
   existingTransactionType,
 }: UseBalanceValidationOptions): BalanceValidationResult {
   return useMemo(() => {
+    const account = accountInput ? withBalanceInCents(accountInput) : undefined;
     // Default result para conta não selecionada
     if (!account) {
       return {
@@ -213,7 +231,7 @@ export function useBalanceValidation({
       },
     };
   }, [
-    account,
+    accountInput,
     amountInCents,
     transactionType,
     excludeTransactionId,
@@ -227,10 +245,11 @@ export function useBalanceValidation({
  * Considera transações pendentes para validação precisa do limite disponível
  */
 export async function validateCreditLimitForAdd(
-  account: Account,
+  accountInput: Account,
   amountInCents: number,
   transactionType: 'income' | 'expense'
 ): Promise<BalanceValidationResult> {
+  const account = withBalanceInCents(accountInput);
   try {
     // Receitas sempre são válidas
     if (transactionType === 'income') {
@@ -296,7 +315,7 @@ export async function validateCreditLimitForAdd(
     // Calcular valores
     const limit = account.limit_amount || 0;
     const currentDebt = Math.abs(Math.min(account.balance, 0)); // Dívida atual (completed)
-    const pendingExpenses = pendingTransactions?.reduce((sum, t) => sum + Math.abs(t.amount), 0) || 0;
+    const pendingExpenses = pendingTransactions?.reduce((sum, t) => sum + reaisToCents(Math.abs(t.amount)), 0) || 0; // amount vem em REAIS
     const totalUsed = currentDebt + pendingExpenses; // Agora sem duplicação
     const available = limit - totalUsed;
 
@@ -372,7 +391,7 @@ export async function validateCreditLimitForAdd(
  * Funciona para todos os tipos de conta (credit, checking, savings, investment)
  */
 export async function validateBalanceForEdit(
-  account: Account,
+  accountInput: Account,
   newAmount: number,
   oldAmount: number,
   newType: 'income' | 'expense',
@@ -381,9 +400,9 @@ export async function validateBalanceForEdit(
   transactionStatus: 'pending' | 'completed'
 ): Promise<BalanceValidationResult> {
   // Para cartões de crédito, usar validação assíncrona com pending
-  if (account.type === 'credit') {
+  if (accountInput.type === 'credit') {
     return validateCreditLimitForEdit(
-      account,
+      accountInput, // conta como veio do banco: a função converte na entrada
       newAmount,
       oldAmount,
       newType,
@@ -392,6 +411,7 @@ export async function validateBalanceForEdit(
       transactionStatus
     );
   }
+  const account = withBalanceInCents(accountInput);
 
   // Para contas normais, validação síncrona de saldo
   try {
@@ -483,7 +503,7 @@ export async function validateBalanceForEdit(
  * Considera transações pendentes e exclui a transação sendo editada
  */
 export async function validateCreditLimitForEdit(
-  account: Account,
+  accountInput: Account,
   newAmount: number,
   oldAmount: number,
   newType: 'income' | 'expense',
@@ -491,6 +511,7 @@ export async function validateCreditLimitForEdit(
   transactionId: string,
   transactionStatus: 'pending' | 'completed'
 ): Promise<BalanceValidationResult> {
+  const account = withBalanceInCents(accountInput);
   try {
     // Calcular a diferença de impacto no limite
     let amountDifference = 0;
@@ -533,7 +554,7 @@ export async function validateCreditLimitForEdit(
     // Calcular valores
     const limit = account.limit_amount || 0;
     const currentDebt = Math.abs(Math.min(account.balance, 0));
-    const pendingExpenses = pendingTransactions?.reduce((sum, t) => sum + Math.abs(t.amount), 0) || 0;
+    const pendingExpenses = pendingTransactions?.reduce((sum, t) => sum + reaisToCents(Math.abs(t.amount)), 0) || 0; // amount vem em REAIS
     
     // Remover o valor antigo da transação se ela era completed e expense
     // (pois ela está incluída no currentDebt via account.balance)

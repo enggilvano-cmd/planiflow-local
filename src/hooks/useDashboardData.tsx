@@ -157,6 +157,7 @@ export function useDashboardData() {
             .eq('user_id', user.id)
             .gte('date', dateFrom)
             .order('date', { ascending: false })
+            .order('id', { ascending: true }) // id: desempate único (paginação estável)
             .range(page * pageSize, (page + 1) * pageSize - 1);
 
           if (error) {throw error;}

@@ -15,6 +15,7 @@ import { getErrorMessage } from '@/types/errors';
 import { notifyFixedTransactionsChange } from '@/hooks/useFixedTransactions';
 import { offlineSync } from '@/lib/offlineSync';
 import { toLocalDateString } from '@/lib/dateUtils';
+import { newClientId } from '@/lib/clientId';
 
 export function useOfflineTransactionMutations() {
   const isOnline = useOnlineStatus();
@@ -28,7 +29,10 @@ export function useOfflineTransactionMutations() {
   // quando a operação offline sincroniza — não há cálculo local.
   
   const handleAddTransaction = useCallback(
-    async (transactionData: TransactionInput) => {
+    async (input: TransactionInput) => {
+      // Mesma chave na tentativa online e no fallback offline: se a resposta
+      // online se perdeu depois de gravar, a sincronização não duplica.
+      const transactionData: TransactionInput = { ...input, clientId: input.clientId ?? newClientId() };
       if (isOnline) {
         try {
           return await onlineMutations.handleAddTransaction(transactionData);
@@ -58,6 +62,7 @@ export function useOfflineTransactionMutations() {
           type: 'transaction',
           data: {
             id: tempId, // removido no sync; usado para mapear o ID real
+            client_id: transactionData.clientId,
             description: transactionData.description,
             amount: transactionData.amount,
             date: toLocalDateString(transactionData.date),

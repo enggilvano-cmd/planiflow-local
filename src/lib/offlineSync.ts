@@ -20,6 +20,7 @@ import { getMonthsAgoUTC } from './timezone';
 import { offlineSyncRateLimiter } from './rateLimiter';
 import { toLocalDateString } from '@/lib/dateUtils';
 import type { TablesInsert } from '@/integrations/supabase/types';
+import { newClientId, isMissingRpc } from './clientId';
 
 const MAX_RETRIES = 5;
 const SYNC_MONTHS = 12; // Aligned with useTransactions.tsx (1 year history)
@@ -28,6 +29,95 @@ const SYNC_TIMEOUT = 300000; // 5 minutes timeout per sync operation
 const OPERATION_LOCK_TIMEOUT = 60000; // 1 minute timeout per individual operation
 const CIRCUIT_BREAKER_THRESHOLD = 5; // Failures before opening circuit
 const CIRCUIT_BREAKER_TIMEOUT = 60000; // 1 minute before retry
+// Cópias temporárias mais novas que isto não são varridas (podem ter sido
+// gravadas no IndexedDB um instante antes de a criação entrar na fila)
+const TEMP_RECORD_MIN_AGE_MS = 2 * 60 * 1000;
+
+/**
+ * O supabase-js NÃO lança exceção em erro HTTP/SQL: devolve `{ error }`.
+ * Toda operação da fila precisa passar por um destes asserts; caso contrário
+ * uma falha é tratada como sucesso e a operação sai da fila (perda silenciosa).
+ */
+type RecordResult = { success?: boolean; error?: string; error_message?: string; message?: string };
+
+async function assertInvokeOk(
+  response: { data: unknown; error: unknown },
+  label: string
+): Promise<RecordResult | null> {
+  if (response.error) {
+    const err = response.error as { message?: string; context?: { json?: () => Promise<unknown> } };
+    let message = err.message || 'erro desconhecido';
+    // FunctionsHttpError traz o Response em `context`; o corpo tem a mensagem real
+    try {
+      const body = (await err.context?.json?.()) as { error?: string } | undefined;
+      if (body?.error) {message = body.error;}
+    } catch {
+      // corpo não é JSON ou já foi lido - mantém a mensagem genérica
+    }
+    throw new Error(`${label}: ${message}`);
+  }
+  return assertRecordOk(response.data, label);
+}
+
+function assertRecordOk(data: unknown, label: string): RecordResult | null {
+  const record = (Array.isArray(data) ? data[0] : data) as RecordResult | null | undefined;
+  if (record && typeof record === 'object' && record.success === false) {
+    throw new Error(`${label}: ${record.error || record.error_message || record.message || 'falha sem mensagem'}`);
+  }
+  return record ?? null;
+}
+
+/**
+ * A operação depende de um registro criado offline cuja criação ainda está na
+ * fila: fica para a próxima rodada, sem contar como tentativa.
+ */
+class DeferredOperationError extends Error {}
+
+/** Falha que não se resolve tentando de novo: vai direto para "falhou". */
+class PermanentSyncError extends Error {}
+
+interface SyncContext {
+  /** ID temporário -> ID real (persistido em IndexedDB) */
+  tempIdMap: Map<string, string>;
+  /** Temporários cuja criação ainda está na fila */
+  pendingTempIds: Set<string>;
+}
+
+const CREATE_TYPES_WITH_TEMP_ID = new Set(['transaction', 'add_account', 'add_category']);
+const DELETE_TYPES = new Set(['delete', 'delete_account', 'delete_category']);
+const ID_KEY_RE = /(^id$|_id$|_ids$)/;
+const isTempIdValue = (v: unknown): v is string => typeof v === 'string' && v.startsWith(TEMP_ID_PREFIX);
+
+/**
+ * Troca, em qualquer profundidade, IDs temporários pelos reais (campos `id`,
+ * `*_id`, `*_ids`, inclusive dentro de listas como parcelas e linhas de
+ * importação). Devolve os temporários que ficaram sem correspondência.
+ */
+function resolveTempIds(node: unknown, map: Map<string, string>, unresolved: Set<string>, key = ''): unknown {
+  if (Array.isArray(node)) {
+    return node.map((item) => resolveTempIds(item, map, unresolved, key));
+  }
+  if (node && typeof node === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      out[k] = resolveTempIds(v, map, unresolved, k);
+    }
+    return out;
+  }
+  if (ID_KEY_RE.test(key) && isTempIdValue(node)) {
+    const real = map.get(node);
+    if (real) {return real;}
+    unresolved.add(node);
+  }
+  return node;
+}
+
+function assertDbOk(response: { error: unknown }, label: string): void {
+  if (response.error) {
+    const message = (response.error as { message?: string }).message || 'erro desconhecido';
+    throw new Error(`${label}: ${message}`);
+  }
+}
 
 class OfflineSyncManager {
   // ✅ BUG FIX #2: Race condition prevention - Promise-based atomic lock
@@ -217,7 +307,19 @@ class OfflineSyncManager {
 
         let successCount = 0;
         let failCount = 0;
-        const tempIdMap = new Map<string, string>(); // Map<TempID, RealID>
+        let deferredCount = 0;
+        // Mapa permanente (IndexedDB): sobrevive entre rodadas. Antes era recriado
+        // a cada rodada e edições/exclusões de registros criados offline numa
+        // rodada anterior eram descartadas como "sucesso".
+        const ctx: SyncContext = {
+          tempIdMap: await offlineDatabase.getTempIdMap(),
+          // Temporários cuja criação ainda está na fila (não falhou de vez)
+          pendingTempIds: new Set(
+            operations
+              .filter((op) => op.status !== 'failed' && CREATE_TYPES_WITH_TEMP_ID.has(op.type) && isTempIdValue(op.data?.id))
+              .map((op) => op.data.id as string)
+          ),
+        };
 
         for (const operation of operations) {
           // Check for abortion
@@ -236,7 +338,7 @@ class OfflineSyncManager {
             // Apply rate limiting to prevent overwhelming the server
             await offlineSyncRateLimiter.waitForSlot();
             
-            await this.syncOperationWithLock(operation, tempIdMap);
+            await this.syncOperationWithLock(operation, ctx);
             await offlineQueue.dequeue(operation.id);
             successCount++;
           } catch (error: unknown) {
@@ -245,11 +347,23 @@ class OfflineSyncManager {
               break;
             }
 
+            if (error instanceof DeferredOperationError) {
+              // Fica na fila sem gastar tentativa: roda depois que a criação sincronizar
+              logger.info(`Operação ${operation.type} adiada: ${error.message}`);
+              deferredCount++;
+              continue;
+            }
+
             const { message } = handleError(error);
             logger.error(`Failed to sync operation ${operation.id}: ${message}`);
             failCount++;
-            
-            if (operation.retries >= MAX_RETRIES) {
+
+            const isPermanent = error instanceof PermanentSyncError;
+            if (isPermanent || operation.retries >= MAX_RETRIES) {
+              // A criação falhou de vez: dependentes desta rodada também não terão o ID real
+              if (CREATE_TYPES_WITH_TEMP_ID.has(operation.type) && isTempIdValue(operation.data?.id)) {
+                ctx.pendingTempIds.delete(operation.data.id as string);
+              }
               // Extrair descrição da operação para mensagem mais informativa
               const description = operation.data?.description || 
                                  operation.data?.name || 
@@ -279,6 +393,7 @@ class OfflineSyncManager {
         
         if (successCount > 0) {toast.success(`${successCount} operações sincronizadas.`);}
         if (failCount > 0) {logger.warn(`${failCount} operações falharam no sync.`);}
+        if (deferredCount > 0) {logger.info(`${deferredCount} operações adiadas aguardando criações pendentes.`);}
         
         // Log rate limiter statistics
         const stats = offlineSyncRateLimiter.getStats();
@@ -289,7 +404,12 @@ class OfflineSyncManager {
         });
       }
 
-      // 2. Baixar Dados Atualizados do Servidor (Sync Down)
+      // 2. Limpar cópias temporárias órfãs (inclusive as acumuladas antes desta correção)
+      if (!this.abortController?.signal.aborted) {
+        await this.purgeOrphanTempRecords();
+      }
+
+      // 3. Baixar Dados Atualizados do Servidor (Sync Down)
       if (!this.abortController?.signal.aborted) {
         await this.syncDataFromServer();
       }
@@ -362,6 +482,8 @@ class OfflineSyncManager {
             .eq('user_id', user.id)
             .gte('date', dateFrom)
             .order('date', { ascending: false })
+            // id: desempate único — só por data, linhas do mesmo dia podiam ser puladas/repetidas entre páginas
+            .order('id', { ascending: true })
             .range(page * pageSize, (page + 1) * pageSize - 1),
           QUERY_TIMEOUT,
           `Transactions page ${page} query timed out after ${QUERY_TIMEOUT / 1000}s`
@@ -469,7 +591,7 @@ class OfflineSyncManager {
   /**
    * Sync operation with individual lock to prevent duplicate processing
    */
-  private async syncOperationWithLock(operation: QueuedOperation, tempIdMap: Map<string, string>): Promise<void> {
+  private async syncOperationWithLock(operation: QueuedOperation, ctx: SyncContext): Promise<void> {
     const lockKey = `${operation.type}-${operation.id}`;
     
     // Check if this operation is already being processed
@@ -492,7 +614,7 @@ class OfflineSyncManager {
 
     // Create the sync promise
     const syncPromise = Promise.race([
-      this.syncOperation(operation, tempIdMap),
+      this.syncOperation(operation, ctx),
       operationTimeout
     ]);
 
@@ -620,54 +742,140 @@ class OfflineSyncManager {
     return conflicts;
   }
 
-  private async syncOperation(operation: QueuedOperation, tempIdMap: Map<string, string>): Promise<void> {
+  /**
+   * Garante uma chave de idempotência para a operação, GRAVADA na fila antes
+   * do envio. Se a resposta se perder depois do COMMIT, a próxima tentativa
+   * reenvia a mesma chave e o servidor não cria outro lançamento.
+   */
+  private async ensureClientId(operation: QueuedOperation, payload: SyncPayload): Promise<string> {
+    let clientId = operation.data.client_id;
+    if (typeof clientId !== 'string' || clientId.length === 0) {
+      clientId = newClientId();
+      operation.data = { ...operation.data, client_id: clientId };
+      await offlineQueue.updateData(operation.id, operation.data);
+    }
+    payload.client_id = clientId;
+    return clientId as string;
+  }
+
+  /** Uma chave por item (parcelas, linhas de importação), gravada antes do envio. */
+  private async ensureClientIdList(operation: QueuedOperation, payload: SyncPayload, count: number): Promise<string[]> {
+    let ids = operation.data.client_ids as string[] | undefined;
+    if (!Array.isArray(ids) || ids.length !== count) {
+      ids = Array.from({ length: count }, () => newClientId());
+      operation.data = { ...operation.data, client_ids: ids };
+      await offlineQueue.updateData(operation.id, operation.data);
+    }
+    payload.client_ids = ids;
+    return ids;
+  }
+
+  /** Registra ID temporário -> real na memória da rodada E no IndexedDB. */
+  private async recordTempId(ctx: SyncContext, tempId: string | null, realId: string | undefined): Promise<void> {
+    if (!tempId || !realId) {return;}
+    ctx.tempIdMap.set(tempId, realId);
+    ctx.pendingTempIds.delete(tempId);
+    await offlineDatabase.saveTempIdMapping(tempId, realId);
+    await this.removeLocalTempCopy(tempId);
+  }
+
+  /** A versão real vem do servidor no sync-down; a cópia temporária local sai. */
+  private async removeLocalTempCopy(tempId: string): Promise<void> {
+    try {
+      await offlineDatabase.deleteLocalRecord(tempId);
+    } catch (error) {
+      // Não falha a operação (já gravada no servidor); a varredura tenta de novo
+      logger.warn(`Não foi possível remover a cópia local ${tempId}:`, error);
+    }
+  }
+
+  /**
+   * Remove cópias temporárias órfãs do cache local: as que não têm mais uma
+   * criação na fila. Roda ao fim de cada rodada, com a fila já processada.
+   */
+  private async purgeOrphanTempRecords(): Promise<void> {
+    try {
+      const remaining = await offlineQueue.getAll();
+      const keep = new Set(
+        remaining.map((op) => op.data?.id).filter((id): id is string => isTempIdValue(id))
+      );
+      const removed = await offlineDatabase.purgeTempRecords(keep, TEMP_RECORD_MIN_AGE_MS);
+      if (removed.length > 0) {
+        logger.info(`Removidas ${removed.length} cópias temporárias órfãs do cache local`, removed);
+      }
+    } catch (error) {
+      logger.warn('Falha na varredura de cópias temporárias:', error);
+    }
+  }
+
+  private async syncOperation(operation: QueuedOperation, ctx: SyncContext): Promise<void> {
     const { data: { user } } = await supabase.auth.getUser();
-    
+
     // Safety check: só logout pode ser feito sem user
     if (!user && operation.type !== 'logout') {
         throw new Error('User not authenticated for sync');
     }
 
-    const payload: SyncPayload = { ...operation.data };
-    
     // Helper para identificar ID temporário
-    const isTempId = (id: unknown): id is string => typeof id === 'string' && id.startsWith(TEMP_ID_PREFIX);
+    const isTempId = isTempIdValue;
+    const isCreate = CREATE_TYPES_WITH_TEMP_ID.has(operation.type);
 
-    // === CONFLICT DETECTION ===
-    // Check for potential conflicts before processing
-    await this.detectConflicts(operation, payload);
+    // O próprio ID temporário de uma criação (para registrar o mapeamento depois)
+    const originalTempId = isCreate && isTempId(operation.data?.id) ? (operation.data.id as string) : null;
+
+    // Criação já concluída numa rodada anterior (mapeamento gravado, mas a rodada
+    // caiu antes de tirar a operação da fila): não reenviar. Contas e categorias
+    // não têm chave de idempotência e seriam duplicadas.
+    if (originalTempId && ctx.tempIdMap.has(originalTempId)) {
+      logger.info(`Criação ${operation.type} já sincronizada antes (${originalTempId}), removendo da fila`);
+      return;
+    }
 
     // === DEPENDENCY RESOLUTION ===
-    // Resolve IDs using the map (replace temp IDs with real IDs from previous operations in this batch)
-    if (payload.id && tempIdMap.has(payload.id)) {payload.id = tempIdMap.get(payload.id);}
-    if (payload.account_id && tempIdMap.has(payload.account_id)) {payload.account_id = tempIdMap.get(payload.account_id);}
-    if (payload.category_id && tempIdMap.has(payload.category_id)) {payload.category_id = tempIdMap.get(payload.category_id);}
-    if (payload.to_account_id && tempIdMap.has(payload.to_account_id)) {payload.to_account_id = tempIdMap.get(payload.to_account_id);}
-    if (payload.transaction_id && tempIdMap.has(payload.transaction_id)) {payload.transaction_id = tempIdMap.get(payload.transaction_id);}
-    if (payload.parent_transaction_id && tempIdMap.has(payload.parent_transaction_id)) {payload.parent_transaction_id = tempIdMap.get(payload.parent_transaction_id);}
-    if (payload.p_transaction_id && tempIdMap.has(payload.p_transaction_id)) {payload.p_transaction_id = tempIdMap.get(payload.p_transaction_id);}
-    
-    // Also check inside 'updates' object for edits
-    if (payload.updates) {
-      if (payload.updates.account_id && tempIdMap.has(payload.updates.account_id)) {payload.updates.account_id = tempIdMap.get(payload.updates.account_id);}
-      if (payload.updates.category_id && tempIdMap.has(payload.updates.category_id)) {payload.updates.category_id = tempIdMap.get(payload.updates.category_id);}
+    // Cópia profunda (antes era rasa e a resolução alterava `updates` da própria fila)
+    const unresolved = new Set<string>();
+    const sourceData = { ...operation.data };
+    // O ID temporário da própria criação não é dependência (vale também para a fixa,
+    // que não entra no mapa porque a função não devolve um ID único da série)
+    if (originalTempId || (operation.type === 'add_fixed_transaction' && isTempId(sourceData.id))) {
+      delete sourceData.id;
+    }
+    const payload = resolveTempIds(sourceData, ctx.tempIdMap, unresolved) as SyncPayload;
+
+    // Campos opcionais da transferência que só identificam lançamentos locais
+    for (const optional of ['origin_transaction_id', 'destination_transaction_id']) {
+      if (isTempId(operation.data?.[optional])) {
+        unresolved.delete(operation.data[optional] as string);
+        delete payload[optional];
+      }
     }
 
-    // Capture the temp ID before deleting it (for mapping later)
-    const originalTempId = isTempId(payload.id) ? payload.id : null;
-
-    // Remove ID temporário antes de enviar ao Supabase (para que ele gere um oficial)
-    if (['transaction', 'add_account', 'add_category'].includes(operation.type)) {
-       if (isTempId(payload.id)) {
-           delete payload.id; 
-       }
+    if (unresolved.size > 0) {
+      const waiting = [...unresolved].filter((id) => ctx.pendingTempIds.has(id));
+      if (waiting.length > 0) {
+        // A criação ainda está na fila (falhou nesta rodada ou vem depois): esperar
+        throw new DeferredOperationError(`aguardando criação de ${waiting.join(', ')}`);
+      }
+      if (DELETE_TYPES.has(operation.type)) {
+        // Criação nunca chegou ao servidor e não está mais na fila: nada a excluir
+        logger.info(`Exclusão de registro que nunca foi criado no servidor (${[...unresolved].join(', ')}), concluída`);
+        return;
+      }
+      throw new PermanentSyncError(
+        `${operation.type}: depende de registro criado offline que não foi sincronizado (${[...unresolved].join(', ')})`
+      );
     }
+
+    // === CONFLICT DETECTION ===
+    // Depois da resolução, para comparar com o registro real no servidor
+    await this.detectConflicts(operation, payload);
 
     // ✅ BUG FIX #3: Timeout para RPC calls (30s por operação)
     const OPERATION_TIMEOUT = 30000;
 
     switch (operation.type) {
       case 'transaction': {
+        await this.ensureClientId(operation, payload);
         const body = { transaction: payload };
         logger.info('🔄 [SYNC] Payload:', JSON.stringify(body, null, 2));
         const response = await withTimeout(
@@ -676,60 +884,90 @@ class OfflineSyncManager {
           'Transaction function invocation timed out after 30s'
         );
         logger.info('🔄 [SYNC] Resposta:', JSON.stringify({ data: response.data, error: response.error }, null, 2));
-        
-        if (response.error) {
-          logger.error('🚨 [SYNC] Erro 400:', JSON.stringify({
-            errorDetails: response.error,
-            responseData: response.data,
-            sentPayload: body
-          }, null, 2));
-          throw response.error;
-        }
-        const { data: rpcData, error } = response;
-        
+        await assertInvokeOk(response, 'Criar transação');
+
         // Capture new ID and update map
-        const responseData = rpcData as { transaction?: { id: string } };
-        if (originalTempId && responseData?.transaction?.id) {
-            tempIdMap.set(originalTempId, responseData.transaction.id);
-        }
+        const responseData = response.data as { transaction?: { id: string } };
+        await this.recordTempId(ctx, originalTempId, responseData?.transaction?.id);
         break;
       }
 
-      case 'edit':
-        if (isTempId(payload.id) || isTempId(payload.transaction_id)) {
-             // Se ainda é temp ID aqui, significa que não foi resolvido (criação falhou ou não estava no batch)
-             logger.warn('Skipping edit for unresolved temporary ID', payload);
-             return; 
+      case 'edit': {
+        // IDs temporários já foram resolvidos (ou a operação foi adiada) acima
+        // Telas diferentes enfileiram `id` ou `transaction_id`; a função exige transaction_id
+        const editBody = { ...payload, transaction_id: payload.transaction_id ?? payload.id };
+        if (!editBody.transaction_id) {
+          throw new Error('Editar transação: operação sem ID da transação');
         }
-        await withTimeout(
-          supabase.functions.invoke('atomic-edit-transaction', { body: payload }),
-          OPERATION_TIMEOUT,
-          'Edit transaction function invocation timed out after 30s'
+        await assertInvokeOk(
+          await withTimeout(
+            supabase.functions.invoke('atomic-edit-transaction', { body: editBody }),
+            OPERATION_TIMEOUT,
+            'Edit transaction function invocation timed out after 30s'
+          ),
+          'Editar transação'
         );
         break;
+      }
 
-      case 'delete':
-        if (isTempId(payload.id) || isTempId(payload.p_transaction_id)) {
-            // Deletar algo que nem existe no servidor = sucesso imediato.
-            return;
+      case 'edit_fixed_series': {
+        // Série inteira numa única transação no servidor (principal pendente +
+        // filhas pendentes); qualquer falha desfaz tudo e a operação fica na fila
+        if (!payload.parent_id) {
+          throw new PermanentSyncError('Editar série fixa: operação sem ID da série');
         }
-        await withTimeout(
+        const seriesResponse = await withTimeout(
+          supabase.rpc('atomic_edit_fixed_series', {
+            p_user_id: user!.id,
+            p_parent_id: payload.parent_id,
+            p_updates: payload.updates ?? {},
+          }),
+          OPERATION_TIMEOUT,
+          'Edit fixed series RPC timed out after 30s'
+        );
+        assertDbOk(seriesResponse, 'Editar série fixa');
+        assertRecordOk(seriesResponse.data, 'Editar série fixa');
+        break;
+      }
+
+      case 'delete': {
+        // Telas diferentes enfileiram p_transaction_id / transaction_id / id e p_scope / scope.
+        // Antes só p_transaction_id|id era lido: exclusões com `transaction_id` iam com NULL,
+        // voltavam "not found" e eram dadas como concluídas sem excluir nada.
+        const deleteId = payload.p_transaction_id || payload.transaction_id || payload.id;
+        const deleteScope = payload.p_scope || payload.scope || 'current';
+        if (!deleteId) {
+          throw new Error('Excluir transação: operação sem ID da transação');
+        }
+        const deleteResponse = await withTimeout(
           supabase.rpc('atomic_delete_transaction', {
             p_user_id: user!.id,
-            p_transaction_id: payload.p_transaction_id || payload.id // Handle both naming conventions
+            p_transaction_id: deleteId,
+            p_scope: deleteScope,
           }),
           OPERATION_TIMEOUT,
           'Delete transaction RPC timed out after 30s'
         );
+        assertDbOk(deleteResponse, 'Excluir transação');
+        const deleteRecord = (Array.isArray(deleteResponse.data) ? deleteResponse.data[0] : deleteResponse.data) as RecordResult | null;
+        // Já excluída (outro dispositivo ou tentativa anterior que chegou ao servidor) = sucesso idempotente
+        if (deleteRecord?.success === false && deleteRecord.message === 'Transaction not found') {
+          logger.info('Transaction already deleted on server, treating delete as done');
+          break;
+        }
+        assertRecordOk(deleteRecord, 'Excluir transação');
         break;
+      }
 
       case 'transfer':
-        if (payload.origin_transaction_id && isTempId(payload.origin_transaction_id)) {delete payload.origin_transaction_id;}
-        if (payload.destination_transaction_id && isTempId(payload.destination_transaction_id)) {delete payload.destination_transaction_id;}
-        await withTimeout(
-          supabase.functions.invoke('atomic-transfer', { body: { transfer: payload } }),
-          OPERATION_TIMEOUT,
-          'Transfer function invocation timed out after 30s'
+        await this.ensureClientId(operation, payload);
+        await assertInvokeOk(
+          await withTimeout(
+            supabase.functions.invoke('atomic-transfer', { body: { transfer: payload } }),
+            OPERATION_TIMEOUT,
+            'Transfer function invocation timed out after 30s'
+          ),
+          'Transferência'
         );
         break;
 
@@ -740,28 +978,29 @@ class OfflineSyncManager {
           'Add account query timed out after 30s'
         );
         if (error) {throw error;}
-        
-        if (originalTempId && data?.id) {
-            tempIdMap.set(originalTempId, data.id);
-        }
+        await this.recordTempId(ctx, originalTempId, data?.id);
         break;
       }
       
       case 'edit_account':
-        if (isTempId(payload.account_id)) {return;}
-        await withTimeout(
-          supabase.from('accounts').update(payload.updates).eq('id', payload.account_id),
-          OPERATION_TIMEOUT,
-          'Edit account query timed out after 30s'
+        assertDbOk(
+          await withTimeout(
+            supabase.from('accounts').update(payload.updates).eq('id', payload.account_id),
+            OPERATION_TIMEOUT,
+            'Edit account query timed out after 30s'
+          ),
+          'Editar conta'
         );
         break;
 
       case 'delete_account':
-        if (isTempId(payload.account_id)) {return;}
-        await withTimeout(
-          supabase.from('accounts').delete().eq('id', payload.account_id),
-          OPERATION_TIMEOUT,
-          'Delete account query timed out after 30s'
+        assertDbOk(
+          await withTimeout(
+            supabase.from('accounts').delete().eq('id', payload.account_id),
+            OPERATION_TIMEOUT,
+            'Delete account query timed out after 30s'
+          ),
+          'Excluir conta'
         );
         break;
 
@@ -772,28 +1011,29 @@ class OfflineSyncManager {
           'Add category query timed out after 30s'
         );
         if (error) {throw error;}
-        
-        if (originalTempId && data?.id) {
-            tempIdMap.set(originalTempId, data.id);
-        }
+        await this.recordTempId(ctx, originalTempId, data?.id);
         break;
       }
 
       case 'edit_category':
-        if (isTempId(payload.category_id)) {return;}
-        await withTimeout(
-          supabase.from('categories').update(payload.updates).eq('id', payload.category_id),
-          OPERATION_TIMEOUT,
-          'Edit category query timed out after 30s'
+        assertDbOk(
+          await withTimeout(
+            supabase.from('categories').update(payload.updates).eq('id', payload.category_id),
+            OPERATION_TIMEOUT,
+            'Edit category query timed out after 30s'
+          ),
+          'Editar categoria'
         );
         break;
       
       case 'delete_category':
-        if (isTempId(payload.category_id)) {return;}
-        await withTimeout(
-          supabase.from('categories').delete().eq('id', payload.category_id),
-          OPERATION_TIMEOUT,
-          'Delete category query timed out after 30s'
+        assertDbOk(
+          await withTimeout(
+            supabase.from('categories').delete().eq('id', payload.category_id),
+            OPERATION_TIMEOUT,
+            'Delete category query timed out after 30s'
+          ),
+          'Excluir categoria'
         );
         break;
 
@@ -803,20 +1043,35 @@ class OfflineSyncManager {
         break;
 
       case 'credit_payment':
-         await withTimeout(
-           supabase.functions.invoke('atomic-pay-bill', { body: payload }),
-           OPERATION_TIMEOUT,
-           'Credit payment function invocation timed out after 30s'
+         await this.ensureClientId(operation, payload);
+         await assertInvokeOk(
+           await withTimeout(
+             supabase.functions.invoke('atomic-pay-bill', { body: payload }),
+             OPERATION_TIMEOUT,
+             'Credit payment function invocation timed out after 30s'
+           ),
+           'Pagamento de fatura'
          );
          break;
-         
+
       case 'add_fixed_transaction':
          if (isTempId(payload.id)) {delete payload.id;}
-         await withTimeout(
-           supabase.functions.invoke('atomic-create-fixed', { body: payload }),
-           OPERATION_TIMEOUT,
-           'Add fixed transaction function invocation timed out after 30s'
+         // Operações antigas da tela de fixas foram enfileiradas com `start_date`,
+         // mas a função exige `date` (falhavam sempre na validação)
+         if (!payload.date && payload.start_date) {payload.date = payload.start_date;}
+         await this.ensureClientId(operation, payload);
+         await assertInvokeOk(
+           await withTimeout(
+             supabase.functions.invoke('atomic-create-fixed', { body: payload }),
+             OPERATION_TIMEOUT,
+             'Add fixed transaction function invocation timed out after 30s'
+           ),
+           'Criar transação fixa'
          );
+         // A série real chega no sync-down; a cópia temporária da tela de fixas sai
+         if (isTempId(operation.data?.id)) {
+           await this.removeLocalTempCopy(operation.data.id as string);
+         }
          break;
 
       case 'add_installments': {
@@ -828,6 +1083,8 @@ class OfflineSyncManager {
         // Resume from previous attempt if available
         const createdIds: string[] = payload.created_ids || [];
         let hasUpdates = false;
+        // Uma chave por parcela: se a resposta da parcela i se perder, o retry não a duplica
+        const installmentKeys = await this.ensureClientIdList(operation, payload, transactions.length);
 
         for (let i = 0; i < transactions.length; i++) {
           // Skip if already created
@@ -841,23 +1098,33 @@ class OfflineSyncManager {
             continue;
           }
           
-          const { data: rpcData, error } = await withTimeout(
-            supabase.rpc('atomic_create_transaction', {
-              p_user_id: user!.id,
-              p_description: transaction.description as string,
-              p_amount: transaction.amount as number,
-              p_date: transaction.date as string,
-              p_type: transaction.type as 'income' | 'expense',
-              // o banco aceita NULL; o gerador de tipos do Supabase não expressa isso
-              p_category_id: (transaction.category_id ?? null) as string,
-              p_account_id: transaction.account_id as string,
-              p_status: transaction.status as 'pending' | 'completed',
-              p_invoice_month: transaction.invoice_month ?? undefined,
-              p_invoice_month_overridden: (transaction as any).invoice_month_overridden ?? false,
-            }),
+          const installmentArgs = {
+            p_user_id: user!.id,
+            p_description: transaction.description as string,
+            p_amount: transaction.amount as number,
+            p_date: transaction.date as string,
+            p_type: transaction.type as 'income' | 'expense',
+            // o banco aceita NULL; o gerador de tipos do Supabase não expressa isso
+            p_category_id: (transaction.category_id ?? null) as string,
+            p_account_id: transaction.account_id as string,
+            p_status: transaction.status as 'pending' | 'completed',
+            p_invoice_month: transaction.invoice_month ?? undefined,
+            p_invoice_month_overridden: (transaction as { invoice_month_overridden?: boolean }).invoice_month_overridden ?? false,
+          };
+          let { data: rpcData, error } = await withTimeout(
+            supabase.rpc('atomic_create_transaction_idem', { ...installmentArgs, p_client_id: installmentKeys[i] }),
             OPERATION_TIMEOUT,
             `Add installment ${i} RPC timed out after 30s`
           );
+          if (isMissingRpc(error)) {
+            // Servidor ainda sem a migração 20261222000000: comportamento anterior
+            logger.warn('atomic_create_transaction_idem indisponível no servidor; usando versão não idempotente');
+            ({ data: rpcData, error } = await withTimeout(
+              supabase.rpc('atomic_create_transaction', installmentArgs),
+              OPERATION_TIMEOUT,
+              `Add installment ${i} RPC timed out after 30s`
+            ));
+          }
 
           if (error) {throw error;}
 
@@ -921,18 +1188,20 @@ class OfflineSyncManager {
         }
 
         if (replace_ids.length > 0) {
+          // Se uma exclusão falhar, aborta ANTES de importar: importar por cima
+          // de transações que deveriam ter sido substituídas gera duplicatas.
+          // Repetir é seguro: a função trata "Transaction not found" como sucesso.
           for (const txId of replace_ids) {
-            try {
+            await assertInvokeOk(
               await withTimeout(
                 supabase.functions.invoke('atomic-delete-transaction', {
                   body: { transaction_id: txId, scope: 'current' }
                 }),
                 OPERATION_TIMEOUT,
                 `Delete replaced transaction ${txId} timed out after 30s`
-              );
-            } catch (e) {
-              logger.warn(`Failed to delete replaced transaction ${txId} during import sync`, e);
-            }
+              ),
+              `Excluir transação substituída ${txId}`
+            );
           }
         }
 
@@ -943,21 +1212,27 @@ class OfflineSyncManager {
 
         let successCount = 0;
         let failCount = 0;
+        let serverFailCount = 0; // falhas que vale tentar de novo
+        let serverIsIdempotent = true;
         const errors: string[] = [];
+        // Uma chave por linha: reenviar a importação não duplica as linhas que já entraram
+        const rowKeys = await this.ensureClientIdList(operation, payload, transactions.length);
 
-        for (const transaction of transactions) {
+        for (const [rowIndex, transaction] of transactions.entries()) {
           try {
             const category_id = transaction.category ? categoryMap.get(transaction.category) || null : null;
-            
+
             if (transaction.category && !category_id) {
                logger.warn(`Category "${transaction.category}" not found locally. Skipping transaction import for "${transaction.description}".`);
                failCount++;
-               continue; 
+               errors.push(`Categoria "${transaction.category}" não encontrada ("${transaction.description}")`);
+               continue;
             }
 
             const { data: rpcData, error } = await withTimeout(
               supabase.functions.invoke('atomic-transaction', {
                 body: {
+                  client_id: rowKeys[rowIndex],
                   transaction: {
                     description: transaction.description,
                     amount: transaction.amount,
@@ -974,9 +1249,11 @@ class OfflineSyncManager {
             );
 
             if (error) {throw error;}
-            
-            const responseData = rpcData as { transaction?: { id: string } };
+
+            const responseData = rpcData as { transaction?: { id: string }; replayed?: boolean };
             const transactionId = responseData?.transaction?.id;
+            // A Edge Function nova sempre devolve `replayed`; a antiga ignora client_id
+            if (typeof responseData?.replayed !== 'boolean') {serverIsIdempotent = false;}
 
             if (transactionId && (transaction.installments || transaction.current_installment || transaction.invoice_month)) {
                const updates: Record<string, unknown> = {};
@@ -986,17 +1263,23 @@ class OfflineSyncManager {
                  updates.invoice_month = transaction.invoice_month;
                  updates.invoice_month_overridden = true;
                }
-               await withTimeout(
+               const { error: metaError } = await withTimeout(
                  supabase.from('transactions').update(updates).eq('id', transactionId),
                  OPERATION_TIMEOUT,
                  `Import metadata update timed out after 30s`
                );
+               // A transação já foi criada: não relançar (reenviar duplicaria), mas não esconder.
+               if (metaError) {
+                 logger.error(`Transação "${transaction.description}" importada sem parcela/fatura: ${metaError.message}`);
+                 errors.push(`Metadados de "${transaction.description}": ${metaError.message}`);
+               }
             }
             successCount++;
           } catch (err: unknown) {
             const { message } = handleError(err);
             logger.error(`Failed to import transaction "${transaction.description}": ${message}`);
             failCount++;
+            serverFailCount++;
             errors.push(message);
           }
         }
@@ -1005,10 +1288,23 @@ class OfflineSyncManager {
           throw new Error(`Todas as ${failCount} transações falharam na importação. Erros: ${errors.slice(0, 3).join(', ')}`);
         }
 
-        if (failCount > 0) {
-          logger.warn(`Importação parcial: ${successCount} sucessos, ${failCount} falhas.`);
-          // Não lançamos erro aqui para não travar a fila, já que algumas passaram.
-          // Idealmente, notificaríamos o usuário, mas no sync background isso é complexo.
+        // Servidor idempotente: relançar faz a fila tentar só o que falhou de novo
+        // (as linhas que já entraram voltam como "replayed", sem duplicar).
+        if (serverFailCount > 0 && serverIsIdempotent) {
+          throw new Error(
+            `Importação: ${serverFailCount} linha(s) falharam e serão tentadas de novo. ` +
+            `${errors.slice(0, 2).join('; ').substring(0, 200)}`
+          );
+        }
+
+        if (failCount > 0 || errors.length > 0) {
+          logger.warn(`Importação parcial: ${successCount} sucessos, ${failCount} falhas.`, errors);
+          // Servidor sem idempotência: relançar reimportaria as que passaram (duplicatas).
+          toast.warning(
+            `Importação sincronizada com problemas: ${successCount} ok, ${failCount} falharam. ` +
+            `${errors.slice(0, 2).join('; ').substring(0, 200)}`,
+            { duration: 15000 }
+          );
         }
         break;
       }
@@ -1112,6 +1408,10 @@ class OfflineSyncManager {
                 
                 if (txError) {
                     logger.error('Failed to create initial balance transactions for imported accounts in sync', txError);
+                    toast.warning(
+                      `Contas importadas, mas o "Saldo Inicial" não foi registrado (${txError.message}). Confira os saldos.`,
+                      { duration: 15000 }
+                    );
                 }
             }
         }

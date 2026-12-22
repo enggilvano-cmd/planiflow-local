@@ -15,6 +15,17 @@ const STORES = {
   METADATA: 'metadata',
 } as const;
 
+const TEMP_ID_MAP_KEY = 'temp-id-map';
+const TEMP_ID_MAP_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** Momento de criação de um registro temporário: pelo ID (temp-<ms>, temp-tx-<ms>) ou created_at. */
+function tempRecordTimestamp(id: string, value: { created_at?: string } | undefined): number | null {
+  const match = id.match(/(\d{13})/);
+  if (match) {return Number(match[1]);}
+  const parsed = value?.created_at ? Date.parse(value.created_at) : NaN;
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
 // ✅ BUG FIX #8: IndexedDB quota management
 const MAX_STORAGE_USAGE_PERCENT = 80; // Alert when 80% full
 const EVICTION_TARGET_PERCENT = 60; // Evict down to 60% when full
@@ -767,6 +778,97 @@ class OfflineDatabase {
       const store = tx.objectStore(STORES.METADATA);
       store.put({ key, timestamp });
       tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  /**
+   * Mapa permanente ID temporário -> ID real (store metadata, chave TEMP_ID_MAP_KEY).
+   * Precisa sobreviver entre rodadas de sincronização: uma edição/exclusão de um
+   * lançamento criado offline pode sincronizar numa rodada posterior à criação.
+   */
+  async getTempIdMap(): Promise<Map<string, string>> {
+    if (!this.db) {await this.init();}
+    return new Promise((resolve, reject) => {
+      const tx = this.db!.transaction([STORES.METADATA], 'readonly');
+      const request = tx.objectStore(STORES.METADATA).get(TEMP_ID_MAP_KEY);
+      request.onsuccess = () => {
+        const entries = (request.result?.entries ?? {}) as Record<string, { realId: string }>;
+        resolve(new Map(Object.entries(entries).map(([tempId, v]) => [tempId, v.realId])));
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async saveTempIdMapping(tempId: string, realId: string): Promise<void> {
+    if (!this.db) {await this.init();}
+    return new Promise((resolve, reject) => {
+      const tx = this.db!.transaction([STORES.METADATA], 'readwrite');
+      const store = tx.objectStore(STORES.METADATA);
+      const request = store.get(TEMP_ID_MAP_KEY);
+      request.onsuccess = () => {
+        const entries = (request.result?.entries ?? {}) as Record<string, { realId: string; at: number }>;
+        entries[tempId] = { realId, at: Date.now() };
+        // Poda: mapeamentos com mais de 90 dias não têm mais operações dependentes na fila
+        const cutoff = Date.now() - TEMP_ID_MAP_TTL_MS;
+        for (const [k, v] of Object.entries(entries)) {
+          if (v.at < cutoff) {delete entries[k];}
+        }
+        store.put({ key: TEMP_ID_MAP_KEY, entries });
+      };
+      request.onerror = () => reject(request.error);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  /**
+   * Remove a cópia local de um registro temporário (transação, conta ou
+   * categoria) depois que a versão real chegou do servidor.
+   */
+  async deleteLocalRecord(id: string): Promise<void> {
+    if (!this.db) {await this.init();}
+    const storeNames = [STORES.TRANSACTIONS, STORES.ACCOUNTS, STORES.CATEGORIES];
+    return new Promise((resolve, reject) => {
+      const tx = this.db!.transaction(storeNames, 'readwrite');
+      storeNames.forEach((name) => tx.objectStore(name).delete(id));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  /**
+   * Varredura de cópias temporárias (`temp-…`) órfãs. Elas entram no IndexedDB
+   * pelas criações offline e também pelo cache do React Query (lançamentos
+   * otimistas), e antes nunca eram removidas: no modo offline apareciam ao lado
+   * da versão real, duplicando lançamentos e totais.
+   *
+   * Mantém: IDs em `keep` (criação ainda na fila) e registros mais novos que
+   * `minAgeMs` (podem ter sido gravados agora, antes de entrar na fila).
+   */
+  async purgeTempRecords(keep: Set<string>, minAgeMs: number): Promise<string[]> {
+    if (!this.db) {await this.init();}
+    const storeNames = [STORES.TRANSACTIONS, STORES.ACCOUNTS, STORES.CATEGORIES];
+    const now = Date.now();
+    const removed: string[] = [];
+    return new Promise((resolve, reject) => {
+      const tx = this.db!.transaction(storeNames, 'readwrite');
+      for (const name of storeNames) {
+        const store = tx.objectStore(name);
+        const request = store.getAll();
+        request.onsuccess = () => {
+          for (const record of (request.result || []) as Array<{ id?: unknown; created_at?: string }>) {
+            const id = typeof record?.id === 'string' ? record.id : '';
+            if (!id.startsWith('temp-') || keep.has(id)) {continue;}
+            const createdAt = tempRecordTimestamp(id, record);
+            if (createdAt === null || now - createdAt >= minAgeMs) {
+              store.delete(id);
+              removed.push(id);
+            }
+          }
+        };
+      }
+      tx.oncomplete = () => resolve(removed);
       tx.onerror = () => reject(tx.error);
     });
   }
