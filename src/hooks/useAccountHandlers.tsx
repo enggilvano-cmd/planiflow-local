@@ -10,6 +10,7 @@ import { importAccountSchema } from '@/lib/validationSchemas';
 import { offlineQueue } from '@/lib/offlineQueue';
 import type { z } from 'zod';
 import { getErrorMessage } from '@/types/errors';
+import { toLocalDateString } from '@/lib/dateUtils';
 
 export function useAccountHandlers() {
   const { user } = useAuth();
@@ -20,8 +21,15 @@ export function useAccountHandlers() {
   const handleEditAccount = useCallback(async (updatedAccount: Partial<Account> & { id: string }) => {
     if (!user) {return;}
     try {
-      const { initial_balance: _initialBalance, ...dbUpdates } = updatedAccount;
-      
+      // balance é derivado dos lançamentos (recalculado abaixo); id/user_id nunca mudam
+      const {
+        initial_balance: _initialBalance,
+        balance: _balance,
+        user_id: _userId,
+        id: _id,
+        ...dbUpdates
+      } = updatedAccount as Partial<Account> & { id: string; initial_balance?: number; user_id?: string };
+
       const { error: updateError } = await supabase
         .from('accounts')
         .update(dbUpdates as any)
@@ -54,7 +62,7 @@ export function useAccountHandlers() {
             if (updateTxError) {logger.error('Error updating initial balance transaction', updateTxError);}
           }
         } else if (newInitialBalance !== 0) {
-          const { error: createError } = await supabase.from('transactions').insert({ user_id: user.id, description: 'Saldo Inicial', amount: newInitialBalance, date: new Date().toISOString().split('T')[0], type: newInitialBalance >= 0 ? 'income' : 'expense', account_id: updatedAccount.id, status: 'completed', category_id: null });
+          const { error: createError } = await supabase.from('transactions').insert({ user_id: user.id, description: 'Saldo Inicial', amount: newInitialBalance, date: toLocalDateString(new Date()), type: newInitialBalance >= 0 ? 'income' : 'expense', account_id: updatedAccount.id, status: 'completed', category_id: null });
           if (createError) {logger.error('Error creating initial balance transaction', createError);}
         }
       }
@@ -133,7 +141,7 @@ export function useAccountHandlers() {
             const initialBalanceTransactions = createdAccounts.filter(acc => acc.balance !== 0).map(acc => {
                 const isIncome = acc.balance > 0;
                 const amount = acc.balance;
-                return { user_id: user.id, description: 'Saldo Inicial', amount, date: new Date().toISOString().split('T')[0], type: isIncome ? 'income' : 'expense', account_id: acc.id, status: 'completed', category_id: null };
+                return { user_id: user.id, description: 'Saldo Inicial', amount, date: toLocalDateString(new Date()), type: isIncome ? 'income' : 'expense', account_id: acc.id, status: 'completed', category_id: null };
             });
             if (initialBalanceTransactions.length > 0) {
                 const { error: txError } = await supabase.from('transactions').insert(initialBalanceTransactions as any);

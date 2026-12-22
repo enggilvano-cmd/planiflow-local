@@ -22,7 +22,7 @@ import {
   getPushNotificationResourceStats,
 } from '@/lib/pushNotifications';
 import { globalResourceManager } from '@/lib/globalResourceManager';
-import { calculateBillDetails } from '@/lib/dateUtils';
+import { calculateBillDetails, toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
 import type { AppTransaction } from '@/types';
 
 export function useNotifications() {
@@ -86,12 +86,12 @@ export function useNotifications() {
             .from('transactions')
             .select('*')
             .in('account_id', creditAccounts.map(a => a.id))
-            .gte('date', twoMonthsAgo.toISOString().split('T')[0]);
+            .gte('date', toLocalDateString(twoMonthsAgo));
             
          if (transactions) {
              const appTransactions = transactions.map(t => ({
                  ...t,
-                 date: new Date(t.date) // Ensure date is Date object
+                 date: parseLocalDate(t.date) // Ensure date is Date object
              })) as any as AppTransaction[];
              
              creditAccounts.forEach(account => {
@@ -126,13 +126,13 @@ export function useNotifications() {
           .eq('user_id', user.id)
           .eq('status', 'pending')
           .in('type', ['expense', 'income'])
-          .gte('date', today.toISOString().split('T')[0]) 
-          .lte('date', nextTwoDays.toISOString().split('T')[0]);
+          .gte('date', toLocalDateString(today)) 
+          .lte('date', toLocalDateString(nextTwoDays));
 
         if (rawPendingTx) {
           const formattedTx = rawPendingTx.map(t => ({
              ...t,
-             date: new Date(t.date)
+             date: parseLocalDate(t.date)
           })) as any[]; // Cast to match NotificationTransaction structure roughly
 
           const txReminders = getPendingTransactionReminders(formattedTx);
@@ -185,7 +185,7 @@ export function useNotifications() {
             }
 
             newNotifications.push({
-              id: `expiration_${daysRemaining}_${today.toISOString().split('T')[0]}`,
+              id: `expiration_${daysRemaining}_${toLocalDateString(today)}`,
               title,
               message,
               type,

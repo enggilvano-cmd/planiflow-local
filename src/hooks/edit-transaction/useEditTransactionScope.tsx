@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import type { Transaction } from '@/types';
+import { parseLocalDate } from '@/lib/dateUtils';
 
 export function useEditTransactionScope(transaction: Transaction | null) {
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
@@ -25,11 +26,11 @@ export function useEditTransactionScope(transaction: Transaction | null) {
           .eq("parent_transaction_id", parentId);
 
         // Filtrar apenas transações pendentes que são futuras ou iguais à atual
-        const currentTransactionDate = new Date(transaction.date);
+        const currentTransactionDate = parseLocalDate(transaction.date);
 
         const pendingCount = childTransactions?.filter(t => {
           if (t.status !== "pending") {return false;}
-          const tDate = new Date(t.date);
+          const tDate = parseLocalDate(t.date);
           // Considera pendentes da mesma data ou futuras
           return tDate >= currentTransactionDate;
         }).length || 0;

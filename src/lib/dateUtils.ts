@@ -15,6 +15,41 @@ function createFallbackDate(invalidInput?: unknown): Date {
   return new Date(0); // Retorna "1 Jan 1970"
 }
 
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})/;
+
+/**
+ * Converte uma data de calendário para "YYYY-MM-DD" no horário LOCAL.
+ *
+ * Use no lugar de `date.toISOString().split('T')[0]`, que converte para UTC:
+ * no Brasil (UTC-3), depois das 21h isso grava o dia seguinte.
+ * Strings já no formato "YYYY-MM-DD..." são devolvidas sem conversão.
+ */
+export function toLocalDateString(input: Date | string): string {
+  if (typeof input === "string") {
+    const m = input.match(DATE_ONLY_RE);
+    if (m) {return `${m[1]}-${m[2]}-${m[3]}`;}
+    input = new Date(input);
+  }
+  const y = input.getFullYear();
+  const mo = String(input.getMonth() + 1).padStart(2, "0");
+  const d = String(input.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${d}`;
+}
+
+/**
+ * Lê "YYYY-MM-DD" como meia-noite LOCAL.
+ *
+ * `new Date("2026-03-10")` é interpretado como UTC e, no Brasil,
+ * `.getDate()` devolve 9. Use esta função para datas de calendário.
+ */
+export function parseLocalDate(value: string | Date): Date {
+  if (value instanceof Date) {return value;}
+  const m = value.match(DATE_ONLY_RE);
+  // Só "YYYY-MM-DD" puro; timestamps completos (com hora) seguem o parse normal
+  if (!m || value.length > 10) {return new Date(value);}
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
 const INVOICE_MONTHS_BACK = 12;
 const INVOICE_MONTHS_FORWARD = 12;
 

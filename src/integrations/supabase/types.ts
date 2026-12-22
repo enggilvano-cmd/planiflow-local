@@ -46,6 +46,7 @@ export type Database = {
           created_at: string
           due_date: number | null
           id: string
+          ignored: boolean
           limit_amount: number | null
           name: string
           type: Database["public"]["Enums"]["account_type"]
@@ -59,6 +60,7 @@ export type Database = {
           created_at?: string
           due_date?: number | null
           id?: string
+          ignored?: boolean
           limit_amount?: number | null
           name: string
           type: Database["public"]["Enums"]["account_type"]
@@ -72,6 +74,7 @@ export type Database = {
           created_at?: string
           due_date?: number | null
           id?: string
+          ignored?: boolean
           limit_amount?: number | null
           name?: string
           type?: Database["public"]["Enums"]["account_type"]
@@ -563,6 +566,7 @@ export type Database = {
           invoice_month: string | null
           invoice_month_overridden: boolean
           is_fixed: boolean | null
+          is_provision: boolean | null
           is_recurring: boolean | null
           linked_transaction_id: string | null
           parent_transaction_id: string | null
@@ -592,6 +596,7 @@ export type Database = {
           invoice_month?: string | null
           invoice_month_overridden?: boolean
           is_fixed?: boolean | null
+          is_provision?: boolean | null
           is_recurring?: boolean | null
           linked_transaction_id?: string | null
           parent_transaction_id?: string | null
@@ -623,6 +628,7 @@ export type Database = {
           invoice_month?: string | null
           invoice_month_overridden?: boolean
           is_fixed?: boolean | null
+          is_provision?: boolean | null
           is_recurring?: boolean | null
           linked_transaction_id?: string | null
           parent_transaction_id?: string | null
@@ -739,6 +745,26 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      atomic_create_transfer: {
+        Args: {
+          p_amount: number
+          p_date: string
+          p_from_account_id: string
+          p_incoming_description?: string
+          p_outgoing_description?: string
+          p_status?: string
+          p_to_account_id: string
+          p_user_id: string
+        }
+        Returns: {
+          error_message: string
+          from_balance: number
+          incoming_transaction_id: string
+          outgoing_transaction_id: string
+          success: boolean
+          to_balance: number
+        }[]
+      }
       atomic_create_fixed_transaction: {
         Args: {
           p_account_id: string
@@ -820,13 +846,6 @@ export type Database = {
           success: boolean
         }[]
       }
-      cleanup_duplicate_initial_balance: {
-        Args: never
-        Returns: {
-          account_id: string
-          duplicates_removed: number
-        }[]
-      }
       cleanup_expired_provisions: {
         Args: { p_user_id: string }
         Returns: undefined
@@ -838,6 +857,10 @@ export type Database = {
       }
       deactivate_expired_subscriptions: { Args: never; Returns: undefined }
       deactivate_expired_trials: { Args: never; Returns: undefined }
+      get_dashboard_metrics: {
+        Args: { p_date_from: string; p_date_to: string; p_user_id: string }
+        Returns: Json
+      }
       get_system_setting: { Args: { p_setting_key: string }; Returns: string }
       get_transactions_totals:
         | {

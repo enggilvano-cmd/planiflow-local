@@ -3,6 +3,7 @@ import { logger } from '@/lib/logger';
 import type { NotificationAccount } from '@/types/export';
 import { getTodayInUserTimezone, toUserTimezone } from '@/lib/timezone';
 import { formatCurrency } from '@/lib/formatters';
+import { parseLocalDate } from '@/lib/dateUtils';
 
 export interface NotificationSettings {
   billReminders: boolean;
@@ -281,7 +282,7 @@ export function getPendingTransactionReminders(
 
     // Fix: Treat date object as container for UTC date components which represent the Calendar Date
     // This avoids timezone shifting (e.g. 2026-02-13 UTC -> 2026-02-12 Local)
-    const txDateOriginal = new Date(transaction.date);
+    const txDateOriginal = parseLocalDate(transaction.date);
     
     // Construct local date at midnight using UTC components (Calendar Date)
     // Example: DB sends 2026-02-13T00:00Z. We want 2026-02-13 Local.

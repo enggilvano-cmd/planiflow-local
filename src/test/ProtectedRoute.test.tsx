@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -13,7 +13,8 @@ import * as useAuthModule from '@/hooks/useAuth';
  */
 
 // Mock do useAuth hook
-const mockUseAuth = vi.spyOn(useAuthModule, 'useAuth');
+// Retorno simulado parcial do useAuth
+const mockUseAuth = vi.spyOn(useAuthModule, 'useAuth') as unknown as Mock;
 
 describe('ProtectedRoute - Authorization Component (Bug Fix #3)', () => {
   const TestComponent = () => <div>Protected Content</div>;

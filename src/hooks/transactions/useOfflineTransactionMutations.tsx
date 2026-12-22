@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTransactionMutations } from './useTransactionMutations';
-import { useTransferMutations } from './useTransferMutations';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useQueryInvalidation } from '@/hooks/useQueryInvalidation';
 import { offlineQueue } from '@/lib/offlineQueue';
@@ -9,25 +8,24 @@ import { offlineDatabase } from '@/lib/offlineDatabase';
 import { useToast } from '@/hooks/use-toast';
 import { queryKeys } from '@/lib/queryClient';
 import type { TransactionInput, TransactionUpdate, Category, Account, Transaction } from '@/types';
-import type { EditScope } from '@/components/TransactionScopeDialog';
+import type { EditScope } from '@/components/transactions/TransactionScopeDialog';
 import { logger } from '@/lib/logger';
 import { useAuth } from '@/hooks/useAuth';
 import { getErrorMessage } from '@/types/errors';
 import { notifyFixedTransactionsChange } from '@/hooks/useFixedTransactions';
 import { offlineSync } from '@/lib/offlineSync';
+import { toLocalDateString } from '@/lib/dateUtils';
 
 export function useOfflineTransactionMutations() {
   const isOnline = useOnlineStatus();
   const onlineMutations = useTransactionMutations();
-  const onlineTransferMutations = useTransferMutations();
   const { toast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { invalidateTransactions } = useQueryInvalidation();
 
-  // Implementations of refundProvisionOffline and deductProvisionOffline are omitted for brevity as they are correct.
-  const refundProvisionOffline = useCallback(async () => {}, []);
-  const deductProvisionOffline = useCallback(async () => {}, []);
+  // Provisões: o ajuste é feito no servidor (gatilho handle_provision_deduction)
+  // quando a operação offline sincroniza — não há cálculo local.
   
   const handleAddTransaction = useCallback(
     async (transactionData: TransactionInput) => {
@@ -51,13 +49,28 @@ export function useOfflineTransactionMutations() {
       }
 
       try {
+        const tempId = `temp-${Date.now()}`;
+
+        // Tipo 'transaction' = mesmo caminho do online (Edge Function atomic-transaction).
+        // Antes era enfileirado como 'add', tipo que o sincronizador não trata:
+        // a operação era descartada da fila e o lançamento se perdia.
         await offlineQueue.enqueue({
-          type: 'add',
-          data: transactionData,
+          type: 'transaction',
+          data: {
+            id: tempId, // removido no sync; usado para mapear o ID real
+            description: transactionData.description,
+            amount: transactionData.amount,
+            date: toLocalDateString(transactionData.date),
+            type: transactionData.type,
+            category_id: transactionData.category_id,
+            account_id: transactionData.account_id,
+            status: transactionData.status,
+            invoice_month: transactionData.invoiceMonth || null,
+            invoice_month_overridden: !!transactionData.invoiceMonth,
+          },
         });
 
         // Optimistic UI update
-        const tempId = `temp-${Date.now()}`;
         const categories = queryClient.getQueryData<Category[]>(queryKeys.categories) || [];
         const accounts = queryClient.getQueryData<Account[]>(queryKeys.accounts) || [];
         
@@ -80,16 +93,10 @@ export function useOfflineTransactionMutations() {
           category,
           account,
           user_id: user.id,
-          // Add missing required properties
           is_fixed: false,
-          is_installment: false,
           is_provision: false,
-          installment_number: null,
-          total_installments: null,
           parent_transaction_id: null,
-          original_transaction_id: null,
-          recurrence_id: null,
-          to_account_id: null
+          to_account_id: null,
         };
 
         queryClient.setQueriesData({ queryKey: queryKeys.transactionsBase }, (oldData: Transaction[] | undefined) => {
@@ -122,48 +129,13 @@ export function useOfflineTransactionMutations() {
 
   const handleEditTransaction = useCallback(
     async (updatedTransaction: TransactionUpdate, editScope?: EditScope) => {
-      const tx = await offlineDatabase.getTransaction(updatedTransaction.id);
-
-      // Branch 1: Handle Transfers
-      if (tx?.transfer_id) {
-        const updates = {
-          amount: updatedTransaction.amount,
-          date: typeof updatedTransaction.date === 'string' ? updatedTransaction.date : updatedTransaction.date?.toISOString().split('T')[0],
-          description: updatedTransaction.description
-        };
-
-        if (isOnline) {
-          try {
-            await onlineTransferMutations.handleEditTransfer(tx.transfer_id, updates);
-            return;
-          } catch (error) {
-            logger.error('Online transfer edit failed, enqueuing for offline.', error);
-            // Fallback to offline
-          }
-        }
-        
-        // Offline mode for transfer editing
-        await offlineQueue.enqueue({
-          type: 'edit_transfer',
-          data: { p_transfer_id: tx.transfer_id, updates },
-        });
-        await invalidateTransactions(); // Optimistic invalidation
-        toast({
-          title: 'Modo Offline',
-          description: 'Edição da transferência será sincronizada.',
-          duration: 3000,
-        });
-        return;
-      }
-
-      // Branch 2: Handle Regular Transactions (original logic)
       const enqueueOfflineEdit = async () => {
         try {
           const updates: Partial<TransactionUpdate> = {};
           if (updatedTransaction.description !== undefined) {updates.description = updatedTransaction.description;}
           if (updatedTransaction.amount !== undefined) {updates.amount = updatedTransaction.amount;}
           if (updatedTransaction.date !== undefined) {
-            updates.date = typeof updatedTransaction.date === 'string' ? updatedTransaction.date : updatedTransaction.date.toISOString().split('T')[0];
+            updates.date = typeof updatedTransaction.date === 'string' ? updatedTransaction.date : toLocalDateString(updatedTransaction.date);
           }
           if (updatedTransaction.type !== undefined) {updates.type = updatedTransaction.type;}
           if (updatedTransaction.category_id !== undefined) {updates.category_id = updatedTransaction.category_id;}
@@ -216,44 +188,13 @@ export function useOfflineTransactionMutations() {
       toast({ title: 'Modo Offline', description: 'Alteração será sincronizada.', duration: 3000 });
       await invalidateTransactions();
     },
-    [isOnline, onlineMutations, onlineTransferMutations, toast, user, queryClient, invalidateTransactions]
+    [isOnline, onlineMutations, toast, queryClient, invalidateTransactions]
   );
 
   const handleDeleteTransaction = useCallback(
     async (transactionId: string, editScope?: EditScope) => {
       const tx = await offlineDatabase.getTransaction(transactionId);
 
-      // Branch 1: Handle Transfers
-      if (tx?.transfer_id) {
-        if (isOnline) {
-          try {
-            await onlineTransferMutations.handleDeleteTransfer(tx.transfer_id);
-            return false;
-          } catch (error) {
-            logger.error('Online transfer delete failed, enqueuing for offline.', error);
-            await offlineQueue.enqueue({
-              type: 'delete_transfer',
-              data: { p_transfer_id: tx.transfer_id },
-            });
-            await invalidateTransactions();
-            return false;
-          }
-        } else {
-          await offlineQueue.enqueue({
-            type: 'delete_transfer',
-            data: { p_transfer_id: tx.transfer_id },
-          });
-          await invalidateTransactions();
-          toast({
-            title: 'Modo Offline',
-            description: 'Exclusão da transferência será sincronizada.',
-            duration: 3000,
-          });
-          return false;
-        }
-      }
-
-      // Branch 2: Handle Regular Transactions
       const processOfflineDelete = async () => {
         try {
           if (tx && tx.description === 'Saldo Inicial') {
@@ -266,9 +207,6 @@ export function useOfflineTransactionMutations() {
             type: 'delete',
             data: { p_transaction_id: transactionId, p_scope: editScope || 'current' },
           });
-          if (tx && tx.category_id && tx.type !== 'transfer') {
-            await refundProvisionOffline(tx.category_id, tx.amount, tx.date);
-          }
           queryClient.setQueriesData({ queryKey: queryKeys.transactionsBase }, (oldData: unknown) => {
             if (!oldData || !Array.isArray(oldData)) {return oldData;}
             return oldData.filter((t: Transaction) => t.id !== transactionId);
@@ -302,7 +240,7 @@ export function useOfflineTransactionMutations() {
       await invalidateTransactions();
       if (isFixed) {notifyFixedTransactionsChange();}
     },
-    [isOnline, onlineMutations, onlineTransferMutations, toast, user, invalidateTransactions, refundProvisionOffline, queryClient]
+    [isOnline, onlineMutations, toast, invalidateTransactions, queryClient]
   );
 
   return {

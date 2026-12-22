@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders } from '../_shared/cors.ts';
 import { rateLimiters } from '../_shared/rate-limiter.ts';
 import { GenerateTestDataInputSchema, validateWithZod, validationErrorResponse } from '../_shared/validation.ts';

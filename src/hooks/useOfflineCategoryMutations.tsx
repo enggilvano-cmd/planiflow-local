@@ -17,7 +17,7 @@ export function useOfflineCategoryMutations() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const processOfflineAdd = useCallback(async (categoryData: Omit<Category, 'id' | 'created_at' | 'updated_at' | 'user_id'> & { color?: string }) => {
+  const processOfflineAdd = useCallback(async (categoryData: Omit<Category, 'id' | 'created_at' | 'updated_at' | 'user_id' | 'color'> & { color?: string }) => {
     try {
       const tempId = `temp-${Date.now()}`;
       const newCategory: Category = {

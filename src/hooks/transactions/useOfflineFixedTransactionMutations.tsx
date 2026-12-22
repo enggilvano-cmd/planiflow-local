@@ -11,17 +11,28 @@ import { notifyFixedTransactionsChange } from '@/hooks/useFixedTransactions';
 
 import type { Transaction } from '@/types';
 
+/** Dados de criação de um lançamento fixo (data em "YYYY-MM-DD"). */
+interface FixedTransactionInput {
+  description: string;
+  amount: number;
+  date: string;
+  type: 'income' | 'expense';
+  category_id: string;
+  account_id: string;
+  status: 'pending' | 'completed';
+}
+
 export function useOfflineFixedTransactionMutations() {
   const isOnline = useOnlineStatus();
   const { toast } = useToast();
   const { user } = useAuth();
   const { invalidateTransactions } = useQueryInvalidation();
 
-  const processOfflineAdd = useCallback(async (transactionData: Partial<Transaction>) => {
+  const processOfflineAdd = useCallback(async (transactionData: FixedTransactionInput) => {
     try {
       await offlineQueue.enqueue({
         type: 'add_fixed_transaction',
-        data: transactionData,
+        data: { ...transactionData },
       });
 
       notifyFixedTransactionsChange();
@@ -44,15 +55,7 @@ export function useOfflineFixedTransactionMutations() {
     }
   }, [toast]);
 
-  const handleAddFixedTransaction = useCallback(async (transactionData: {
-    description: string;
-    amount: number;
-    date: string;
-    type: 'income' | 'expense';
-    category_id: string;
-    account_id: string;
-    status: 'pending' | 'completed';
-  }) => {
+  const handleAddFixedTransaction = useCallback(async (transactionData: FixedTransactionInput) => {
     if (isOnline) {
       // Online: usar edge function
       if (!user) {return;}

@@ -25,7 +25,7 @@ import {
 import { useTransactions } from "@/hooks/queries/useTransactions";
 import { useAccounts } from "@/hooks/queries/useAccounts";
 import type { AppTransaction, Account } from "@/types";
-import { calculateBillDetails, calculateInvoiceMonthByDue } from "@/lib/dateUtils";
+import { calculateBillDetails, calculateInvoiceMonthByDue, parseLocalDate } from "@/lib/dateUtils";
 import { CreditCardBillCard } from "@/components/creditbills/CreditCardBillCard";
 import { CreditBillDetailsModal } from "@/components/creditbills/CreditBillDetailsModal";
 import { cn as _cn } from "@/lib/utils";
@@ -655,7 +655,7 @@ export function CreditBillsPage({ onPayCreditCard, onReversePayment }: CreditBil
                     // APENAS transações concluídas devem aparecer nos detalhes
                     if (t.status !== 'completed') {return false;}
                     
-                    const tDate = typeof t.date === 'string' ? new Date(t.date) : t.date;
+                    const tDate = typeof t.date === 'string' ? parseLocalDate(t.date) : t.date;
                     if (!tDate || isNaN(tDate.getTime())) {return false;}
                     const eff = (t.invoice_month_overridden && t.invoice_month)
                       ? t.invoice_month

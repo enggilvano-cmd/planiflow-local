@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/chart';
 import { formatCurrencyForAxis, getBarChartAxisProps } from '@/lib/chartUtils';
 import { Bar, Line, ComposedChart, XAxis, YAxis, ResponsiveContainer } from 'recharts';
+import { parseLocalDate } from '@/lib/dateUtils';
 
 interface FinancialEvolutionChartProps {
   transactions: Transaction[];
@@ -58,7 +59,7 @@ export function FinancialEvolutionChart({
     transactions.forEach((transaction) => {
       const transactionDate =
         typeof transaction.date === 'string'
-          ? new Date(transaction.date)
+          ? parseLocalDate(transaction.date)
           : transaction.date;
       years.add(transactionDate.getFullYear());
     });

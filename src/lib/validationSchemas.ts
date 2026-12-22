@@ -244,9 +244,12 @@ export const addTransactionSchema = addTransactionBaseSchema.superRefine((data, 
 export type AddTransactionFormData = z.infer<typeof addTransactionSchema>;
 
 // Schema para EditTransactionModal
-export const editTransactionSchema = addTransactionBaseSchema.extend({
+// Versão objeto (sem refinamento): permite .partial() nas edições parciais
+export const editTransactionBaseSchema = addTransactionBaseSchema.extend({
   id: z.string().uuid({ message: "ID da transação inválido" }),
-}).superRefine((data, ctx) => {
+});
+
+export const editTransactionSchema = editTransactionBaseSchema.superRefine((data, ctx) => {
   // ✅ P1-3 FIX: Validação condicional de categoria (mesmo que addTransactionSchema)
   // Categoria é obrigatória para income/expense, mas NÃO para transfer
   if (data.type !== "transfer" && !data.category_id) {

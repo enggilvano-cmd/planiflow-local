@@ -1,10 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
 import { useTransactionMutations } from '@/hooks/transactions/useTransactionMutations';
 import { supabase } from '@/integrations/supabase/client';
 import type { TransactionInput } from '@/types';
+
+// Respostas simuladas não precisam seguir o tipo exato do PostgREST
+const rpcMock = (): Mock => supabase.rpc as unknown as Mock;
 
 // Mock dependencies
 vi.mock('@/integrations/supabase/client', () => ({
@@ -64,7 +67,7 @@ describe('useTransactionMutations', () => {
       const transactionData: TransactionInput = {
         description: 'Test Transaction',
         amount: 10000,
-        date: new Date('2025-01-01'),
+        date: new Date(2025, 0, 1), // data local, como o seletor de data envia
         type: 'expense',
         category_id: 'cat-123',
         account_id: 'acc-123',
@@ -104,7 +107,7 @@ describe('useTransactionMutations', () => {
       const transactionData: TransactionInput = {
         description: 'Test Transaction',
         amount: 60000,
-        date: new Date('2025-01-01'),
+        date: new Date(2025, 0, 1), // data local, como o seletor de data envia
         type: 'expense',
         category_id: 'cat-123',
         account_id: 'credit-acc-123',
@@ -125,7 +128,7 @@ describe('useTransactionMutations', () => {
       const transactionData: TransactionInput = {
         description: 'Credit Card Purchase',
         amount: 10000,
-        date: new Date('2025-01-01'),
+        date: new Date(2025, 0, 1), // data local, como o seletor de data envia
         type: 'expense',
         category_id: 'cat-123',
         account_id: 'credit-acc-123',
@@ -183,7 +186,7 @@ describe('useTransactionMutations', () => {
       await result.current.handleEditTransaction(
         {
           id: 'tx-123',
-          date: new Date('2025-02-15'),
+          date: new Date(2025, 1, 15), // data local
         },
         'current'
       );
@@ -221,7 +224,7 @@ describe('useTransactionMutations', () => {
 
   describe('handleDeleteTransaction', () => {
     it('should successfully delete a transaction', async () => {
-      const mockRpc = vi.mocked(supabase.rpc);
+      const mockRpc = rpcMock();
       mockRpc.mockResolvedValueOnce({ data: { success: true }, error: null });
 
       const { result } = renderHook(() => useTransactionMutations(), { wrapper });
@@ -236,7 +239,7 @@ describe('useTransactionMutations', () => {
     });
 
     it('should handle deletion of multiple transactions', async () => {
-      const mockRpc = vi.mocked(supabase.rpc);
+      const mockRpc = rpcMock();
       mockRpc.mockResolvedValueOnce({
         data: { success: true, deleted: 5 },
         error: null,
@@ -256,7 +259,7 @@ describe('useTransactionMutations', () => {
     });
 
     it('should handle transaction not found error', async () => {
-      const mockRpc = vi.mocked(supabase.rpc);
+      const mockRpc = rpcMock();
       mockRpc.mockResolvedValueOnce({
         data: null,
         error: {

@@ -54,7 +54,7 @@ export const DatabasePerformanceTest = lazy(() =>
 
 // User management components
 export const UserManagement = lazy(() => 
-  import('@/components/UserManagement').then(module => ({ default: module.UserManagement }))
+  import('@/components/settings/UserManagement').then(module => ({ default: module.UserManagement }))
 );
 
 export const TwoFactorSetup = lazy(() => 

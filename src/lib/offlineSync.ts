@@ -4,12 +4,22 @@ import { offlineDatabase } from './offlineDatabase';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from './logger';
 import { getErrorMessage, handleError } from './errorUtils';
-import { withTimeout, TimeoutError } from './timeout'; // ✅ BUG FIX #3: Timeout import
+import { withTimeout, TimeoutError } from './timeout';
+
+/**
+ * Payload de uma operação da fila offline: JSON vindo do IndexedDB, com formato
+ * diferente por tipo de operação. É validado no servidor (Zod nas Edge Functions
+ * e checagens nas funções SQL); aqui é tratado como dinâmico de forma explícita.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SyncPayload = Record<string, any>; // ✅ BUG FIX #3: Timeout import
 import type { Transaction, Account, Category, TransactionDTO } from '@/types';
 import { toast } from 'sonner';
 import { queryClient, queryKeys } from './queryClient';
 import { getMonthsAgoUTC } from './timezone';
 import { offlineSyncRateLimiter } from './rateLimiter';
+import { toLocalDateString } from '@/lib/dateUtils';
+import type { TablesInsert } from '@/integrations/supabase/types';
 
 const MAX_RETRIES = 5;
 const SYNC_MONTHS = 12; // Aligned with useTransactions.tsx (1 year history)
@@ -273,8 +283,8 @@ class OfflineSyncManager {
         // Log rate limiter statistics
         const stats = offlineSyncRateLimiter.getStats();
         logger.info('Rate limiter stats:', {
-          totalRequests: stats.totalRequests,
-          queuedRequests: stats.queuedRequests,
+          queueLength: stats.queueLength,
+          isProcessing: stats.isProcessing,
           availableTokens: stats.availableTokens
         });
       }
@@ -502,7 +512,7 @@ class OfflineSyncManager {
   /**
    * Detect potential conflicts before syncing an operation
    */
-  private async detectConflicts(operation: QueuedOperation, payload: Record<string, unknown>): Promise<void> {
+  private async detectConflicts(operation: QueuedOperation, payload: SyncPayload): Promise<void> {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {return;}
 
@@ -618,7 +628,7 @@ class OfflineSyncManager {
         throw new Error('User not authenticated for sync');
     }
 
-    const payload = { ...operation.data };
+    const payload: SyncPayload = { ...operation.data };
     
     // Helper para identificar ID temporário
     const isTempId = (id: unknown): id is string => typeof id === 'string' && id.startsWith(TEMP_ID_PREFIX);
@@ -725,7 +735,7 @@ class OfflineSyncManager {
 
       case 'add_account': {
         const { data, error } = await withTimeout(
-          supabase.from('accounts').insert({ ...payload, user_id: user!.id }).select().single(),
+          supabase.from('accounts').insert({ ...payload, user_id: user!.id } as TablesInsert<'accounts'>).select().single(),
           OPERATION_TIMEOUT,
           'Add account query timed out after 30s'
         );
@@ -757,7 +767,7 @@ class OfflineSyncManager {
 
       case 'add_category': {
         const { data, error } = await withTimeout(
-          supabase.from('categories').insert({ ...payload, user_id: user!.id }).select().single(),
+          supabase.from('categories').insert({ ...payload, user_id: user!.id } as TablesInsert<'categories'>).select().single(),
           OPERATION_TIMEOUT,
           'Add category query timed out after 30s'
         );
@@ -838,7 +848,8 @@ class OfflineSyncManager {
               p_amount: transaction.amount as number,
               p_date: transaction.date as string,
               p_type: transaction.type as 'income' | 'expense',
-              p_category_id: transaction.category_id as string | null,
+              // o banco aceita NULL; o gerador de tipos do Supabase não expressa isso
+              p_category_id: (transaction.category_id ?? null) as string,
               p_account_id: transaction.account_id as string,
               p_status: transaction.status as 'pending' | 'completed',
               p_invoice_month: transaction.invoice_month ?? undefined,
@@ -1082,7 +1093,7 @@ class OfflineSyncManager {
                         user_id: user!.id,
                         description: 'Saldo Inicial',
                         amount: isIncome ? amount : -amount,
-                        date: new Date().toISOString().split('T')[0],
+                        date: toLocalDateString(new Date()),
                         type: isIncome ? 'income' : 'expense',
                         account_id: acc.id,
                         status: 'completed',
@@ -1094,7 +1105,7 @@ class OfflineSyncManager {
                 const { error: txError } = await withTimeout(
                   supabase
                     .from('transactions')
-                    .insert(initialBalanceTransactions),
+                    .insert(initialBalanceTransactions as TablesInsert<'transactions'>[]),
                   OPERATION_TIMEOUT,
                   'Create initial balance transactions timed out after 30s'
                 );
@@ -1132,7 +1143,9 @@ class OfflineSyncManager {
         break;
 
       default:
-        logger.warn(`Operation type ${operation.type} not fully implemented in sync.`);
+        // Falhar (e manter na fila) em vez de descartar: antes, tipos sem tratamento
+        // eram removidos da fila como se tivessem sido sincronizados.
+        throw new Error(`Tipo de operação offline sem tratamento no sync: ${operation.type}`);
     }
   }
 

@@ -2,6 +2,7 @@ import { loadXLSX } from './lazyImports';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import type { ExportAccount, ExportCategory, ExportTransaction } from '@/types/export';
+import { parseLocalDate } from '@/lib/dateUtils';
 
 /**
  * Formata números para padrão brasileiro (vírgula como decimal, ponto como milhar)
@@ -97,7 +98,7 @@ export async function exportTransactionsToExcel(
     const isTransfer = transaction.type === 'transfer' || transaction.to_account_id;
 
     return {
-      'Data': format(new Date(transaction.date), 'dd/MM/yyyy', { locale: ptBR }),
+      'Data': format(parseLocalDate(transaction.date), 'dd/MM/yyyy', { locale: ptBR }),
       'Descrição': transaction.description,
       'Categoria': isTransfer ? 'Transferência' : (category?.name || '-'),
       'Tipo': isTransfer ? 'Transferência' : getTransactionTypeLabel(transaction.type),
@@ -186,7 +187,7 @@ export async function exportAllDataToExcel(
     const isTransfer = transaction.type === 'transfer' || transaction.to_account_id;
 
     return {
-      'Data': format(new Date(transaction.date), 'dd/MM/yyyy', { locale: ptBR }),
+      'Data': format(parseLocalDate(transaction.date), 'dd/MM/yyyy', { locale: ptBR }),
       'Descrição': transaction.description,
       'Categoria': isTransfer ? 'Transferência' : (category?.name || '-'),
       'Tipo': isTransfer ? 'Transferência' : getTransactionTypeLabel(transaction.type),

@@ -6,7 +6,6 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Suspense, lazy } from "react";
 import { AuthProvider } from "@/hooks/useAuth";
 import { SettingsProvider } from "@/context/SettingsContext";
-import { BybitProvider } from "@/context/BybitContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
@@ -19,7 +18,6 @@ import { bundleAnalyzer } from './lib/bundleAnalyzer';
 const Index = lazy(() => import("./pages/Index"));
 const Auth = lazy(() => import("./pages/Auth"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-const BybitPage = lazy(() => import("./pages/BybitPage"));
 
 // Loading component for Suspense
 const PageLoader = () => (
@@ -37,56 +35,44 @@ const App = () => {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <SettingsProvider>
-            <BybitProvider>
-              <TooltipProvider>
-                <Toaster />
-                <Sonner />
-                <ReloadPrompt />
-                <OfflineSyncIndicator />
-                <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-                  <Suspense fallback={<PageLoader />}>
-                    <Routes>
-                      <Route 
-                        path="/auth" 
-                        element={
-                          <RouteErrorBoundary routeName="Autenticação">
-                            <Auth />
+            <TooltipProvider>
+              <Toaster />
+              <Sonner />
+              <ReloadPrompt />
+              <OfflineSyncIndicator />
+              <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                <Suspense fallback={<PageLoader />}>
+                  <Routes>
+                    <Route 
+                      path="/auth" 
+                      element={
+                        <RouteErrorBoundary routeName="Autenticação">
+                          <Auth />
+                        </RouteErrorBoundary>
+                      } 
+                    />
+                    <Route 
+                      path="/" 
+                      element={
+                        <ProtectedRoute>
+                          <RouteErrorBoundary routeName="Dashboard">
+                            <Index />
                           </RouteErrorBoundary>
-                        } 
-                      />
-                      <Route 
-                        path="/" 
-                        element={
-                          <ProtectedRoute>
-                            <RouteErrorBoundary routeName="Dashboard">
-                              <Index />
-                            </RouteErrorBoundary>
-                          </ProtectedRoute>
-                        } 
-                      />
-                      <Route 
-                        path="/bybit"
-                        element={
-                          <ProtectedRoute>
-                            <RouteErrorBoundary routeName="Bybit">
-                              <BybitPage />
-                            </RouteErrorBoundary>
-                          </ProtectedRoute>
-                        }
-                      />
-                      <Route 
-                        path="*" 
-                        element={
-                          <RouteErrorBoundary routeName="Página Não Encontrada">
-                            <NotFound />
-                          </RouteErrorBoundary>
-                        } 
-                      />
-                    </Routes>
-                  </Suspense>
-                </BrowserRouter>
-              </TooltipProvider>
-            </BybitProvider>
+                        </ProtectedRoute>
+                      } 
+                    />
+                    <Route 
+                      path="*" 
+                      element={
+                        <RouteErrorBoundary routeName="Página Não Encontrada">
+                          <NotFound />
+                        </RouteErrorBoundary>
+                      } 
+                    />
+                  </Routes>
+                </Suspense>
+              </BrowserRouter>
+            </TooltipProvider>
           </SettingsProvider>
         </AuthProvider>
       </QueryClientProvider>

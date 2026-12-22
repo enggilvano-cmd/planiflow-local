@@ -6,6 +6,7 @@ import { useQueryInvalidation } from '@/hooks/useQueryInvalidation';
 import type { InstallmentTransactionInput } from '@/types';
 import { logger } from '@/lib/logger';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { toLocalDateString } from '@/lib/dateUtils';
 
 export function useInstallmentMutations() {
   const { user } = useAuth();
@@ -14,12 +15,34 @@ export function useInstallmentMutations() {
 
   const handleAddInstallmentTransactions = useCallback(async (transactionsData: InstallmentTransactionInput[]) => {
     if (!user) {return;}
+
+    /**
+     * Desfaz parcelas já criadas quando alguma etapa falha.
+     * Usa a função atômica (que também reverte o saldo), nunca DELETE direto.
+     */
+    const rollbackCreated = async (ids: string[]) => {
+      if (ids.length === 0) {return;}
+      logger.warn(`[Installments] Revertendo ${ids.length} parcela(s) criadas antes da falha`);
+      const results = await Promise.all(ids.map((id) =>
+        supabase.rpc('atomic_delete_transaction', {
+          p_user_id: user.id,
+          p_transaction_id: id,
+          p_scope: 'current',
+        })
+      ));
+      const failed = results.filter((r) => r.error);
+      if (failed.length > 0) {
+        logger.error('[Installments] Falha ao reverter parcelas:', failed[0].error);
+      }
+    };
+
+    let createdSoFar: string[] = [];
     try {
       const totalInstallments = transactionsData.length;
 
       const results = await Promise.all(
         transactionsData.map(async (data, index) => {
-          const dateStr = data.date.toISOString().split('T')[0];
+          const dateStr = toLocalDateString(data.date);
           logger.debug(`Criando parcela ${index + 1}/${totalInstallments}:`, {
             description: data.description,
             originalDate: data.date.toISOString(),
@@ -60,8 +83,15 @@ export function useInstallmentMutations() {
         })
       );
 
+      createdSoFar = results
+        .map((r) => (r.data?.transaction as { id?: string } | undefined)?.id)
+        .filter((id): id is string => typeof id === 'string');
+
       const errors = results.filter((r) => r.error);
       if (errors.length > 0) {
+        // Tudo ou nada: remove as parcelas que chegaram a ser criadas
+        await rollbackCreated(createdSoFar);
+        createdSoFar = [];
         const firstError = errors[0].error;
         const errorMessage = getErrorMessage(firstError);
         
@@ -127,9 +157,11 @@ export function useInstallmentMutations() {
         throw updateErrors[0].error;
       }
 
+      createdSoFar = [];
       // ✅ Invalidação imediata dispara refetch automático sem delay
       await invalidateTransactions();
     } catch (error: unknown) {
+      await rollbackCreated(createdSoFar);
       logger.error('Error adding installment transactions:', error);
       const errorMessage = getErrorMessage(error);
       toast({

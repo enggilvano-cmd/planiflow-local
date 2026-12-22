@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
 import { getErrorMessage } from '@/types/errors';
 import { queryKeys } from '@/lib/queryClient';
+import { toLocalDateString } from '@/lib/dateUtils';
 
 export function useOfflineTransferMutations() {
   const isOnline = useOnlineStatus();
@@ -29,7 +30,7 @@ export function useOfflineTransferMutations() {
               from_account_id: fromAccountId,
               to_account_id: toAccountId,
               amount,
-              date: date.toISOString().split('T')[0],
+              date: toLocalDateString(date),
             },
           });
 

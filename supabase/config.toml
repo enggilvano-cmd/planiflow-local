@@ -41,3 +41,14 @@ verify_jwt = true
 
 [functions.renew-fixed-transactions]
 verify_jwt = false
+
+# Rotinas agendadas: autenticadas por X-Cron-Secret (ver _shared/cron-auth.ts)
+[functions.check-subscriptions]
+verify_jwt = false
+
+[functions.send-bill-reminders]
+verify_jwt = false
+
+# Usuário só notifica a si mesmo; service role notifica qualquer um
+[functions.send-push-notification]
+verify_jwt = true

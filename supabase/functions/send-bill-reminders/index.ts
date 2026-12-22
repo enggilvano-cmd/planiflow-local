@@ -1,7 +1,7 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders } from '../_shared/cors.ts';
+import { requireCronSecret } from '../_shared/cron-auth.ts';
 
-const CRON_SECRET = Deno.env.get('CRON_SECRET');
 const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY');
 const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY');
 const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT');
@@ -21,16 +21,9 @@ Deno.serve(async (req) => {
   }
 
   try {
-    // Verify CRON secret for security
-    const authHeader = req.headers.get('authorization');
-    const cronSecret = req.headers.get('x-cron-secret');
-    
-    if (cronSecret !== CRON_SECRET) {
-      return new Response(
-        JSON.stringify({ error: 'Unauthorized - Invalid CRON secret' }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
+    // CRON_SECRET obrigatório (falha fechada)
+    const denied = requireCronSecret(req);
+    if (denied) return denied;
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;

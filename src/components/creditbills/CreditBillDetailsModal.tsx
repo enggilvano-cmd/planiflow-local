@@ -6,6 +6,7 @@ import { ptBR } from 'date-fns/locale'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { logger } from '@/lib/logger'
+import { parseLocalDate } from '@/lib/dateUtils';
 
 interface CreditBillDetailsModalProps {
   bill: (CreditBill & { account: Account } & { transactions: Transaction[] }) | null
@@ -71,7 +72,7 @@ export function CreditBillDetailsModal({ bill, onClose }: CreditBillDetailsModal
           <DialogTitle>
             <div className="flex justify-between items-center">
               <span>
-                {bill.account.name} - {format(new Date(bill.due_date), 'MMMM/yyyy', { locale: ptBR })}
+                {bill.account.name} - {format(parseLocalDate(bill.due_date), 'MMMM/yyyy', { locale: ptBR })}
               </span>
               <div className="flex gap-2 flex-shrink-0">
                 <Badge variant={isClosed ? 'secondary' : 'outline'}>
@@ -112,7 +113,7 @@ export function CreditBillDetailsModal({ bill, onClose }: CreditBillDetailsModal
                 .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
                 .map((transaction) => (
                   <TableRow key={transaction.id}>
-                    <TableCell>{format(new Date(transaction.date), 'dd/MM/yy', { locale: ptBR })}</TableCell>
+                    <TableCell>{format(parseLocalDate(transaction.date), 'dd/MM/yy', { locale: ptBR })}</TableCell>
                     <TableCell>{transaction.description}</TableCell>
                     <TableCell className="text-right">{formatCurrency(transaction.amount * 100)}</TableCell>
                   </TableRow>

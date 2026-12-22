@@ -5,7 +5,7 @@ import type { Account, Transaction, Category } from '@/types';
 import { logger } from '@/lib/logger';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { offlineDatabase } from '@/lib/offlineDatabase';
-import { createDateFromString } from '@/lib/dateUtils';
+import { createDateFromString, toLocalDateString } from '@/lib/dateUtils';
 import { useEffect, useRef } from 'react';
 import { format } from 'date-fns';
 
@@ -38,7 +38,7 @@ export function useDashboardData() {
     try {
       // ✅ CRITICAL FIX: Pass client date to ensure timezone-consistent month boundary detection
       // Without this, timezone differences could cause wrong month's provisions to be deleted
-      const clientDate = new Date().toISOString().split('T')[0]; // Format: YYYY-MM-DD
+      const clientDate = toLocalDateString(new Date()); // Format: YYYY-MM-DD
       
       const { data: deletedCount, error } = await supabase.rpc('cleanup_expired_provisions', {
         p_user_id: user.id,
@@ -136,7 +136,7 @@ export function useDashboardData() {
       
       const cutoffDate = new Date();
       cutoffDate.setMonth(cutoffDate.getMonth() - 12);
-      const dateFrom = cutoffDate.toISOString().split('T')[0];
+      const dateFrom = toLocalDateString(cutoffDate);
 
       // Helper para buscar todas as transações, contornando o limite de 1000 do PostgREST
       const fetchAllTransactions = async () => {

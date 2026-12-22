@@ -11,12 +11,12 @@ import { useCategories } from "@/hooks/useCategories";
 import { createDateFromString } from "@/lib/dateUtils";
 import { EditTransactionFormFields } from "@/components/edit-transaction/EditTransactionFormFields";
 
-import type { Transaction, Account } from "@/types";
+import type { Transaction, TransactionRecord, Account } from "@/types";
 
 interface EditFixedTransactionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onEditTransaction: (transaction: Transaction) => void;
+  onEditTransaction: (transaction: TransactionRecord) => void;
   transaction: Transaction;
   accounts: Account[];
   hideStatusAndInvoice?: boolean;

@@ -1,7 +1,8 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import * as XLSX from 'https://esm.sh/xlsx@0.18.5';
 import { withRetry } from '../_shared/retry.ts';
 import { getNowInUserTimezone, formatInUserTimezone, addDays, addMonths, setTimeInUserTimezone } from '../_shared/timezone.ts';
+import { requireCronSecret } from '../_shared/cron-auth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -29,17 +30,9 @@ Deno.serve(async (req) => {
       warn: (msg: string, data?: unknown) => console.warn(`[WARN] ${msg}`, data || ''),
     };
 
-    // Verify CRON_SECRET for scheduled job authentication
-    const cronSecret = Deno.env.get('CRON_SECRET');
-    const providedSecret = req.headers.get('X-Cron-Secret');
-    
-    if (cronSecret && providedSecret !== cronSecret) {
-      logger.warn('Unauthorized access attempt - invalid CRON_SECRET');
-      return new Response(
-        JSON.stringify({ error: 'Unauthorized' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
+    // CRON_SECRET obrigatório (falha fechada)
+    const denied = requireCronSecret(req);
+    if (denied) return denied;
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;

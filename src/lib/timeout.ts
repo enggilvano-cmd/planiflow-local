@@ -67,7 +67,8 @@ export function createAbortController(timeoutMs: number = 30000): {
  * ```
  */
 export async function withTimeout<T>(
-  promise: Promise<T>,
+  // PromiseLike: aceita também os query builders do Supabase (thenables)
+  promise: PromiseLike<T>,
   timeoutMs: number,
   message: string = `Operation timed out after ${timeoutMs}ms`
 ): Promise<T> {
@@ -81,7 +82,7 @@ export async function withTimeout<T>(
   });
 
   try {
-    return await Promise.race([promise, timeoutPromise]);
+    return await Promise.race([Promise.resolve(promise), timeoutPromise]);
   } finally {
     if (timeoutId) {
       clearTimeout(timeoutId);

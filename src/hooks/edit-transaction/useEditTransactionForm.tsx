@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import type { Transaction, Account } from '@/types';
-import { createDateFromString } from '@/lib/dateUtils';
+import { createDateFromString, toLocalDateString } from '@/lib/dateUtils';
 import { logger } from '@/lib/logger';
 import { editTransactionSchema } from '@/lib/validationSchemas';
 import { z } from 'zod';
@@ -78,7 +78,7 @@ export function useEditTransactionForm(
         id: transaction.id,
         description: formData.description,
         amount: formData.amountInCents,
-        date: formData.date.toISOString().split('T')[0],
+        date: toLocalDateString(formData.date),
         type: formData.type,
         category_id: formData.category_id,
         account_id: formData.account_id,

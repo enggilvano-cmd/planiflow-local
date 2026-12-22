@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ImportSummaryCards } from "@/components/import/ImportSummaryCards";
 
 import type { Category } from "@/types";
+import { toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
 
 interface Account {
   id: string;
@@ -572,7 +573,7 @@ export function ImportFixedTransactionsModal({
             body: {
               description: t.descricao.trim(),
               amount: amountInReais,
-              date: initialDate.toISOString().split('T')[0],
+              date: toLocalDateString(initialDate),
               type: t.parsedType,
               category_id: categoryId,
               account_id: t.accountId,
@@ -609,7 +610,7 @@ export function ImportFixedTransactionsModal({
 
                     let lastDate: Date;
                     if (!childError && childTransactions && childTransactions.length > 0) {
-                      lastDate = new Date(childTransactions[0].date);
+                      lastDate = parseLocalDate(childTransactions[0].date);
                     } else {
                       lastDate = initialDate;
                     }
@@ -636,7 +637,7 @@ export function ImportFixedTransactionsModal({
                         transactionsToGenerate.push({
                           description: t.descricao.trim(),
                           amount: amountInReais,
-                          date: nextDate.toISOString().split("T")[0],
+                          date: toLocalDateString(nextDate),
                           type: t.parsedType!,
                           category_id: categoryId,
                           account_id: t.accountId,

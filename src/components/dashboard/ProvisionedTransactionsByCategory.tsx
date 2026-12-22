@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import type { Transaction, Category } from '@/types';
+import { toLocalDateString } from '@/lib/dateUtils';
 
 interface CategoryTotal {
   categoryId: string;
@@ -57,7 +58,7 @@ export function ProvisionedTransactionsByCategory({
       if (t.is_fixed) {return false;}
 
       // Filtrar por data
-      const transactionDate = typeof t.date === 'string' ? t.date : t.date.toISOString().split('T')[0];
+      const transactionDate = typeof t.date === 'string' ? t.date : toLocalDateString(t.date);
       if (dateFrom && transactionDate < dateFrom) {return false;}
       if (dateTo && transactionDate > dateTo) {return false;}
 
@@ -74,6 +75,7 @@ export function ProvisionedTransactionsByCategory({
     // Criar mapa com valores iniciais das transações fixas
     // ✅ Apenas provisões com categoria_id válida são incluídas
     fixedProvisions.forEach(t => {
+      if (!t.category_id) {return;}
       const category = categories.find(c => c.id === t.category_id);
       if (!category) {return;}
 
@@ -89,6 +91,7 @@ export function ProvisionedTransactionsByCategory({
 
     // Somar despesas reais de cada categoria
     realExpenses.forEach(t => {
+      if (!t.category_id) {return;}
       const existing = categoryMap.get(t.category_id);
       if (!existing) {
         return; // Só soma se houver provisão para essa categoria

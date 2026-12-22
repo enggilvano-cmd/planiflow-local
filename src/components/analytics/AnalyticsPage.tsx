@@ -63,9 +63,9 @@ interface Account {
   type: "checking" | "savings" | "credit" | "investment" | "meal_voucher";
   balance: number;
   color: string;
-  limit_amount?: number;
-  due_date?: number;
-  closing_date?: number;
+  limit_amount?: number | null;
+  due_date?: number | null;
+  closing_date?: number | null;
   ignored?: boolean;
 }
 
@@ -76,13 +76,13 @@ interface Transaction {
   date: Date | string;
   type: "income" | "expense" | "transfer";
   category: string;
-  category_id?: string;
+  category_id?: string | null;
   accountId?: string;
   account_id?: string;
   status: "pending" | "completed";
-  to_account_id?: string;
-  linked_transaction_id?: string;
-  is_provision?: boolean;
+  to_account_id?: string | null;
+  linked_transaction_id?: string | null;
+  is_provision?: boolean | null;
 }
 
 

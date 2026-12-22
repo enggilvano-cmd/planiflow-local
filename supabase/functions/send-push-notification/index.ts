@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -81,6 +81,22 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
+    let callerUserId: string | null = null;
+    // 🔐 Autorização: sistema (service role) envia para qualquer usuário;
+    // usuário logado só pode enviar para si mesmo (ex.: notificação de teste).
+    const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const isServiceRole = bearer !== '' && bearer === (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+    if (!isServiceRole) {
+      const { data: { user }, error: authError } = await supabaseClient.auth.getUser(bearer);
+      if (authError || !user) {
+        return new Response(
+          JSON.stringify({ error: 'Unauthorized' }),
+          { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      callerUserId = user.id; // restrição a si mesmo aplicada após ler os alvos
+    }
+
     // Parse request body
     const payload: PushNotificationPayload = await req.json();
 
@@ -101,6 +117,13 @@ Deno.serve(async (req) => {
       return new Response(
         JSON.stringify({ error: 'userId or userIds required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (callerUserId && targetUserIds.some((id) => id !== callerUserId)) {
+      return new Response(
+        JSON.stringify({ error: 'Forbidden: can only notify yourself' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 

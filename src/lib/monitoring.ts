@@ -446,7 +446,7 @@ class MonitoringService {
     // Send to Sentry
     this.metrics.forEach((metric) => {
       Sentry.metrics.distribution(metric.name, metric.value, {
-        tags: metric.tags,
+        attributes: metric.tags, // Sentry 10: "tags" virou "attributes"
         unit: metric.unit,
       });
     });

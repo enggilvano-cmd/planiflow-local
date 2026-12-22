@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
 import type { InstallmentTransactionInput } from '@/types';
 import { getErrorMessage } from '@/types/errors';
+import { toLocalDateString } from '@/lib/dateUtils';
 
 export function useOfflineInstallmentMutations() {
   const isOnline = useOnlineStatus();
@@ -21,7 +22,7 @@ export function useOfflineInstallmentMutations() {
           transactions: transactionsData.map(data => ({
             description: data.description,
             amount: data.amount,
-            date: data.date.toISOString().split('T')[0],
+            date: toLocalDateString(data.date),
             type: data.type,
             category_id: data.category_id,
             account_id: data.account_id,

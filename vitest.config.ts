@@ -9,6 +9,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: true,
+    // Testes das Edge Functions são Deno (imports https://) — rodar com `deno test`
+    exclude: ['**/node_modules/**', '**/dist/**', 'supabase/functions/**', 'e2e/**'],
   },
   resolve: {
     alias: {

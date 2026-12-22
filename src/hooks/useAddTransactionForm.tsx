@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
 import { trackUserAction, setSentryContext } from "@/lib/sentry";
-import { getTodayString, createDateFromString, calculateInvoiceMonthByDue, addMonthsToDate } from "@/lib/dateUtils";
+import { getTodayString, createDateFromString, calculateInvoiceMonthByDue, addMonthsToDate, toLocalDateString } from "@/lib/dateUtils";
 import type { Account, TransactionInput, InstallmentTransactionInput } from "@/types";
 import { addTransactionSchema } from "@/lib/validationSchemas";
 import { z } from "zod";
@@ -371,7 +371,7 @@ export function useAddTransactionForm({
           ? baseInstallmentCents + remainderCents 
           : baseInstallmentCents;
         const installmentDate = addMonthsToDate(baseDate, i);
-        const installmentDateStr = installmentDate.toISOString().split("T")[0];
+        const installmentDateStr = toLocalDateString(installmentDate);
         
         const installmentStatus: "completed" | "pending" =
           installmentDateStr <= todayStr ? formData.status : "pending";

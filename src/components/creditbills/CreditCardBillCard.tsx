@@ -9,6 +9,7 @@ import { ptBR } from 'date-fns/locale';
 import { Badge } from "@/components/ui/badge";
 import { useSettings } from "@/context/SettingsContext";
 import { logger } from "@/lib/logger";
+import { toLocalDateString } from '@/lib/dateUtils';
 
 // Helper para formatar moeda
 const formatCentsHelper = (valueInCents: number, currency: string, language: string) => {
@@ -122,9 +123,9 @@ export function CreditCardBillCard({
     invoiceMonthNum,
     closingDay,
     dueDay,
-    selectedMonth: selectedMonth.toISOString().split('T')[0],
-    closingDateOfBill: closingDateOfBill.toISOString().split('T')[0],
-    dueDateOfBill: dueDateOfBill.toISOString().split('T')[0],
+    selectedMonth: toLocalDateString(selectedMonth),
+    closingDateOfBill: toLocalDateString(closingDateOfBill),
+    dueDateOfBill: toLocalDateString(dueDateOfBill),
     isClosed,
     currentBillAmount,
     paidAmount,

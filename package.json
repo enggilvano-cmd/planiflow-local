@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/generate-version.js && vite build",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "build": "npm run typecheck && node scripts/generate-version.js && vite build",
     "build:dev": "node scripts/generate-version.js && vite build --mode development",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

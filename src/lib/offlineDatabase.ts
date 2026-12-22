@@ -1,6 +1,7 @@
 import { logger } from './logger';
-import type { Transaction, Account, Category, TransactionDTO } from '@/types';
+import type { Transaction, Account, Category, TransactionDTO , TransactionRecord } from '@/types';
 import { getMonthsAgoUTC } from './timezone';
+import { parseLocalDate } from '@/lib/dateUtils';
 
 const DB_NAME = 'planiflow-offline';
 // MUDANÇA CRÍTICA: Incrementado para 3 para forçar atualização da estrutura no navegador do usuário
@@ -390,7 +391,7 @@ class OfflineDatabase {
 
   // === MÉTODOS CRUD ===
 
-  async saveTransactions(transactions: Transaction[]): Promise<void> {
+  async saveTransactions(transactions: TransactionRecord[]): Promise<void> {
     if (!this.db) {await this.init();}
 
     // Validate transactions
@@ -438,7 +439,7 @@ class OfflineDatabase {
         // Join with categories and accounts
         const enrichedTransactions = fixedTransactions.map((tx: TransactionDTO) => ({
             ...tx,
-            date: new Date(tx.date),
+            date: parseLocalDate(tx.date),
             category: tx.category_id ? categoryMap.get(tx.category_id) : undefined,
             account: tx.account_id ? accountMap.get(tx.account_id) : undefined
         }));
@@ -500,7 +501,7 @@ class OfflineDatabase {
           if (txDate >= cutoffTime) {
             const transaction: Transaction = {
               ...txData,
-              date: new Date(txData.date)
+              date: parseLocalDate(txData.date)
             };
 
             // Skip offset records
@@ -538,7 +539,7 @@ class OfflineDatabase {
           const filtered = allTransactions
             .map((txData: TransactionDTO) => ({
               ...txData,
-              date: new Date(txData.date)
+              date: parseLocalDate(txData.date)
             }))
             .filter(tx => {
               return tx.date >= cutoffDate;

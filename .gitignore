@@ -34,3 +34,6 @@ dist-ssr
 
 # Supabase CLI (gerado localmente)
 supabase/.temp/
+
+# Backups locais de dados (nunca versionar)
+backups/

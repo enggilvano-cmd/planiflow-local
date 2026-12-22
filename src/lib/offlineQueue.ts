@@ -194,7 +194,7 @@ class OfflineQueueManager {
     });
   }
 
-  async updateData(id: string, data: QueuedOperationData['data']): Promise<void> {
+  async updateData(id: string, data: QueuedOperation['data']): Promise<void> {
     const db = await offlineDatabase.getDB();
 
     return new Promise((resolve, reject) => {

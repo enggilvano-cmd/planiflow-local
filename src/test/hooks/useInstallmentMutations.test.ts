@@ -1,10 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
 import { useInstallmentMutations } from '@/hooks/transactions/useInstallmentMutations';
 import { supabase } from '@/integrations/supabase/client';
 import type { InstallmentTransactionInput } from '@/types';
+
+// Respostas simuladas não precisam seguir o tipo exato do PostgREST
+const rpcMock = (): Mock => supabase.rpc as unknown as Mock;
 
 // Mock dependencies
 vi.mock('@/integrations/supabase/client', () => ({
@@ -76,7 +79,7 @@ describe('useInstallmentMutations', () => {
         {
           description: 'Purchase 1/3',
           amount: 10000,
-          date: new Date('2025-01-01'),
+          date: new Date(2025, 1 - 1, 1),
           type: 'expense',
           category_id: 'cat-123',
           account_id: 'acc-123',
@@ -86,7 +89,7 @@ describe('useInstallmentMutations', () => {
         {
           description: 'Purchase 2/3',
           amount: 10000,
-          date: new Date('2025-02-01'),
+          date: new Date(2025, 2 - 1, 1),
           type: 'expense',
           category_id: 'cat-123',
           account_id: 'acc-123',
@@ -96,7 +99,7 @@ describe('useInstallmentMutations', () => {
         {
           description: 'Purchase 3/3',
           amount: 10000,
-          date: new Date('2025-03-01'),
+          date: new Date(2025, 3 - 1, 1),
           type: 'expense',
           category_id: 'cat-123',
           account_id: 'acc-123',
@@ -136,7 +139,7 @@ describe('useInstallmentMutations', () => {
         {
           description: 'Purchase 1/2',
           amount: 5000,
-          date: new Date('2025-01-01'),
+          date: new Date(2025, 1 - 1, 1),
           type: 'expense',
           category_id: 'cat-123',
           account_id: 'acc-123',
@@ -146,7 +149,7 @@ describe('useInstallmentMutations', () => {
         {
           description: 'Purchase 2/2',
           amount: 5000,
-          date: new Date('2025-02-01'),
+          date: new Date(2025, 2 - 1, 1),
           type: 'expense',
           category_id: 'cat-123',
           account_id: 'acc-123',
@@ -165,7 +168,7 @@ describe('useInstallmentMutations', () => {
     });
 
     it('should handle credit limit error in installments', async () => {
-      vi.mocked(supabase.rpc).mockResolvedValueOnce({
+      rpcMock().mockResolvedValueOnce({
         data: null,
         error: {
           message: 'Credit limit exceeded. Available: 10000 | Limit: 50000 | Used: 40000 | Requested: 15000',
@@ -181,7 +184,7 @@ describe('useInstallmentMutations', () => {
         {
           description: 'Purchase 1/1',
           amount: 15000,
-          date: new Date('2025-01-01'),
+          date: new Date(2025, 1 - 1, 1),
           type: 'expense',
           category_id: 'cat-123',
           account_id: 'credit-acc',
@@ -197,7 +200,7 @@ describe('useInstallmentMutations', () => {
     });
 
     it('should handle invoice month for credit card installments', async () => {
-      vi.mocked(supabase.rpc).mockResolvedValue({ 
+      rpcMock().mockResolvedValue({ 
         data: [{ transaction_id: 'tx-1', success: true }], 
         error: null 
       });
@@ -208,7 +211,7 @@ describe('useInstallmentMutations', () => {
         {
           description: 'Purchase 1/2',
           amount: 5000,
-          date: new Date('2025-01-15'),
+          date: new Date(2025, 1 - 1, 15),
           type: 'expense',
           category_id: 'cat-123',
           account_id: 'credit-acc',

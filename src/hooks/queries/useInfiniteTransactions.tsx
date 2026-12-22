@@ -4,8 +4,8 @@ import { useAuth } from '@/hooks/useAuth';
 import type { Transaction } from '@/types';
 import { logger } from '@/lib/logger';
 import { queryKeys } from '@/lib/queryClient';
-import { createDateFromString } from '@/lib/dateUtils';
-import { addTransactionSchema, editTransactionSchema } from '@/lib/validationSchemas';
+import { createDateFromString, toLocalDateString } from '@/lib/dateUtils';
+import { addTransactionSchema, editTransactionBaseSchema } from '@/lib/validationSchemas';
 import { z } from 'zod';
 import { useQueryInvalidation } from '@/hooks/useQueryInvalidation';
 
@@ -323,7 +323,7 @@ export function useInfiniteTransactions(params: UseInfiniteTransactionsParams = 
       const validated = addTransactionSchema.parse({
         description: transactionData.description,
         amount: transactionData.amount,
-        date: transactionData.date.toISOString().split('T')[0],
+        date: toLocalDateString(transactionData.date),
         type: transactionData.type,
         category_id: transactionData.category_id,
         account_id: transactionData.account_id,
@@ -367,11 +367,11 @@ export function useInfiniteTransactions(params: UseInfiniteTransactionsParams = 
       if (!user) {throw new Error('User not authenticated');}
 
       // ✅ Validate updates
-      const partialSchema = editTransactionSchema.partial().required({ id: true });
+      const partialSchema = editTransactionBaseSchema.partial().required({ id: true });
       const validated = partialSchema.parse({
         id,
         ...updates,
-        date: updates.date ? new Date(updates.date).toISOString().split('T')[0] : undefined,
+        date: updates.date ? toLocalDateString(updates.date) : undefined,
       });
 
       const { data, error } = await supabase.functions.invoke('atomic-edit-transaction', {

@@ -11,6 +11,7 @@ import { queryKeys } from '@/lib/queryClient';
 import type { EditScope } from '@/components/transactions/TransactionScopeDialog';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { generateUUID } from '@/lib/utils';
+import { toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
 
 export function useTransactionMutations() {
   const { user } = useAuth();
@@ -98,7 +99,7 @@ export function useTransactionMutations() {
         transaction: {
           description: transactionData.description,
           amount: transactionData.amount,
-          date: transactionData.date.toISOString().split('T')[0],
+          date: toLocalDateString(transactionData.date),
           type: transactionData.type,
           category_id: transactionData.category_id,
           account_id: transactionData.account_id,
@@ -259,7 +260,7 @@ export function useTransactionMutations() {
                  return {
                    ...tx,
                    ...updatedTransaction,
-                   date: updatedTransaction.date ? new Date(updatedTransaction.date) : tx.date,
+                   date: updatedTransaction.date ? parseLocalDate(updatedTransaction.date) : tx.date,
                    updated_at: new Date().toISOString(), // ✅ Atualiza timestamp para forçar re-render
                  };
               }
@@ -280,7 +281,7 @@ export function useTransactionMutations() {
       if (updatedTransaction.date !== undefined) {
         updates.date = typeof updatedTransaction.date === 'string'
           ? updatedTransaction.date
-          : updatedTransaction.date.toISOString().split('T')[0];
+          : toLocalDateString(updatedTransaction.date);
       }
       if (updatedTransaction.type !== undefined) {
         updates.type = updatedTransaction.type;
@@ -448,25 +449,11 @@ export function useTransactionMutations() {
       if (!record || record.success === false) {
         const errorMsg = record?.error_message || 'Transação não encontrada ou já foi excluída';
         
-        // Se a transação não foi encontrada, tentamos deletar diretamente via Supabase
-        // Isso serve como fallback caso a RPC tenha falhado em encontrar a transação por algum motivo
+        // Não encontrada = já excluída (a RPC busca por id + usuário).
+        // NÃO apagar direto na tabela: isso removeria o lançamento sem ajustar
+        // o saldo da conta (o saldo só é mantido pelas funções atômicas).
         if (errorMsg === 'Transaction not found' || errorMsg.includes('não encontrada')) {
-          logger.warn(`[Delete] Transaction ${transactionId} not found via RPC, trying direct delete fallback...`);
-          
-          const { error: deleteError, count } = await supabase
-            .from('transactions')
-            .delete({ count: 'exact' })
-            .eq('id', transactionId)
-            .eq('user_id', user.id); // Segurança extra
-
-          if (deleteError) {
-            logger.error('[Delete] Direct delete failed:', deleteError);
-            // Se falhar também, assumimos que já foi deletada
-          } else if (count && count > 0) {
-            logger.info(`[Delete] Successfully deleted ${count} transaction(s) via direct fallback.`);
-          } else {
-            logger.warn(`[Delete] Transaction ${transactionId} really not found in DB (direct delete count=0).`);
-          }
+          logger.warn(`[Delete] Transaction ${transactionId} not found via RPC — tratada como já excluída.`);
         } else {
           throw new Error(errorMsg);
         }

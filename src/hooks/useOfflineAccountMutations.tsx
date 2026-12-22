@@ -10,6 +10,7 @@ import { useAuth } from './useAuth';
 import { queryKeys } from '@/lib/queryClient';
 import { getErrorMessage } from '@/types/errors';
 import type { Account, Transaction } from '@/types';
+import { toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
 
 // Interface para dados de criação de conta
 interface AccountCreateData {
@@ -190,7 +191,7 @@ export function useOfflineAccountMutations() {
       // Check if balance is being updated
       const newInitialBalance = accountData.initial_balance !== undefined ? accountData.initial_balance : accountData.balance;
 
-      if (newInitialBalance !== undefined) {
+      if (newInitialBalance != null) {
           // Find the "Saldo Inicial" transaction for this account
           const transactions = await offlineDatabase.getTransactions(user?.id || '');
           const initialTx = transactions.find(t => t.account_id === accountId && t.description === 'Saldo Inicial');
@@ -233,27 +234,19 @@ export function useOfflineAccountMutations() {
                   user_id: user?.id || 'offline-user',
                   description: 'Saldo Inicial',
                   amount: isIncome ? amount : -amount,
-                  date: new Date().toISOString().split('T')[0],
+                  date: parseLocalDate(toLocalDateString(new Date())),
                   type: isIncome ? 'income' : 'expense',
                   category_id: null,
                   account_id: accountId,
                   status: 'completed',
                   created_at: new Date().toISOString(),
                   updated_at: new Date().toISOString(),
-                  // Add missing required properties for Transaction type
                   invoice_month: null,
                   invoice_month_overridden: false,
                   is_fixed: false,
-                  is_installment: false,
                   is_provision: false,
-                  installment_number: null,
-                  total_installments: null,
                   parent_transaction_id: null,
-                  original_transaction_id: null,
-                  recurrence_id: null,
                   to_account_id: null,
-                  category: undefined,
-                  account: undefined
               };
 
               await offlineQueue.enqueue({
@@ -261,7 +254,7 @@ export function useOfflineAccountMutations() {
                   data: {
                       description: 'Saldo Inicial',
                       amount: amount,
-                      date: new Date().toISOString().split('T')[0],
+                      date: toLocalDateString(new Date()),
                       type: isIncome ? 'income' : 'expense',
                       account_id: accountId,
                       status: 'completed',
@@ -397,9 +390,10 @@ export function useOfflineAccountMutations() {
                     p_user_id: user.id,
                     p_description: 'Saldo Inicial',
                     p_amount: amount,
-                    p_date: new Date().toISOString().split('T')[0],
+                    p_date: toLocalDateString(new Date()),
                     p_type: isIncome ? 'income' : 'expense',
-                    p_category_id: null,
+                    // o banco aceita NULL; o gerador de tipos do Supabase não expressa isso
+                    p_category_id: null as unknown as string,
                     p_account_id: accountId,
                     p_status: 'completed'
                 });
@@ -567,7 +561,7 @@ export function useOfflineAccountMutations() {
                         user_id: user.id,
                         description: 'Saldo Inicial',
                         amount: isIncome ? amount : -amount,
-                        date: new Date().toISOString().split('T')[0],
+                        date: toLocalDateString(new Date()),
                         type: isIncome ? 'income' : 'expense',
                         account_id: acc.id,
                         status: 'completed',

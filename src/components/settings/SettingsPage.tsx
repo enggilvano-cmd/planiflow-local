@@ -27,6 +27,9 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { offlineSync } from "@/lib/offlineSync";
 import { usePWAUpdate } from "@/hooks/usePWAUpdate";
+import type { Database as SupabaseDatabase } from '@/integrations/supabase/types';
+
+type PublicTableName = Extract<keyof SupabaseDatabase['public']['Tables'], string>;
 
 interface SettingsPageProps {
   settings: AppSettings;
@@ -103,7 +106,6 @@ export function SettingsPage({ settings, onUpdateSettings, onClearAllData }: Set
         notificationSettings,
         pushSubscriptions,
         backupSchedules,
-        periodClosures
       ] = await Promise.all([
         supabase
           .from('accounts')
@@ -436,7 +438,7 @@ export function SettingsPage({ settings, onUpdateSettings, onClearAllData }: Set
         }
         
         // PASSO 2: Deletar dados em ordem respeitando foreign keys
-        const tablesToClear = [
+        const tablesToClear: PublicTableName[] = [
           'journal_entries',      // depende de chart_of_accounts
           'financial_audit',      // auditoria
           'audit_logs',           // logs de auditoria
@@ -506,7 +508,7 @@ export function SettingsPage({ settings, onUpdateSettings, onClearAllData }: Set
         logger.info('Iniciando importação em sequência respeitando dependências...');
 
         // Função auxiliar para inserir dados com tratamento de erro
-        const insertData = async (table: string, records: any[], isOptional: boolean = false) => {
+        const insertData = async (table: PublicTableName, records: any[], isOptional: boolean = false) => {
           if (!records || records.length === 0) {
             logger.debug(`Nenhum dado para ${table}`);
             return { success: true, count: 0 };

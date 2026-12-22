@@ -236,7 +236,7 @@ describe('Race Conditions Prevention', () => {
   describe('Error Recovery', () => {
     it('should recover from cleanup errors gracefully', () => {
       // Registra recurso inválido que pode causar erro no cleanup
-      const fakeResource = null as unknown as number;
+      const fakeResource = null as unknown as ReturnType<typeof setInterval>;
       
       // Não deve lançar erro
       expect(() => {

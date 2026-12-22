@@ -13,7 +13,7 @@ import { logger } from "@/lib/logger";
 import { loadXLSX } from "@/lib/lazyImports";
 import { parse, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { createDateFromString } from "@/lib/dateUtils";
+import { createDateFromString, toLocalDateString } from "@/lib/dateUtils";
 import type { ImportTransactionData } from '@/types';
 import { ImportSummaryCards } from "@/components/import/ImportSummaryCards";
 import { Progress } from "@/components/ui/progress";
@@ -634,7 +634,7 @@ export function ImportTransactionsModal({
           type: finalType,
           account_id: t.accountId as string,
           to_account_id: t.toAccountId,
-          date: t.parsedDate?.toISOString().split('T')[0] as string,
+          date: (t.parsedDate ? toLocalDateString(t.parsedDate) : undefined) as string,
           status: t.parsedStatus as 'completed' | 'pending',
           installments: t.parcelas && t.parcelas.trim() && t.parcelas.includes('/') ? 
             parseInt(t.parcelas.split('/')[1], 10) || undefined : undefined,

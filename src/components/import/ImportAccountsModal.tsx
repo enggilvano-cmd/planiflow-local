@@ -20,9 +20,9 @@ interface Account {
   name: string;
   type: "checking" | "savings" | "credit" | "investment" | "meal_voucher";
   balance: number;
-  limit_amount?: number;
-  due_date?: number;
-  closing_date?: number;
+  limit_amount?: number | null;
+  due_date?: number | null;
+  closing_date?: number | null;
   color: string;
 }
 

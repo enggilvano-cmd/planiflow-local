@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.38.4'
 import webpush from 'https://esm.sh/web-push@3.6.6'
+import { requireCronSecret } from '../_shared/cron-auth.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -10,6 +11,10 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
+
+  // Rotina agendada: CRON_SECRET obrigatório (falha fechada)
+  const denied = requireCronSecret(req)
+  if (denied) return denied
 
   try {
     // Logger estruturado

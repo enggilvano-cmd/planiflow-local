@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { TransactionRecord } from '@/types';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { offlineDatabase } from '@/lib/offlineDatabase';
@@ -54,20 +55,19 @@ describe('Offline/Online Integration', () => {
 
     it('should queue operations when offline', async () => {
       const operation = {
-        type: 'ADD_TRANSACTION' as const,
+        type: 'transaction' as const,
         data: {
           description: 'Offline Transaction',
           amount: 50,
           type: 'income' as const
-        },
-        timestamp: Date.now()
+        }
       };
 
       await offlineQueue.enqueue(operation);
 
       const queued = await offlineQueue.getAll();
       expect(queued).toHaveLength(1);
-      expect(queued[0].type).toBe('ADD_TRANSACTION');
+      expect(queued[0].type).toBe('transaction');
     });
 
     it('should persist multiple entity types', async () => {
@@ -103,15 +103,13 @@ describe('Offline/Online Integration', () => {
     it('should process queued operations when going online', async () => {
       // Enfileira operações offline
       await offlineQueue.enqueue({
-        type: 'ADD_TRANSACTION',
-        data: { description: 'Op 1', amount: 100 },
-        timestamp: Date.now()
+        type: 'transaction',
+        data: { description: 'Op 1', amount: 100 }
       });
 
       await offlineQueue.enqueue({
-        type: 'ADD_TRANSACTION',
-        data: { description: 'Op 2', amount: 200 },
-        timestamp: Date.now()
+        type: 'transaction',
+        data: { description: 'Op 2', amount: 200 }
       });
 
       const initialQueue = await offlineQueue.getAll();
@@ -151,11 +149,11 @@ describe('Offline/Online Integration', () => {
         category_id: 'category-1'
       };
 
-      await offlineDatabase.saveTransactions([localTransaction]);
+      await offlineDatabase.saveTransactions([localTransaction as unknown as TransactionRecord]);
 
       // Simula recebimento de dados do servidor
       // Em implementação real, o servidor vence (updated_at mais recente)
-      await offlineDatabase.saveTransactions([serverTransaction]);
+      await offlineDatabase.saveTransactions([serverTransaction as unknown as TransactionRecord]);
 
       const resolved = await offlineDatabase.getTransactionById('conflict-1');
       expect(resolved?.description).toBe('Server Version');
@@ -164,10 +162,8 @@ describe('Offline/Online Integration', () => {
 
     it('should retry failed sync operations', async () => {
       const failedOp = {
-        type: 'ADD_TRANSACTION' as const,
-        data: { description: 'Failed Op', amount: 100 },
-        timestamp: Date.now(),
-        retries: 0
+        type: 'transaction' as const,
+        data: { description: 'Failed Op', amount: 100 }
       };
 
       await offlineQueue.enqueue(failedOp);
@@ -212,9 +208,8 @@ describe('Offline/Online Integration', () => {
       
       // Enfileira operação offline
       await offlineQueue.enqueue({
-        type: 'ADD_TRANSACTION',
-        data: { description: 'Pending', amount: 100 },
-        timestamp: Date.now()
+        type: 'transaction',
+        data: { description: 'Pending', amount: 100 }
       });
 
       // Simula evento de online
@@ -231,9 +226,8 @@ describe('Offline/Online Integration', () => {
       const startTime = Date.now();
 
       await offlineQueue.enqueue({
-        type: 'ADD_TRANSACTION',
-        data: { description: 'Fast', amount: 100 },
-        timestamp: Date.now()
+        type: 'transaction',
+        data: { description: 'Fast', amount: 100 }
       });
 
       const endTime = Date.now();
@@ -351,16 +345,15 @@ describe('Offline/Online Integration', () => {
       // Deve processar 1000 registros em menos de 5 segundos (aumentado para evitar flaky tests)
       expect(duration).toBeLessThan(5000);
 
-      const count = await offlineDatabase.getTransactionsCount();
+      const count = await offlineDatabase.getTransactionsCount('user-1', 1200);
       expect(count).toBe(1000);
-    }, 10000);
+    });
 
     it('should handle concurrent operations', async () => {
       const operations = Array.from({ length: 100 }, (_, i) => 
         offlineQueue.enqueue({
-          type: 'ADD_TRANSACTION',
-          data: { description: `Concurrent ${i}`, amount: i },
-          timestamp: Date.now()
+          type: 'transaction',
+          data: { description: `Concurrent ${i}`, amount: i }
         })
       );
 
@@ -374,18 +367,16 @@ describe('Offline/Online Integration', () => {
       // Enfileira muitas operações
       for (let i = 0; i < 500; i++) {
         await offlineQueue.enqueue({
-          type: 'ADD_TRANSACTION',
-          data: { description: `Op ${i}`, amount: i },
-          timestamp: Date.now()
+          type: 'transaction',
+          data: { description: `Op ${i}`, amount: i }
         });
       }
 
       // Nova operação deve ser rápida mesmo com fila grande
       const startTime = Date.now();
       await offlineQueue.enqueue({
-        type: 'ADD_TRANSACTION',
-        data: { description: 'New Op', amount: 999 },
-        timestamp: Date.now()
+        type: 'transaction',
+        data: { description: 'New Op', amount: 999 }
       });
       const duration = Date.now() - startTime;
 
@@ -470,9 +461,8 @@ describe('Offline/Online Integration', () => {
       }]);
 
       await offlineQueue.enqueue({
-        type: 'ADD_TRANSACTION',
-        data: { description: 'Queued', amount: 100 },
-        timestamp: Date.now()
+        type: 'transaction',
+        data: { description: 'Queued', amount: 100 }
       });
 
       // Limpa tudo

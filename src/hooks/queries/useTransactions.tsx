@@ -6,8 +6,8 @@ import type { Transaction} from '@/types';
 import { TransactionDTO } from '@/types';
 import { logger } from '@/lib/logger';
 import { queryKeys } from '@/lib/queryClient';
-import { createDateFromString } from '@/lib/dateUtils';
-import { addTransactionSchema, editTransactionSchema } from '@/lib/validationSchemas';
+import { createDateFromString, toLocalDateString } from '@/lib/dateUtils';
+import { addTransactionSchema, editTransactionBaseSchema } from '@/lib/validationSchemas';
 import { z } from 'zod';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { offlineDatabase } from '@/lib/offlineDatabase';
@@ -160,7 +160,7 @@ export function useTransactions(params: UseTransactionsParams = {}) {
           if (t.type !== 'transfer') {return false;}
         } else {
           // Excluir transferências
-          if (t.type !== type || t.type === 'transfer') {return false;}
+          if (t.type !== type) {return false;} // (transferências já ficam de fora aqui)
           
           // Excluir transações vinculadas (parte de transferência/pagamento)
           if (t.linked_transaction_id) {return false;}
@@ -193,8 +193,13 @@ export function useTransactions(params: UseTransactionsParams = {}) {
       if (invoiceMonth !== 'all' && t.invoice_month !== invoiceMonth) {return false;}
 
       // Date Range
-      if (dateFrom && t.date < dateFrom) {return false;}
-      if (dateTo && t.date > dateTo) {return false;}
+      // t.date pode ser Date (cache offline): comparar como texto YYYY-MM-DD.
+      // Antes, Date < string virava NaN e o filtro de período nunca filtrava.
+      if (dateFrom || dateTo) {
+        const tDate = toLocalDateString(t.date);
+        if (dateFrom && tDate < dateFrom) {return false;}
+        if (dateTo && tDate > dateTo) {return false;}
+      }
 
       // Account Type
       if (accountType !== 'all') {
@@ -241,7 +246,9 @@ export function useTransactions(params: UseTransactionsParams = {}) {
 
       let query = supabase
         .from('transactions')
-        .select(accountType !== 'all' ? 'id, accounts!inner(type)' : 'id', { count: 'exact', head: true })
+        // accounts:account_id — transactions tem 2 FKs para accounts (account_id e to_account_id);
+        // sem indicar qual, o PostgREST recusa e, em modo head, a contagem voltava 0.
+        .select(accountType !== 'all' ? 'id, accounts:account_id!inner(type)' : 'id', { count: 'exact', head: true })
         .eq('user_id', user.id)
         // Excluir apenas o PAI das transações fixas (mantém as filhas)
         .or('parent_transaction_id.not.is.null,is_fixed.neq.true,is_fixed.is.null')
@@ -324,7 +331,12 @@ export function useTransactions(params: UseTransactionsParams = {}) {
       const { count, error } = await query;
 
       if (error) {throw error;}
-      return count || 0;
+      // Em modo head o PostgREST não devolve corpo: um erro chega como count null.
+      // Tratar como falha (em vez de mostrar 0 silenciosamente).
+      if (count === null) {
+        throw new Error('Falha ao contar transações (resposta sem contagem)');
+      }
+      return count;
     },
     enabled: !!user,
     // Count caching: longer for count queries as they change less frequently
@@ -592,7 +604,7 @@ export function useTransactions(params: UseTransactionsParams = {}) {
       const validated = addTransactionSchema.parse({
         description: transactionData.description,
         amount: transactionData.amount,
-        date: transactionData.date.toISOString().split('T')[0],
+        date: toLocalDateString(transactionData.date),
         type: transactionData.type,
         category_id: transactionData.category_id,
         account_id: transactionData.account_id,
@@ -690,11 +702,11 @@ export function useTransactions(params: UseTransactionsParams = {}) {
       if (!user) {throw new Error('User not authenticated');}
 
       // ✅ Validate updates with Zod (partial schema)
-      const partialSchema = editTransactionSchema.partial().required({ id: true });
+      const partialSchema = editTransactionBaseSchema.partial().required({ id: true });
       const validated = partialSchema.parse({ 
         id, 
         ...updates,
-        date: updates.date ? new Date(updates.date).toISOString().split('T')[0] : undefined,
+        date: updates.date ? toLocalDateString(updates.date) : undefined,
       });
 
       const { data, error } = await supabase.functions.invoke('atomic-edit-transaction', {
@@ -761,7 +773,7 @@ export function useTransactions(params: UseTransactionsParams = {}) {
             category_id,
             type: data.type,
             account_id: data.account_id,
-            date: typeof data.date === 'string' ? data.date : new Date(data.date).toISOString().split('T')[0],
+            date: typeof data.date === 'string' ? data.date : toLocalDateString(data.date),
             status: data.status || 'completed',
             user_id: user.id,
           };

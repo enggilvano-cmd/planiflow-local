@@ -35,7 +35,9 @@ import { usePersistedFilters } from "@/hooks/usePersistedFilters";
 import { FixedTransactionFilterDialog } from "@/components/fixedtransactions/FixedTransactionFilterDialog";
 import { FixedTransactionFilterChips } from "@/components/fixedtransactions/FixedTransactionFilterChips";
 import { FixedTransactionList } from "./FixedTransactionList";
-import type { Category, Account, Transaction } from "@/types";
+import type { Category, Account, Transaction , TransactionRecord } from "@/types";
+import { toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
+import { generateNext12Months } from '@/lib/fixedGeneration';
 
 interface FixedTransactionsFilters {
   searchTerm: string;
@@ -263,7 +265,7 @@ export function FixedTransactionsPage({
         account: accountData,
       };
 
-      await offlineDatabase.saveTransactions([transactionWithRelations as Transaction]);
+      await offlineDatabase.saveTransactions([transactionWithRelations as TransactionRecord]);
       
       await offlineQueue.enqueue({
         type: 'add_fixed_transaction',
@@ -393,7 +395,7 @@ export function FixedTransactionsPage({
     setEditModalOpen(true);
   };
 
-  const handleEdit = async (transaction: Transaction) => {
+  const handleEdit = async (transaction: TransactionRecord) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {return;}
 
@@ -418,7 +420,8 @@ export function FixedTransactionsPage({
     if (transaction.account_id !== transactionToEdit.account_id) {
       updates.account_id = transaction.account_id;
     }
-    if (transaction.date !== transactionToEdit.date) {
+    // comparar pelo valor (antes comparava texto x Date e sempre dava "diferente")
+    if (toLocalDateString(transaction.date) !== toLocalDateString(transactionToEdit.date)) {
       updates.date = transaction.date;
     }
     if (transaction.invoice_month !== transactionToEdit.invoice_month) {
@@ -572,7 +575,7 @@ export function FixedTransactionsPage({
         .maybeSingle();
 
       // Atualizar também as transações filhas que foram editadas
-      let updatedChildren: Transaction[] = [];
+      let updatedChildren: TransactionRecord[] = [];
       if (childTransactions && childTransactions.length > 0) {
         const { data: freshChildren } = await supabase
           .from("transactions")
@@ -749,69 +752,8 @@ export function FixedTransactionsPage({
         throw new Error("Transação não encontrada");
       }
 
-      // Buscar a última transação gerada (maior data)
-      const { data: childTransactions, error: childError } = await supabase
-        .from("transactions")
-        .select("date")
-        .eq("parent_transaction_id", transactionId)
-        .order("date", { ascending: false })
-        .limit(1);
-
-      if (childError) {throw childError;}
-
-      // Determinar a data inicial para os próximos 12 meses
-      let startDate: Date;
-      if (childTransactions && childTransactions.length > 0) {
-        // Se existem transações filhas, começar do mês seguinte à última
-        const lastDate = new Date(childTransactions[0].date);
-        startDate = new Date(lastDate.getFullYear(), lastDate.getMonth() + 1, lastDate.getDate());
-      } else {
-        // Se não existem transações filhas, começar do mês seguinte à principal
-        const mainDate = new Date(mainTransaction.date);
-        startDate = new Date(mainDate.getFullYear(), mainDate.getMonth() + 1, mainDate.getDate());
-      }
-
-      const dayOfMonth = new Date(mainTransaction.date).getDate();
-      const transactionsToGenerate = [];
-
-      // Gerar 12 meses subsequentes
-      for (let i = 0; i < 12; i++) {
-        const nextDate = new Date(
-          startDate.getFullYear(),
-          startDate.getMonth() + i,
-          dayOfMonth
-        );
-
-        // Ajustar para o dia correto do mês
-        const targetMonth = nextDate.getMonth();
-        nextDate.setDate(dayOfMonth);
-
-        // Se o mês mudou, ajustar para o último dia do mês anterior
-        if (nextDate.getMonth() !== targetMonth) {
-          nextDate.setDate(0);
-        }
-
-        transactionsToGenerate.push({
-          description: mainTransaction.description,
-          amount: mainTransaction.amount,
-          date: nextDate.toISOString().split("T")[0],
-          type: mainTransaction.type,
-          category_id: mainTransaction.category_id,
-          account_id: mainTransaction.account_id,
-          status: "pending" as const,
-          user_id: user.id,
-          is_fixed: false,
-          // is_provision removed - column doesn't exist in DB
-          parent_transaction_id: transactionId,
-        });
-      }
-
-      // Inserir as novas transações
-      const { error: insertError } = await supabase
-        .from("transactions")
-        .insert(transactionsToGenerate);
-
-      if (insertError) {throw insertError;}
+      // Mesma geração do botão "Gerar 12 meses (todos)" (src/lib/fixedGeneration.ts)
+      await generateNext12Months(mainTransaction, user.id);
 
       toast({
         title: "Transações geradas",
@@ -897,8 +839,8 @@ export function FixedTransactionsPage({
     } else {
       // Sort by day only (ignoring month and year)
       result = result.sort((a, b) => {
-        const dateA = typeof a.date === 'string' ? new Date(a.date) : a.date;
-        const dateB = typeof b.date === 'string' ? new Date(b.date) : b.date;
+        const dateA = typeof a.date === 'string' ? parseLocalDate(a.date) : a.date;
+        const dateB = typeof b.date === 'string' ? parseLocalDate(b.date) : b.date;
         
         const dayA = dateA.getDate();
         const dayB = dateB.getDate();
@@ -938,7 +880,7 @@ export function FixedTransactionsPage({
           .eq("status", "pending");
 
         const account = transaction.account || accounts.find(a => a.id === transaction.account_id);
-        const dateStr = typeof transaction.date === 'string' ? transaction.date : transaction.date.toISOString().split('T')[0];
+        const dateStr = typeof transaction.date === 'string' ? transaction.date : toLocalDateString(transaction.date);
 
         return {
           Descrição: transaction.description,
@@ -959,7 +901,7 @@ export function FixedTransactionsPage({
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Planejamento");
       
-      const fileName = `transacoes_fixas_${new Date().toISOString().split('T')[0]}.xlsx`;
+      const fileName = `transacoes_fixas_${toLocalDateString(new Date())}.xlsx`;
       XLSX.writeFile(wb, fileName);
 
       toast({

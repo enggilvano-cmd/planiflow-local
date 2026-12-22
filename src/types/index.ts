@@ -5,6 +5,8 @@ export interface Category {
   type: "income" | "expense" | "both";
   color: string;
   user_id?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface Account {
@@ -43,7 +45,7 @@ export interface TransactionDTO {
   amount: number;
   date: string;
   type: "income" | "expense" | "transfer";
-  category_id: string;
+  category_id: string | null;
   account_id: string;
   status: "pending" | "completed";
   user_id?: string;
@@ -91,6 +93,12 @@ export interface TransactionDTO {
 export interface Transaction extends Omit<TransactionDTO, 'date'> {
   date: Date;
 }
+
+/**
+ * Lançamento como circula entre banco, cache offline e telas: a data pode vir
+ * como texto "YYYY-MM-DD" (linha do banco) ou Date (já normalizada).
+ */
+export type TransactionRecord = Omit<Transaction, 'date'> & { date: Date | string };
 
 // Para o store, garantindo que a data seja um objeto Date
 export interface AppTransaction extends Omit<Transaction, 'date'> {
@@ -149,7 +157,7 @@ export interface TransactionUpdate {
   amount?: number;
   date?: Date | string;
   type?: "income" | "expense" | "transfer";
-  category_id?: string;
+  category_id?: string | null;
   account_id?: string;
   status?: "pending" | "completed";
   invoice_month?: string | null;

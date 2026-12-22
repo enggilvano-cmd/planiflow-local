@@ -5,7 +5,9 @@ import { format, startOfMonth, endOfMonth, addMonths, subMonths } from "date-fns
 import { ptBR } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import type { Transaction, Account, Category } from "@/types";
-import type { EditScope } from "@/components/TransactionScopeDialog";
+import type { EditScope } from "@/components/transactions/TransactionScopeDialog";
+import type { Database } from "@/integrations/supabase/types";
+import { parseLocalDate } from '@/lib/dateUtils';
 
 interface UseTransactionsPageLogicProps {
   transactions: Transaction[];
@@ -310,7 +312,11 @@ export function useTransactionsPageLogic({
 
         logger.info("Fetching aggregated totals with params:", params);
 
-        const { data, error } = await supabase.rpc('get_transactions_totals', params);
+        // A função aceita NULL e 'all' (sobrecargas no banco); os tipos gerados não expressam isso
+        const { data, error } = await supabase.rpc(
+          'get_transactions_totals',
+          params as Database['public']['Functions']['get_transactions_totals']['Args'],
+        );
 
         if (error) {
           logger.error("RPC Error fetching aggregated totals:", error);
@@ -380,11 +386,11 @@ export function useTransactionsPageLogic({
           // Ajuste de fuso horário pode ser necessário dependendo de como dateFrom vem
           // Mas assumindo YYYY-MM-DD string simples:
           const from = new Date(`${dateFrom  }T00:00:00`);
-          filtered = filtered.filter(t => new Date(t.date) >= from);
+          filtered = filtered.filter(t => parseLocalDate(t.date) >= from);
         }
         if (dateTo) {
           const to = new Date(`${dateTo  }T23:59:59`);
-          filtered = filtered.filter(t => new Date(t.date) <= to);
+          filtered = filtered.filter(t => parseLocalDate(t.date) <= to);
         }
         
         if (search) {
@@ -471,11 +477,11 @@ export function useTransactionsPageLogic({
 
           // Filtrar apenas transações pendentes que são futuras ou iguais à atual
           // Isso garante que a contagem reflita o que será afetado pela opção "Esta e Próximas"
-          const currentTransactionDate = new Date(transaction.date);
+          const currentTransactionDate = parseLocalDate(transaction.date);
           
           const pendingCount = childTransactions?.filter(t => {
             if (t.status !== "pending") {return false;}
-            const tDate = new Date(t.date);
+            const tDate = parseLocalDate(t.date);
             // Considera pendentes da mesma data ou futuras
             return tDate >= currentTransactionDate;
           }).length || 0;

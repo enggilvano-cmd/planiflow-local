@@ -74,18 +74,8 @@ export function useRealtimeSubscription() {
           invalidateTransactions();
         }
       )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'fixed_transactions',
-        },
-        (payload) => {
-            logger.info('Realtime update received for fixed_transactions:', payload);
-            invalidateTransactions();
-        }
-      )
+      // (lançamentos fixos ficam na própria tabela transactions — não existe
+      // tabela fixed_transactions; escutá-la podia derrubar o canal inteiro)
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
             logger.info('Successfully subscribed to realtime changes');

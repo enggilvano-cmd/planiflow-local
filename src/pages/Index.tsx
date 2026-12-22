@@ -41,9 +41,6 @@ const UserProfile = lazy(() =>
 const SettingsPage = lazy(() => 
   import("@/components/settings/SettingsPage").then(m => ({ default: m.SettingsPage }))
 );
-const BybitPage = lazy(() => 
-  import("@/pages/BybitPage")
-);
 import { useSettings } from "@/context/SettingsContext";
 import { AddAccountModal } from "@/components/accounts/AddAccountModal";
 import { AddCategoryModal } from "@/components/categories/AddCategoryModal";
@@ -78,6 +75,7 @@ import { useRealtimeSubscription } from "@/hooks/useRealtimeSubscription";
 // Hooks de infraestrutura offline
 import { offlineDatabase } from "@/lib/offlineDatabase";
 import { offlineQueue } from "@/lib/offlineQueue";
+import { toLocalDateString } from '@/lib/dateUtils';
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 
 interface TransactionsFilters {
@@ -112,12 +110,13 @@ const PlaniFlowApp = () => {
   // ✅ IMPROVED: Cleanup expired provisions on mount with better error handling
   useEffect(() => {
     if (user && isOnline) {
-      const clientDate = new Date().toISOString().split('T')[0]; // Format: YYYY-MM-DD
+      const clientDate = toLocalDateString(new Date()); // Format: YYYY-MM-DD
       
-      supabase.rpc('cleanup_expired_provisions', { 
+      // Promise.resolve: o builder do Supabase é só "thenable" (não tem .catch)
+      Promise.resolve(supabase.rpc('cleanup_expired_provisions', { 
         p_user_id: user.id,
         p_client_date: clientDate
-      })
+      }))
         .then(({ data: deletedCount, error }) => {
           if (error) {
             logger.error('Error cleaning up expired provisions:', error);
@@ -126,7 +125,7 @@ const PlaniFlowApp = () => {
             logger.info(`✅ Cleanup: ${deletedCount} expired provision(s) removed`, { deletedCount });
           }
         })
-        .catch((err) => {
+        .catch((err: unknown) => {
           logger.error('Unexpected error during cleanup_expired_provisions:', err);
         });
     }
@@ -488,29 +487,10 @@ const PlaniFlowApp = () => {
       fixedTransactions={fixedTransactions || []}
       categories={categories}
       isFetching={fetchingAllTransactions} // ✅ NOVO: Passa estado de fetching para indicadores visuais
-      onTransfer={() => setTransferModalOpen(true)}
       onAddAccount={() => setAddAccountModalOpen(true)}
       onAddTransaction={() => {
         setTransactionInitialType("");
         setTransactionInitialAccountType("");
-        setTransactionLockType(false);
-        setAddTransactionModalOpen(true);
-      }}
-      onAddExpense={() => {
-        setTransactionInitialType("expense");
-        setTransactionInitialAccountType("checking");
-        setTransactionLockType(true);
-        setAddTransactionModalOpen(true);
-      }}
-      onAddIncome={() => {
-        setTransactionInitialType("income");
-        setTransactionInitialAccountType("checking");
-        setTransactionLockType(true);
-        setAddTransactionModalOpen(true);
-      }}
-      onAddCreditExpense={() => {
-        setTransactionInitialType("expense");
-        setTransactionInitialAccountType("credit");
         setTransactionLockType(false);
         setAddTransactionModalOpen(true);
       }}
@@ -541,19 +521,19 @@ const PlaniFlowApp = () => {
           const now = new Date();
           const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
           const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-          setTransactionsDateFrom(startOfMonth.toISOString().split('T')[0]);
-          setTransactionsDateTo(endOfMonth.toISOString().split('T')[0]);
+          setTransactionsDateFrom(toLocalDateString(startOfMonth));
+          setTransactionsDateTo(toLocalDateString(endOfMonth));
         } else if (dateFilter === 'month_picker' && selectedMonth) {
           setTransactionsSelectedMonth(selectedMonth);
           const startOfMonth = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth(), 1);
           const endOfMonth = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 0);
-          setTransactionsDateFrom(startOfMonth.toISOString().split('T')[0]);
-          setTransactionsDateTo(endOfMonth.toISOString().split('T')[0]);
+          setTransactionsDateFrom(toLocalDateString(startOfMonth));
+          setTransactionsDateTo(toLocalDateString(endOfMonth));
         } else if (dateFilter === 'custom' && customStartDate && customEndDate) {
           setTransactionsCustomStartDate(customStartDate);
           setTransactionsCustomEndDate(customEndDate);
-          setTransactionsDateFrom(customStartDate.toISOString().split('T')[0]);
-          setTransactionsDateTo(customEndDate.toISOString().split('T')[0]);
+          setTransactionsDateFrom(toLocalDateString(customStartDate));
+          setTransactionsDateTo(toLocalDateString(customEndDate));
         } else if (dateFilter === 'all') {
           setTransactionsDateFrom(undefined);
           setTransactionsDateTo(undefined);
@@ -719,12 +699,6 @@ const PlaniFlowApp = () => {
               onUpdateSettings={updateSettings}
               onClearAllData={handleClearAllData}
             />
-          </RouteErrorBoundary>
-        );
-      case "bybit":
-        return (
-          <RouteErrorBoundary routeName="Bybit Page">
-            <BybitPage />
           </RouteErrorBoundary>
         );
       default:
