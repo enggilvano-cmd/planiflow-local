@@ -107,29 +107,9 @@ const PlaniFlowApp = () => {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus(); // Status de conexão para decisões de UI
 
-  // ✅ IMPROVED: Cleanup expired provisions on mount with better error handling
-  useEffect(() => {
-    if (user && isOnline) {
-      const clientDate = toLocalDateString(new Date()); // Format: YYYY-MM-DD
-      
-      // Promise.resolve: o builder do Supabase é só "thenable" (não tem .catch)
-      Promise.resolve(supabase.rpc('cleanup_expired_provisions', { 
-        p_user_id: user.id,
-        p_client_date: clientDate
-      }))
-        .then(({ data: deletedCount, error }) => {
-          if (error) {
-            logger.error('Error cleaning up expired provisions:', error);
-            // Don't show error toast - it's a background operation
-          } else if (deletedCount && deletedCount > 0) {
-            logger.info(`✅ Cleanup: ${deletedCount} expired provision(s) removed`, { deletedCount });
-          }
-        })
-        .catch((err: unknown) => {
-          logger.error('Unexpected error during cleanup_expired_provisions:', err);
-        });
-    }
-  }, [user, isOnline]);
+  // Expiração de provisões pendentes do mês anterior: feita por um job diário no
+  // servidor (expire_pending_provisions, migração 20261222050000). Antes o app
+  // gravava no banco a cada abertura do dashboard, usando o relógio do aparelho.
 
   // Enforce subscription restrictions
   useEffect(() => {
