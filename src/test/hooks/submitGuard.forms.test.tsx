@@ -98,5 +98,7 @@ describe('AddCategoryModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Adicionar$/ }));
     await waitFor(() => expect(screen.getByRole('button', { name: /^Adicionar$/ })).not.toBeDisabled());
     expect(onAdd).not.toHaveBeenCalled();
-  });
+    // Importa o modal com a biblioteca de UI inteira (~2 s isolado); com a suíte
+    // em paralelo chegou a passar dos 5 s padrão. Limite maior evita falso negativo.
+  }, 20_000);
 });
