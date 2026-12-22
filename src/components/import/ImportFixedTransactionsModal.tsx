@@ -16,7 +16,7 @@ import { logger } from "@/lib/logger";
 import { loadXLSX } from "@/lib/lazyImports";
 import { Upload, FileSpreadsheet, AlertCircle, Download } from "lucide-react";
 import { ImportSummaryCards } from "@/components/import/ImportSummaryCards";
-import { FixedImportPreviewItem } from "@/components/import/FixedImportPreviewItem";
+import { ImportPreviewItem, PreviewField } from "@/components/import/ImportPreviewItem";
 import type { Category } from "@/types";
 import {
   TEMPLATE_COLUMN_WIDTHS,
@@ -317,13 +317,28 @@ export function ImportFixedTransactionsModal({
               <CardContent className="p-4">
                 <div className="max-h-96 overflow-y-auto space-y-3">
                   {importedData.map((transaction, index) => (
-                    <FixedImportPreviewItem
+                    <ImportPreviewItem
                       key={index}
-                      transaction={transaction}
+                      row={transaction}
                       isExcluded={excludedIndexes.has(index)}
                       onToggleExclude={() => handleToggleExclude(index)}
                       onResolutionChange={(resolution) => handleResolutionChange(index, resolution)}
-                    />
+                    >
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <PreviewField label="Valor">R$ {transaction.valor.toFixed(2)}</PreviewField>
+                        <PreviewField label="Dia">{transaction.diaDoMes}</PreviewField>
+                        <PreviewField label="Tipo" className="capitalize">{transaction.tipo}</PreviewField>
+                        <PreviewField label="Conta" className="truncate" title={transaction.conta}>{transaction.conta}</PreviewField>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t">
+                        {transaction.categoria && (
+                          <PreviewField label="Categoria" strong={false} className="truncate" title={transaction.categoria}>
+                            {transaction.categoria}
+                          </PreviewField>
+                        )}
+                        <PreviewField label="Provisão" strong={false}>{transaction.isProvision ? 'Sim' : 'Não'}</PreviewField>
+                      </div>
+                    </ImportPreviewItem>
                   ))}
                 </div>
               </CardContent>
