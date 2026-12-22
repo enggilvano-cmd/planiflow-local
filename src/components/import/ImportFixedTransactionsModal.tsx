@@ -516,6 +516,17 @@ export function ImportFixedTransactionsModal({
 
       // Deletar transações marcadas para substituição
       if (transactionsToReplaceIds.length > 0) {
+        // A transação-mãe de uma série fixa pode estar concluída (afeta saldo):
+        // guarda as contas atingidas para recalcular o saldo depois da exclusão.
+        const replacedIds = new Set(transactionsToReplaceIds);
+        const affectedAccountIds = [...new Set(
+          existingTransactions
+            .filter(tx => replacedIds.has(tx.id))
+            .map(tx => (tx as { account_id?: string | null }).account_id)
+            .filter((id): id is string => Boolean(id))
+        )];
+
+        // eslint-disable-next-line no-restricted-syntax -- substituição na importação de fixas; saldo recalculado logo abaixo
         const { error: deleteError } = await supabase
           .from("transactions")
           .delete()
@@ -523,6 +534,11 @@ export function ImportFixedTransactionsModal({
           .eq("user_id", user.id);
 
         if (deleteError) {throw deleteError;}
+
+        for (const accountId of affectedAccountIds) {
+          const { error: recalcError } = await supabase.rpc('recalculate_account_balance', { p_account_id: accountId });
+          if (recalcError) {logger.error("Error recalculating account balance after replace:", recalcError);}
+        }
       }
 
       // Criar transações fixas com delay para evitar rate limiting
@@ -651,6 +667,7 @@ export function ImportFixedTransactionsModal({
 
                       // Inserir as transações extras
                       if (transactionsToGenerate.length > 0) {
+                        // eslint-disable-next-line no-restricted-syntax -- ocorrências futuras de série fixa: status pending, não afetam saldo
                         const { error: insertError } = await supabase
                           .from("transactions")
                           .insert(transactionsToGenerate);

@@ -1,17 +1,12 @@
 import { useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useAccounts } from '@/hooks/queries/useAccounts';
 import { useCategories } from '@/hooks/useCategories';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { useQueryInvalidation } from '@/hooks/useQueryInvalidation';
 import type { Transaction} from '@/types';
-import { TransactionDTO } from '@/types';
-import { logger } from '@/lib/logger';
 import { queryKeys } from '@/lib/queryClient';
 import { createDateFromString, toLocalDateString } from '@/lib/dateUtils';
-import { addTransactionSchema, editTransactionBaseSchema } from '@/lib/validationSchemas';
-import { z } from 'zod';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { offlineDatabase } from '@/lib/offlineDatabase';
 import { performanceMonitor } from '@/lib/performanceMonitor';
@@ -33,28 +28,6 @@ interface UseTransactionsParams {
   sortBy?: 'date' | 'amount';
   sortOrder?: 'asc' | 'desc';
   enabled?: boolean;
-}
-
-interface AddTransactionParams {
-  description: string;
-  amount: number;
-  date: Date;
-  type: 'income' | 'expense' | 'transfer';
-  category_id: string;
-  account_id: string;
-  status: 'pending' | 'completed';
-  invoiceMonth?: string;
-}
-
-interface EditTransactionParams {
-  id: string;
-  updates: Partial<Transaction>;
-  scope?: 'current' | 'all';
-}
-
-interface DeleteTransactionParams {
-  id: string;
-  scope?: 'current' | 'all';
 }
 
 interface TransactionWithRelations extends Transaction {
@@ -125,9 +98,7 @@ export function useTransactions(params: UseTransactionsParams = {}) {
     enabled = true
   } = params;
   const { user } = useAuth();
-  const { invalidateTransactions, invalidateCategories } = useQueryInvalidation();
   const isOnline = useOnlineStatus();
-  const queryClient = useQueryClient();
   // Listas em memória para montar as relações da carga completa (cache do React Query)
   const { accounts: accountsList } = useAccounts();
   const { categories: categoriesList } = useCategories();
@@ -643,204 +614,10 @@ export function useTransactions(params: UseTransactionsParams = {}) {
     refetchOnWindowFocus: false, // Manter false para não fazer refetch ao focar janela
   });
 
-  const addMutation = useMutation({
-    mutationFn: async (transactionData: AddTransactionParams) => {
-      if (!user) {throw new Error('User not authenticated');}
-
-      // ✅ Validate with Zod before sending to edge function
-      const validated = addTransactionSchema.parse({
-        description: transactionData.description,
-        amount: transactionData.amount,
-        date: toLocalDateString(transactionData.date),
-        type: transactionData.type,
-        category_id: transactionData.category_id,
-        account_id: transactionData.account_id,
-        status: transactionData.status,
-      });
-
-      const { data, error } = await supabase.functions.invoke('atomic-transaction', {
-        body: {
-          transaction: {
-            description: validated.description,
-            amount: validated.amount,
-            date: validated.date,
-            type: validated.type,
-            category_id: validated.category_id,
-            account_id: validated.account_id,
-            status: validated.status,
-            invoice_month: transactionData.invoiceMonth || null,
-            invoice_month_overridden: !!transactionData.invoiceMonth,
-          },
-        },
-      });
-
-      if (error) {throw error;}
-      return data;
-    },
-    onMutate: async (transactionData) => {
-      // ✅ OPTIMISTIC UPDATE: Atualiza UI imediatamente antes da resposta do servidor
-      
-      // Cancela queries em andamento para evitar conflito
-      await queryClient.cancelQueries({ queryKey: queryKeys.transactions() });
-      
-      // Snapshot do estado anterior para rollback
-      const previousTransactions = queryClient.getQueryData(
-        [...queryKeys.transactions(), page, pageSize, search, type, accountId, categoryId, status, accountType, isFixed, isProvision, invoiceMonth, dateFrom, dateTo, sortBy, sortOrder, isOnline]
-      );
-      
-      // Cria transação otimista com ID temporário
-      const optimisticTransaction: TransactionWithRelations = {
-        id: `temp-${Date.now()}`,
-        user_id: user!.id,
-        description: transactionData.description,
-        amount: transactionData.amount,
-        date: transactionData.date,
-        type: transactionData.type,
-        category_id: transactionData.category_id,
-        account_id: transactionData.account_id,
-        status: transactionData.status,
-        invoice_month: transactionData.invoiceMonth || null,
-        invoice_month_overridden: !!transactionData.invoiceMonth,
-        is_fixed: false,
-        is_provision: false,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        installments: null,
-        current_installment: null,
-        parent_transaction_id: null,
-        linked_transaction_id: null,
-        to_account_id: null,
-      };
-      
-      // Atualiza cache com transação otimista
-      queryClient.setQueryData(
-        [...queryKeys.transactions(), page, pageSize, search, type, accountId, categoryId, status, accountType, isFixed, isProvision, invoiceMonth, dateFrom, dateTo, sortBy, sortOrder, isOnline],
-        (old: TransactionWithRelations[] | undefined) => {
-          return old ? [optimisticTransaction, ...old] : [optimisticTransaction];
-        }
-      );
-      
-      // Atualiza count otimisticamente
-      queryClient.setQueryData(
-        [...queryKeys.transactions(), 'count', search, type, accountId, categoryId, status, accountType, isFixed, isProvision, invoiceMonth, dateFrom, dateTo, isOnline],
-        (old: number | undefined) => (old || 0) + 1
-      );
-      
-      return { previousTransactions };
-    },
-    onSuccess: () => {
-      // ✅ Invalidação imediata dispara refetch automático sem delay
-      void invalidateTransactions();
-    },
-    onError: (error, variables, context) => {
-      // ✅ ROLLBACK: Restaura estado anterior em caso de erro
-      if (context?.previousTransactions) {
-        queryClient.setQueryData(
-          [...queryKeys.transactions(), page, pageSize, search, type, accountId, categoryId, status, accountType, isFixed, isProvision, invoiceMonth, dateFrom, dateTo, sortBy, sortOrder, isOnline],
-          context.previousTransactions
-        );
-      }
-      logger.error('Error adding transaction:', error);
-    },
-  });
-
-  const editMutation = useMutation({
-    mutationFn: async ({ id, updates, scope = 'current' }: EditTransactionParams) => {
-      if (!user) {throw new Error('User not authenticated');}
-
-      // ✅ Validate updates with Zod (partial schema)
-      const partialSchema = editTransactionBaseSchema.partial().required({ id: true });
-      const validated = partialSchema.parse({ 
-        id, 
-        ...updates,
-        date: updates.date ? toLocalDateString(updates.date) : undefined,
-      });
-
-      const { data, error } = await supabase.functions.invoke('atomic-edit-transaction', {
-        body: {
-          transaction_id: validated.id,
-          updates: validated,
-          scope,
-        },
-      });
-
-      if (error) {throw error;}
-      return data;
-    },
-    onSuccess: () => {
-      // ✅ Invalidação imediata dispara refetch automático sem delay
-      void invalidateTransactions();
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async ({ id, scope = 'current' }: DeleteTransactionParams) => {
-      if (!user) {throw new Error('User not authenticated');}
-
-      // ✅ Validate transaction ID
-      const validated = z.object({
-        id: z.string().uuid({ message: 'ID da transação inválido' }),
-        scope: z.enum(['current', 'current-and-remaining', 'all']).optional(),
-      }).parse({ id, scope });
-
-      const { data, error } = await supabase.functions.invoke('atomic-delete-transaction', {
-        body: { transaction_id: validated.id, scope: validated.scope || 'current' },
-      });
-
-      if (error) {throw error;}
-      return data;
-    },
-    onSuccess: () => {
-      // ✅ Invalidação imediata dispara refetch automático sem delay
-      void invalidateTransactions();
-    },
-  });
-
-  const importMutation = useMutation({
-    mutationFn: async (transactionsData: Array<Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'updated_at'>>) => {
-      if (!user) {throw new Error('User not authenticated');}
-
-      const transactionsToInsert = await Promise.all(
-        transactionsData.map(async (data) => {
-          let category_id = data.category_id || null;
-          if (!category_id && data.description) {
-            const { data: existingCategory } = await supabase
-              .from('categories')
-              .select('id')
-              .eq('user_id', user.id)
-              .eq('name', data.description)
-              .maybeSingle();
-            if (existingCategory) {
-              category_id = existingCategory.id;
-            }
-          }
-          return {
-            description: data.description,
-            amount: data.amount,
-            category_id,
-            type: data.type,
-            account_id: data.account_id,
-            date: typeof data.date === 'string' ? data.date : toLocalDateString(data.date),
-            status: data.status || 'completed',
-            user_id: user.id,
-          };
-        })
-      );
-
-      const { data: newTransactions, error } = await supabase
-        .from('transactions')
-        .insert(transactionsToInsert)
-        .select();
-
-      if (error) {throw error;}
-      return newTransactions;
-    },
-    onSuccess: () => {
-      // ✅ Invalidação imediata dispara refetch automático sem delay
-      void invalidateTransactions();
-      void invalidateCategories();
-    },
-  });
+  // (Mutações removidas: add/edit/delete/import deste hook não eram usadas por nenhuma
+  // tela — o import gravava transações concluídas direto na tabela, sem atualizar o
+  // saldo. As gravações passam pelas funções atômicas: useTransactionMutations,
+  // useImportMutations e a fila offline. Ver docs/arquitetura-gravacoes.md.)
 
   // Relações (categoria/conta/conta destino) montadas na RENDERIZAÇÃO a partir
   // das listas em memória: se elas carregarem depois ou forem renomeadas, os
@@ -864,9 +641,5 @@ export function useTransactions(params: UseTransactionsParams = {}) {
     hasMore: pageSize === null ? false : (page + 1) * pageSize < (countQuery.data || 0),
     currentPage: page,
     pageSize,
-    addTransaction: addMutation.mutateAsync,
-    editTransaction: editMutation.mutateAsync,
-    deleteTransaction: deleteMutation.mutateAsync,
-    importTransactions: importMutation.mutateAsync,
   };
 }

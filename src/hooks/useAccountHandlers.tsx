@@ -51,17 +51,21 @@ export function useAccountHandlers() {
         if (initialTxs && initialTxs.length > 0) {
           if (initialTxs.length > 1) {
             const duplicateIds = initialTxs.slice(1).map(tx => tx.id);
+            // eslint-disable-next-line no-restricted-syntax -- limpeza de Saldo Inicial duplicado; seguido de recalculate_account_balance
             const { error: cleanupError } = await supabase.from('transactions').delete().in('id', duplicateIds);
             if (cleanupError) {logger.error('Error cleaning up duplicate initial balance transactions', cleanupError);}
           }
           if (newInitialBalance === 0) {
+            // eslint-disable-next-line no-restricted-syntax -- Saldo Inicial zerado; seguido de recalculate_account_balance
             const { error: deleteError } = await supabase.from('transactions').delete().eq('id', initialTxs[0].id);
             if (deleteError) {logger.error('Error deleting zero initial balance transaction', deleteError);}
           } else {
+            // eslint-disable-next-line no-restricted-syntax -- edição do Saldo Inicial; seguido de recalculate_account_balance
             const { error: updateTxError } = await supabase.from('transactions').update({ amount: newInitialBalance, type: newInitialBalance >= 0 ? 'income' : 'expense' }).eq('id', initialTxs[0].id);
             if (updateTxError) {logger.error('Error updating initial balance transaction', updateTxError);}
           }
         } else if (newInitialBalance !== 0) {
+          // eslint-disable-next-line no-restricted-syntax -- criação do Saldo Inicial; seguido de recalculate_account_balance
           const { error: createError } = await supabase.from('transactions').insert({ user_id: user.id, description: 'Saldo Inicial', amount: newInitialBalance, date: toLocalDateString(new Date()), type: newInitialBalance >= 0 ? 'income' : 'expense', account_id: updatedAccount.id, status: 'completed', category_id: null });
           if (createError) {logger.error('Error creating initial balance transaction', createError);}
         }
@@ -144,6 +148,7 @@ export function useAccountHandlers() {
                 return { user_id: user.id, description: 'Saldo Inicial', amount, date: toLocalDateString(new Date()), type: isIncome ? 'income' : 'expense', account_id: acc.id, status: 'completed', category_id: null };
             });
             if (initialBalanceTransactions.length > 0) {
+                // eslint-disable-next-line no-restricted-syntax -- histórico de Saldo Inicial de contas importadas, criadas já com esse saldo
                 const { error: txError } = await supabase.from('transactions').insert(initialBalanceTransactions as any);
                 if (txError) {
                     toast({ title: 'Aviso', description: 'Contas importadas, mas houve erro ao registrar o histórico de saldo inicial.', variant: 'default' });

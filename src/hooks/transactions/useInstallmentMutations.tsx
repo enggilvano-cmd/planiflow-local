@@ -139,6 +139,7 @@ export function useInstallmentMutations() {
       const parentId = createdIds[0];
 
       const updatePromises = createdIds.map((id, index) => 
+        // eslint-disable-next-line no-restricted-syntax -- só metadados de parcelas após criação atômica; não altera valor/status
         supabase
           .from('transactions')
           .update({
