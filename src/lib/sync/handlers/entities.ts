@@ -1,0 +1,87 @@
+/**
+ * Handlers de contas, categorias, logout e "limpar todos os dados".
+ */
+import { supabase } from '@/integrations/supabase/client';
+import type { TablesInsert } from '@/integrations/supabase/types';
+import { offlineDatabase } from '../../offlineDatabase';
+import { assertDbOk, recordTempId, timed, type SyncHandler } from '../syncShared';
+
+export const syncAddAccount: SyncHandler = async ({ payload, userId, ctx, originalTempId }) => {
+  const { data, error } = await timed(
+    supabase.from('accounts').insert({ ...payload, user_id: userId } as TablesInsert<'accounts'>).select().single(),
+    'Add account query timed out after 30s'
+  );
+  if (error) {throw error;}
+  await recordTempId(ctx, originalTempId, data?.id);
+};
+
+export const syncEditAccount: SyncHandler = async ({ payload }) => {
+  assertDbOk(
+    await timed(
+      supabase.from('accounts').update(payload.updates).eq('id', payload.account_id),
+      'Edit account query timed out after 30s'
+    ),
+    'Editar conta'
+  );
+};
+
+export const syncDeleteAccount: SyncHandler = async ({ payload }) => {
+  assertDbOk(
+    await timed(
+      supabase.from('accounts').delete().eq('id', payload.account_id),
+      'Delete account query timed out after 30s'
+    ),
+    'Excluir conta'
+  );
+};
+
+export const syncAddCategory: SyncHandler = async ({ payload, userId, ctx, originalTempId }) => {
+  const { data, error } = await timed(
+    supabase.from('categories').insert({ ...payload, user_id: userId } as TablesInsert<'categories'>).select().single(),
+    'Add category query timed out after 30s'
+  );
+  if (error) {throw error;}
+  await recordTempId(ctx, originalTempId, data?.id);
+};
+
+export const syncEditCategory: SyncHandler = async ({ payload }) => {
+  assertDbOk(
+    await timed(
+      supabase.from('categories').update(payload.updates).eq('id', payload.category_id),
+      'Edit category query timed out after 30s'
+    ),
+    'Editar categoria'
+  );
+};
+
+export const syncDeleteCategory: SyncHandler = async ({ payload }) => {
+  assertDbOk(
+    await timed(
+      supabase.from('categories').delete().eq('id', payload.category_id),
+      'Delete category query timed out after 30s'
+    ),
+    'Excluir categoria'
+  );
+};
+
+export const syncLogout: SyncHandler = async () => {
+  await supabase.auth.signOut();
+  await offlineDatabase.clearAll();
+};
+
+/** Apaga tudo do usuário no servidor: transações, depois contas, depois categorias. */
+export const syncClearAllData: SyncHandler = async ({ userId }) => {
+  await timed(
+    // eslint-disable-next-line no-restricted-syntax -- limpar todos os dados: contas também são apagadas, não sobra saldo a manter
+    supabase.from('transactions').delete().eq('user_id', userId),
+    'Clear transactions timed out after 30s'
+  );
+  await timed(
+    supabase.from('accounts').delete().eq('user_id', userId),
+    'Clear accounts timed out after 30s'
+  );
+  await timed(
+    supabase.from('categories').delete().eq('user_id', userId),
+    'Clear categories timed out after 30s'
+  );
+};
