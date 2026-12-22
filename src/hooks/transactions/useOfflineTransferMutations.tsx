@@ -47,8 +47,8 @@ export function useOfflineTransferMutations() {
           logger.info('Transfer queued for offline sync');
 
           // ✅ Invalidar queries para refetch imediato
-          queryClient.invalidateQueries({ queryKey: queryKeys.transactionsBase });
-          queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsBase });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
 
           // Retornar contas simuladas para modo offline
           const accounts = queryClient.getQueryData<any[]>(queryKeys.accounts) || [];

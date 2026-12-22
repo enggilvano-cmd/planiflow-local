@@ -730,7 +730,7 @@ export function useTransactions(params: UseTransactionsParams = {}) {
     },
     onSuccess: () => {
       // ✅ Invalidação imediata dispara refetch automático sem delay
-      invalidateTransactions();
+      void invalidateTransactions();
     },
     onError: (error, variables, context) => {
       // ✅ ROLLBACK: Restaura estado anterior em caso de erro
@@ -769,7 +769,7 @@ export function useTransactions(params: UseTransactionsParams = {}) {
     },
     onSuccess: () => {
       // ✅ Invalidação imediata dispara refetch automático sem delay
-      invalidateTransactions();
+      void invalidateTransactions();
     },
   });
 
@@ -792,7 +792,7 @@ export function useTransactions(params: UseTransactionsParams = {}) {
     },
     onSuccess: () => {
       // ✅ Invalidação imediata dispara refetch automático sem delay
-      invalidateTransactions();
+      void invalidateTransactions();
     },
   });
 
@@ -837,8 +837,8 @@ export function useTransactions(params: UseTransactionsParams = {}) {
     },
     onSuccess: () => {
       // ✅ Invalidação imediata dispara refetch automático sem delay
-      invalidateTransactions();
-      invalidateCategories();
+      void invalidateTransactions();
+      void invalidateCategories();
     },
   });
 

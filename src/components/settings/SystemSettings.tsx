@@ -17,7 +17,7 @@ export default function SystemSettings() {
   const { toast } = useToast();
 
   useEffect(() => {
-    loadSettings();
+    void loadSettings();
   }, []);
 
   const loadSettings = async () => {

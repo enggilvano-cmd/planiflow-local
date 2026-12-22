@@ -51,8 +51,8 @@ export function UserManagement() {
 
   useEffect(() => {
     if (isAdmin()) {
-      fetchUsers();
-      fetchAuditLogs();
+      void fetchUsers();
+      void fetchAuditLogs();
     }
   }, []);
 
@@ -346,7 +346,7 @@ export function UserManagement() {
         description: `Assinatura configurada para ${days} dias.`,
       });
 
-      fetchUsers();
+      void fetchUsers();
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Erro ao configurar assinatura';
       toast({
@@ -489,7 +489,7 @@ export function UserManagement() {
                                       if (e.key === 'Enter') {
                                         const days = parseInt((e.target as HTMLInputElement).value);
                                         if (days > 0) {
-                                          setSubscriptionDays(user.user_id, days);
+                                          void setSubscriptionDays(user.user_id, days);
                                           (e.target as HTMLInputElement).value = '';
                                         }
                                       }
@@ -503,7 +503,7 @@ export function UserManagement() {
                                     const input = document.getElementById(`mobile-days-${user.user_id}`) as HTMLInputElement;
                                     const days = parseInt(input.value);
                                     if (days > 0) {
-                                      setSubscriptionDays(user.user_id, days);
+                                      void setSubscriptionDays(user.user_id, days);
                                       input.value = '';
                                     }
                                   }}
@@ -658,7 +658,7 @@ export function UserManagement() {
                                       const input = document.getElementById(`days-${user.user_id}`) as HTMLInputElement;
                                       const days = parseInt(input.value);
                                       if (days > 0) {
-                                        setSubscriptionDays(user.user_id, days);
+                                        void setSubscriptionDays(user.user_id, days);
                                       }
                                     }}
                                   >

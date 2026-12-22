@@ -190,7 +190,7 @@ export class QueryInvalidationHelper {
   ): void {
     setTimeout(() => {
       queryKeys.forEach(key => {
-        this._queryClient.refetchQueries({ queryKey: key as unknown[] });
+        void this._queryClient.refetchQueries({ queryKey: key as unknown[] });
       });
     }, delay);
   }

@@ -476,8 +476,8 @@ export function useTransactionMutations() {
 
 
       // ✅ Invalidação imediata dispara refetch automático sem delay
-      queryClient.invalidateQueries({ queryKey: queryKeys.transactionsBase });
-      queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsBase });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
       
       // ✅ CRÍTICO: Notificar mudança em transações fixas (provisões) para recálculo do dashboard
       // Quando deleta um lançamento, os cálculos de provisões mudam

@@ -83,7 +83,7 @@ export class TokenBucketRateLimiter {
   async waitForSlot(): Promise<void> {
     return new Promise((resolve) => {
       this.queue.push(resolve);
-      this.processQueue();
+      void this.processQueue();
     });
   }
 

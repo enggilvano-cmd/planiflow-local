@@ -15,20 +15,24 @@ export function OfflineSyncIndicator() {
   useEffect(() => {
     let mounted = true;
     
+    // Roda a cada 5 s: sem try/catch, uma falha do IndexedDB (cota, modo privado)
+    // virava uma rejeição não tratada a cada 5 s. Agora só mantém o último estado.
     const checkQueue = async () => {
       if (!mounted) {return;}
-      
-      const operations = await offlineQueue.getAll();
-      const status = offlineSync.getStatus();
-      
-      if (mounted) {
-        setQueueCount(operations.length);
-        setSyncStatus(status);
+      try {
+        const operations = await offlineQueue.getAll();
+        const status = offlineSync.getStatus();
+        if (mounted) {
+          setQueueCount(operations.length);
+          setSyncStatus(status);
+        }
+      } catch (error) {
+        logger.debug('OfflineSyncIndicator: não foi possível ler a fila', error);
       }
     };
 
-    checkQueue();
-    const interval = setInterval(checkQueue, 5000);
+    void checkQueue();
+    const interval = setInterval(() => void checkQueue(), 5000);
     
     // Cleanup: clear interval and mark as unmounted
     return () => {
@@ -41,7 +45,7 @@ export function OfflineSyncIndicator() {
 
   useEffect(() => {
     if (isOnline && queueCount > 0) {
-      handleSync();
+      void handleSync();
     }
   }, [isOnline]);
 

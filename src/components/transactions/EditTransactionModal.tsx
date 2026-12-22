@@ -78,7 +78,7 @@ export function EditTransactionModal({
         setFixedSequence(null);
       }
     }
-    loadSequence();
+    void loadSequence();
   }, [isFixed, transaction, open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -108,7 +108,7 @@ export function EditTransactionModal({
       return;
     }
 
-    processEdit("current");
+    void processEdit("current");
   };
 
   const processEdit = async (editScope: EditScope) => {
@@ -213,7 +213,7 @@ export function EditTransactionModal({
                 : scope === "current-and-remaining"
                   ? "current-and-remaining"
                   : "all";
-            processEdit(editScope);
+            void processEdit(editScope);
           }}
           mode="edit"
           hasCompleted={hasCompletedTransactions}

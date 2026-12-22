@@ -189,8 +189,8 @@ export function FixedTransactionsPage({
   };
 
   useEffect(() => {
-    loadAccounts();
-    loadCategories();
+    void loadAccounts();
+    void loadCategories();
   }, []);
 
   const loadCategories = async () => {
@@ -297,7 +297,7 @@ export function FixedTransactionsPage({
         description: "Será sincronizada quando houver conexão.",
       });
 
-      loadFixedTransactions();
+      void loadFixedTransactions();
       notifyFixedTransactionsChange();
       setAddModalOpen(false);
     };
@@ -371,7 +371,7 @@ export function FixedTransactionsPage({
       // 🔄 Sincronizar listas e dashboard imediatamente
       await invalidateTransactions();
 
-      loadFixedTransactions(); // Refetch fixed transactions
+      void loadFixedTransactions(); // Refetch fixed transactions
       notifyFixedTransactionsChange();
       setAddModalOpen(false);
     } catch (error) {
@@ -468,7 +468,7 @@ export function FixedTransactionsPage({
     await offlineDatabase.saveTransactions([updatedTransaction as any]);
     
     // 3. Refresh UI immediately
-    loadFixedTransactions();
+    void loadFixedTransactions();
     notifyFixedTransactionsChange();
     
     toast({
@@ -545,7 +545,7 @@ export function FixedTransactionsPage({
       // 🔄 Sincronizar listas e dashboard imediatamente
       await invalidateTransactions();
 
-      loadFixedTransactions();
+      void loadFixedTransactions();
       notifyFixedTransactionsChange();
     } catch (error) {
       const errorMessage = error instanceof Error
@@ -559,7 +559,7 @@ export function FixedTransactionsPage({
 
       // Nada foi gravado (a edição é atômica): desfaz a alteração otimista local
       await offlineDatabase.saveTransactions([currentTransactionToEdit as unknown as TransactionRecord]);
-      loadFixedTransactions();
+      void loadFixedTransactions();
       notifyFixedTransactionsChange();
 
       logger.error("Error updating transaction:", error);
@@ -598,7 +598,7 @@ export function FixedTransactionsPage({
       });
 
       toast({ title: "Removido offline", description: "Sincronizará quando online." });
-      loadFixedTransactions();
+      void loadFixedTransactions();
       notifyFixedTransactionsChange();
       setTransactionToDelete(null);
       setDeleteDialogOpen(false);
@@ -648,7 +648,7 @@ export function FixedTransactionsPage({
       // 🔄 Sincronizar listas e dashboard imediatamente
       await invalidateTransactions();
 
-      loadFixedTransactions();
+      void loadFixedTransactions();
       notifyFixedTransactionsChange();
       setTransactionToDelete(null);
       setDeleteDialogOpen(false);
@@ -724,7 +724,7 @@ export function FixedTransactionsPage({
       // 🔄 Sincronizar listas e dashboard
       await invalidateTransactions();
 
-      loadFixedTransactions();
+      void loadFixedTransactions();
       notifyFixedTransactionsChange();
     } catch (error) {
       logger.error("Error generating next 12 months:", error);

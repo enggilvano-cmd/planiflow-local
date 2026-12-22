@@ -92,9 +92,9 @@ export function useAccounts() {
       logger.error('Error updating account:', err);
     },
     onSettled: (_data, _error, variables) => {
-      invalidateAccounts();
+      void invalidateAccounts();
       if (variables.balance !== undefined) {
-        helper.invalidateMultiple([queryKeys.transactionsBase], { refetch: true });
+        void helper.invalidateMultiple([queryKeys.transactionsBase], { refetch: true });
       }
     },
   });
@@ -132,7 +132,7 @@ export function useAccounts() {
       logger.error('Error deleting account:', err);
     },
     onSettled: () => {
-      helper.invalidateMultiple([queryKeys.accounts, queryKeys.transactionsBase], { refetch: true });
+      void helper.invalidateMultiple([queryKeys.accounts, queryKeys.transactionsBase], { refetch: true });
     },
   });
 
@@ -160,7 +160,7 @@ export function useAccounts() {
     },
     onSuccess: () => {
       // ✅ Invalidação imediata dispara refetch automático sem delay
-      invalidateAccounts();
+      void invalidateAccounts();
     },
   });
 

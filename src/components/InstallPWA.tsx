@@ -28,13 +28,17 @@ export function InstallPWA() {
   const handleInstallClick = async () => {
     if (!deferredPrompt) {return;}
 
-    deferredPrompt.prompt();
-
-    const { outcome } = await deferredPrompt.userChoice;
-    
-    if (outcome === 'accepted') {
+    try {
+      await deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        setDeferredPrompt(null);
+        toast.success('Aplicativo instalando...');
+      }
+    } catch {
+      // O navegador recusou ou o prompt já foi usado: o evento não pode ser reaproveitado
       setDeferredPrompt(null);
-      toast.success('Aplicativo instalando...');
+      toast.error('Não foi possível iniciar a instalação. Use a opção "Instalar" do navegador.');
     }
   };
 

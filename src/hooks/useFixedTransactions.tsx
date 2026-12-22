@@ -72,7 +72,7 @@ export function useFixedTransactions(): UseFixedTransactionsResult {
   }, [user?.id, isOnline]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [user?.id, isOnline, refreshKey, loadData]);
 
   useEffect(() => {

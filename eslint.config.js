@@ -84,8 +84,11 @@ export default tseslint.config(
       // Require await in async functions
       "@typescript-eslint/require-await": "warn",
       
-      // No misused promises
-      "@typescript-eslint/no-misused-promises": "error",
+      // No misused promises. Em atributos JSX (onClick, onSubmit, props de callback)
+      // o React ignora o retorno do handler: passar função async é aceito, DESDE que
+      // ela trate os próprios erros (auditados no item 21). As demais checagens
+      // (condicionais, spreads, callbacks como forEach/setInterval) continuam ativas.
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
 
       // ============================================
       // Code Quality Rules - PRIORITY 3

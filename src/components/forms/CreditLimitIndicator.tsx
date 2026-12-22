@@ -51,7 +51,7 @@ export function CreditLimitIndicator({
     };
 
     if (accountId) {
-      fetchPendingExpenses();
+      void fetchPendingExpenses();
     }
   }, [accountId]);
 
