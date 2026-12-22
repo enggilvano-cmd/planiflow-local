@@ -217,13 +217,21 @@ export function validateFixedRow(row: Record<string, unknown>, ctx: FixedImportC
 // Seleção e resumo
 // ---------------------------------------------------------------------------
 
+/** Campos comuns às linhas de qualquer importação com prévia (fixas, transações). */
+export interface ReviewableRow {
+  isValid: boolean;
+  isDuplicate: boolean;
+  existingTransactionId?: string;
+  resolution: DuplicateResolution;
+}
+
 /** Linhas que serão criadas: válidas, não excluídas, com ação "adicionar" ou "substituir". */
-export function selectToCreate(rows: ImportedFixedTransaction[], excluded: Set<number>): ImportedFixedTransaction[] {
+export function selectToCreate<T extends ReviewableRow>(rows: T[], excluded: Set<number>): T[] {
   return rows.filter((t, i) => !excluded.has(i) && t.isValid && (t.resolution === 'add' || t.resolution === 'replace'));
 }
 
 /** IDs das séries existentes que serão apagadas (duplicatas com ação "substituir"). */
-export function selectToReplaceIds(rows: ImportedFixedTransaction[], excluded: Set<number>): string[] {
+export function selectToReplaceIds(rows: ReviewableRow[], excluded: Set<number>): string[] {
   return rows
     .filter((t, i) => !excluded.has(i) && t.isValid && t.isDuplicate && t.resolution === 'replace' && t.existingTransactionId)
     .map((t) => t.existingTransactionId as string);
@@ -236,7 +244,7 @@ export interface FixedImportSummary {
   excluded: number;
 }
 
-export function summarize(rows: ImportedFixedTransaction[], excluded: Set<number> = new Set()): FixedImportSummary {
+export function summarize(rows: ReviewableRow[], excluded: Set<number> = new Set()): FixedImportSummary {
   return rows.reduce<FixedImportSummary>((acc, t, i) => {
     if (excluded.has(i)) {acc.excluded++;}
     else if (!t.isValid) {acc.invalid++;}

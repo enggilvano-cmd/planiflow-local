@@ -1,25 +1,33 @@
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertCircle, MoreVertical, PlusCircle } from "lucide-react";
-import type { DuplicateResolution, ImportedFixedTransaction } from "@/lib/import/fixedImport";
+import type { DuplicateResolution, ReviewableRow } from "@/lib/import/fixedImport";
 
-interface FixedImportPreviewItemProps {
-  transaction: ImportedFixedTransaction;
+export interface PreviewRow extends ReviewableRow {
+  descricao: string;
+  errors: string[];
+}
+
+interface ImportPreviewItemProps {
+  row: PreviewRow;
   isExcluded: boolean;
   onToggleExclude: () => void;
   onResolutionChange: (resolution: DuplicateResolution) => void;
+  /** Campos específicos de cada importação (valor, data, conta…). */
+  children: ReactNode;
 }
 
-function StatusBadge({ transaction, isExcluded }: { transaction: ImportedFixedTransaction; isExcluded: boolean }): JSX.Element {
+function StatusBadge({ row, isExcluded }: { row: PreviewRow; isExcluded: boolean }): JSX.Element {
   if (isExcluded) {
     return <Badge variant="outline" className="bg-muted text-xs shrink-0">Excluída</Badge>;
   }
-  if (!transaction.isValid) {
+  if (!row.isValid) {
     return <Badge variant="destructive" className="text-xs shrink-0">Erro</Badge>;
   }
-  if (transaction.isDuplicate) {
+  if (row.isDuplicate) {
     return <Badge variant="secondary" className="bg-warning/10 text-warning text-xs shrink-0">Duplicata</Badge>;
   }
   return <Badge variant="default" className="bg-success/10 text-success text-xs shrink-0">Nova</Badge>;
@@ -31,32 +39,42 @@ const RESOLUTION_BADGE: Record<DuplicateResolution, JSX.Element> = {
   replace: <Badge variant="destructive" className="text-xs">Substituir</Badge>,
 };
 
-function Field({ label, value, title }: { label: string; value: string | number; title?: string }): JSX.Element {
+/** Campo "Rótulo: valor" dos cartões da prévia. */
+export function PreviewField({ label, children, title, strong = true, className = "" }: {
+  label: string;
+  children: ReactNode;
+  title?: string;
+  strong?: boolean;
+  className?: string;
+}): JSX.Element {
   return (
     <div>
       <span className="text-muted-foreground">{label}:</span>
-      <span className="ml-1 font-medium truncate" title={title}>{value}</span>
+      <span className={`ml-1 ${strong ? "font-medium " : ""}${className}`} title={title}>{children}</span>
     </div>
   );
 }
 
-/** Cartão de uma linha da planilha na prévia da importação de fixas. */
-export function FixedImportPreviewItem({
-  transaction,
+/**
+ * Cartão de uma linha na prévia de importação: situação (nova/duplicata/erro/
+ * excluída), excluir/incluir, ação para duplicatas e lista de erros.
+ */
+export function ImportPreviewItem({
+  row,
   isExcluded,
   onToggleExclude,
   onResolutionChange,
-}: FixedImportPreviewItemProps): JSX.Element {
-  const canResolve = !isExcluded && transaction.isDuplicate && transaction.isValid;
+  children,
+}: ImportPreviewItemProps): JSX.Element {
+  const canResolve = !isExcluded && row.isDuplicate && row.isValid;
 
   return (
     <div className={`border rounded-lg p-3 space-y-2 ${isExcluded ? "opacity-50 bg-muted/50" : "bg-card"}`}>
-      {/* Status + descrição + ações */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <StatusBadge transaction={transaction} isExcluded={isExcluded} />
-          <span className="font-medium text-sm truncate" title={transaction.descricao}>
-            {transaction.descricao}
+          <StatusBadge row={row} isExcluded={isExcluded} />
+          <span className="font-medium text-sm truncate" title={row.descricao}>
+            {row.descricao}
           </span>
         </div>
 
@@ -90,45 +108,21 @@ export function FixedImportPreviewItem({
         </div>
       </div>
 
-      {/* Detalhes */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        <Field label="Valor" value={`R$ ${transaction.valor.toFixed(2)}`} />
-        <Field label="Dia" value={transaction.diaDoMes} />
-        <div>
-          <span className="text-muted-foreground">Tipo:</span>
-          <span className="ml-1 font-medium capitalize">{transaction.tipo}</span>
-        </div>
-        <Field label="Conta" value={transaction.conta} title={transaction.conta} />
-      </div>
+      {children}
 
-      <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t">
-        {transaction.categoria && (
-          <div>
-            <span className="text-muted-foreground">Categoria:</span>
-            <span className="ml-1 truncate" title={transaction.categoria}>{transaction.categoria}</span>
-          </div>
-        )}
-        <div>
-          <span className="text-muted-foreground">Provisão:</span>
-          <span className="ml-1">{transaction.isProvision ? 'Sim' : 'Não'}</span>
-        </div>
-      </div>
-
-      {/* Ação escolhida para duplicatas */}
-      {!isExcluded && transaction.isDuplicate && (
+      {!isExcluded && row.isDuplicate && (
         <div className="pt-1 border-t">
           <span className="text-xs text-muted-foreground">Ação: </span>
-          {RESOLUTION_BADGE[transaction.resolution]}
+          {RESOLUTION_BADGE[row.resolution]}
         </div>
       )}
 
-      {/* Erros */}
-      {!isExcluded && !transaction.isValid && transaction.errors.length > 0 && (
+      {!isExcluded && !row.isValid && row.errors.length > 0 && (
         <Alert variant="destructive" className="py-2">
           <AlertCircle className="h-3 w-3" />
           <AlertDescription className="text-xs">
             <div className="space-y-0.5">
-              {transaction.errors.map((error, i) => (
+              {row.errors.map((error, i) => (
                 <div key={i}>• {error}</div>
               ))}
             </div>
