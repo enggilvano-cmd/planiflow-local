@@ -382,11 +382,15 @@ export function useOfflineAccountMutations() {
             };
 
             if (txs && txs.length > 0) {
+                // eslint-disable-next-line no-restricted-syntax -- edição do Saldo Inicial; seguido de recalculate_account_balance
                 const { error: txError } = await supabase
                     .from('transactions')
                     .update(txData as any)
                     .eq('id', txs[0].id);
                 if (txError) {logger.error('Failed to update initial balance transaction', txError);}
+                // Não há trigger de saldo em `transactions`: recalcula a partir das concluídas
+                const { error: recalcError } = await supabase.rpc('recalculate_account_balance', { p_account_id: accountId });
+                if (recalcError) {logger.error('Failed to recalculate account balance', recalcError);}
             } else if (newInitialBalance !== 0) {
                 const { error: txError } = await supabase.rpc('atomic_create_transaction', {
                     p_user_id: user.id,
@@ -572,6 +576,7 @@ export function useOfflineAccountMutations() {
                 });
             
             if (initialBalanceTransactions.length > 0) {
+                // eslint-disable-next-line no-restricted-syntax -- histórico de Saldo Inicial de contas importadas, criadas já com esse saldo
                 const { error: txError } = await supabase
                     .from('transactions')
                     .insert(initialBalanceTransactions as any);

@@ -71,6 +71,7 @@ export async function generateNext12Months(parent: FixedParent, userId: string):
     });
   }
 
+  // eslint-disable-next-line no-restricted-syntax -- ocorrências futuras de série fixa: status pending, não afetam saldo
   const { error } = await supabase.from('transactions').insert(rows);
   if (error) {throw error;}
   return rows.length;

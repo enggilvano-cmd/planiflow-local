@@ -90,6 +90,16 @@ export default tseslint.config(
       // (condicionais, spreads, callbacks como forEach/setInterval) continuam ativas.
       "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
 
+      // Gravação direta na tabela `transactions` pula a lógica atômica do banco
+      // (saldo das contas, idempotência, checagem de dono). Use as funções atômicas
+      // (Edge Functions atomic-* ou RPCs atomic_*). Exceções legítimas (só metadados,
+      // só pendentes, seguido de recálculo de saldo) ficam marcadas com
+      // eslint-disable-next-line + motivo. Ver docs/arquitetura-gravacoes.md.
+      "no-restricted-syntax": ["error", {
+        selector: "CallExpression[callee.property.name=/^(insert|update|upsert|delete)$/][callee.object.callee.property.name='from'][callee.object.arguments.0.value='transactions']",
+        message: "Não grave direto em `transactions`: use as funções atômicas (atomic-* / atomic_*). Exceção legítima? Marque com eslint-disable-next-line + motivo. Ver docs/arquitetura-gravacoes.md.",
+      }],
+
       // ============================================
       // Code Quality Rules - PRIORITY 3
       // ============================================

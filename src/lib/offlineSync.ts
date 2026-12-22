@@ -1158,6 +1158,7 @@ class OfflineSyncManager {
         const parentId = createdIds[0];
         const updatePromises = createdIds.map((id, index) =>
           withTimeout(
+            // eslint-disable-next-line no-restricted-syntax -- só metadados de parcelas após criação atômica; não altera valor/status
             supabase
               .from('transactions')
               .update({
@@ -1264,6 +1265,7 @@ class OfflineSyncManager {
                  updates.invoice_month_overridden = true;
                }
                const { error: metaError } = await withTimeout(
+                 // eslint-disable-next-line no-restricted-syntax -- só metadados da importação após criação atômica; não altera valor/status
                  supabase.from('transactions').update(updates).eq('id', transactionId),
                  OPERATION_TIMEOUT,
                  `Import metadata update timed out after 30s`
@@ -1399,6 +1401,7 @@ class OfflineSyncManager {
             
             if (initialBalanceTransactions.length > 0) {
                 const { error: txError } = await withTimeout(
+                  // eslint-disable-next-line no-restricted-syntax -- histórico de Saldo Inicial de contas importadas, criadas já com esse saldo
                   supabase
                     .from('transactions')
                     .insert(initialBalanceTransactions as TablesInsert<'transactions'>[]),
@@ -1426,6 +1429,7 @@ class OfflineSyncManager {
 
       case 'clear_all_data':
         await withTimeout(
+          // eslint-disable-next-line no-restricted-syntax -- limpar todos os dados: contas também são apagadas, não sobra saldo a manter
           supabase.from("transactions").delete().eq("user_id", user!.id),
           OPERATION_TIMEOUT,
           'Clear transactions timed out after 30s'

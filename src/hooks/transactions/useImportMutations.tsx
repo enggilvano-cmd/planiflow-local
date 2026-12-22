@@ -312,6 +312,7 @@ export function useImportMutations() {
                   updates.invoice_month_overridden = true;
                 }
 
+                // eslint-disable-next-line no-restricted-syntax -- só metadados (parcelas/invoice_month) após criação atômica; não altera valor/status
                 await supabase
                   .from('transactions')
                   .update(updates)
@@ -376,6 +377,7 @@ export function useImportMutations() {
             const transactionId = responseData?.transaction?.id;
 
             if (transactionId && data.invoice_month) {
+              // eslint-disable-next-line no-restricted-syntax -- só metadados (parcelas/invoice_month) após criação atômica; não altera valor/status
               await supabase
                 .from('transactions')
                 .update({

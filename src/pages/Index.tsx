@@ -219,10 +219,6 @@ const PlaniFlowApp = () => {
     isLoading: loadingFilteredTransactions,
     totalCount,
     pageCount,
-    addTransaction,
-    editTransaction,
-    deleteTransaction,
-    importTransactions,
   } = useTransactions({
     page: transactionsPage,
     pageSize: transactionsPageSize,
@@ -334,6 +330,7 @@ const PlaniFlowApp = () => {
       
       // 3. Gerenciar dados remotos
       if (isOnline) {
+        // eslint-disable-next-line no-restricted-syntax -- limpar todos os dados: contas também são apagadas, não sobra saldo a manter
         await supabase.from("transactions").delete().eq("user_id", user.id);
         await supabase.from("accounts").delete().eq("user_id", user.id);
         await supabase.from("categories").delete().eq("user_id", user.id);

@@ -180,6 +180,7 @@ export function DatabasePerformanceTest() {
     }
 
     try {
+      // eslint-disable-next-line no-restricted-syntax -- ferramenta de diagnóstico: apaga só as linhas TEST:% que ela mesma criou
       const { error } = await supabase
         .from('transactions')
         .delete()

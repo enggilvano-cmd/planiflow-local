@@ -9,7 +9,6 @@ export { useImportMutations } from './transactions/useImportMutations';
 export { useOfflineImportMutations } from './transactions/useOfflineImportMutations';
 export { useCreditPaymentMutations } from './transactions/useCreditPaymentMutations';
 export { useOfflineCreditPaymentMutations } from './transactions/useOfflineCreditPaymentMutations';
-export { useOfflineFixedTransactionMutations } from './transactions/useOfflineFixedTransactionMutations';
 
 // Re-export offline hooks for accounts and categories
 export { useOfflineAccountMutations } from './useOfflineAccountMutations';
