@@ -15,10 +15,10 @@ import { useQueryInvalidation } from "@/hooks/useQueryInvalidation";
 import { notifyFixedTransactionsChange } from "@/hooks/useFixedTransactions";
 import { generateNext12MonthsForAll } from "@/lib/fixedGeneration";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { loadXLSX } from "@/lib/lazyImports";
-import { formatBRNumber } from "@/lib/formatters";
+import { buildFixedExportRows } from "@/lib/fixed/fixedView";
+import { countPendingChildren } from "@/lib/fixed/fixedSeriesService";
 import { logger } from "@/lib/logger";
 import type { Transaction, Account } from "@/types";
 import { toLocalDateString } from '@/lib/dateUtils';
@@ -91,30 +91,9 @@ export function FixedTransactionsHeader({
     try {
       if (!user) {return;}
 
-      // Para cada parent, contar quantas children pending existem
-      const exportDataPromises = transactions.map(async (transaction) => {
-        const { count } = await supabase
-          .from("transactions")
-          .select("*", { count: 'exact', head: true })
-          .eq("parent_transaction_id", transaction.id)
-          .eq("status", "pending");
-
-        const account = transaction.account || accounts.find(a => a.id === transaction.account_id);
-        const dateStr = typeof transaction.date === 'string' ? transaction.date : toLocalDateString(transaction.date);
-
-        return {
-          Descrição: transaction.description,
-          Valor: formatBRNumber(Math.abs(transaction.amount)),
-          Tipo: transaction.type === "income" ? "Receita" : "Despesa",
-          Conta: account?.name || "",
-          Categoria: transaction.category?.name || "",
-          "Dia do Mês": parseInt(dateStr.split('-')[2], 10),
-          "Meses Gerados": count || 0,
-          "Provisão": transaction.is_provision ? "Sim" : "Não",
-        };
-      });
-
-      const exportData = await Promise.all(exportDataPromises);
+      // Ocorrências pendentes de todas as séries numa consulta (antes: uma por série)
+      const pendingCounts = await countPendingChildren(transactions.map((t) => t.id));
+      const exportData = buildFixedExportRows(transactions, accounts, pendingCounts);
 
       const XLSX = await loadXLSX();
       const ws = XLSX.utils.json_to_sheet(exportData);

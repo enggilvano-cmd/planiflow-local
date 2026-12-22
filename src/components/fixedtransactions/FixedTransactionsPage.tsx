@@ -1,7 +1,6 @@
 import { useFixedTransactions, notifyFixedTransactionsChange } from "@/hooks/useFixedTransactions";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useQueryInvalidation } from "@/hooks/useQueryInvalidation";
-import { offlineQueue } from "@/lib/offlineQueue";
 import { offlineDatabase } from "@/lib/offlineDatabase";
 import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,24 +22,26 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/formatters";
 import { logger } from "@/lib/logger";
-import { newClientId, isMissingRpc } from "@/lib/clientId";
 import { AddFixedTransactionModal } from "./AddFixedTransactionModal";
 import { EditFixedTransactionModal } from "./EditFixedTransactionModal";
 import { Skeleton } from "@/components/ui/skeleton";
 // FixedTransactionPageActions is available but unused currently
 import { ImportFixedTransactionsModal } from "@/components/import/ImportFixedTransactionsModal";
-import { loadXLSX } from "@/lib/lazyImports";
-import { formatBRNumber } from "@/lib/formatters";
 import { useAuth } from "@/hooks/useAuth";
 import { usePersistedFilters } from "@/hooks/usePersistedFilters";
 import { FixedTransactionFilterDialog } from "@/components/fixedtransactions/FixedTransactionFilterDialog";
 import { FixedTransactionFilterChips } from "@/components/fixedtransactions/FixedTransactionFilterChips";
 import { FixedTransactionList } from "./FixedTransactionList";
 import type { Category, Account, Transaction , TransactionRecord } from "@/types";
-import { toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
-import { isNetworkError } from '@/lib/networkErrors';
-import type { Json } from '@/integrations/supabase/types';
-import { generateNext12Months } from '@/lib/fixedGeneration';
+import { changedFields, filterAndSortFixed, fixedStats, toSeriesUpdates } from '@/lib/fixed/fixedView';
+import {
+  createErrorMessage,
+  createFixedSeries,
+  deleteFixedSeries,
+  editFixedSeries,
+  generateMoreMonths,
+  type NewFixedInput,
+} from '@/lib/fixed/fixedSeriesService';
 
 interface FixedTransactionsFilters {
   searchTerm: string;
@@ -229,182 +230,31 @@ export function FixedTransactionsPage({
     }
   };
 
-  const handleAdd = async (transaction: { description: string; amount: number; type: 'income' | 'expense'; category_id: string | null; account_id: string; date: string; is_fixed: boolean; status?: 'pending' | 'completed'; is_provision?: boolean }) => {
+  /** Depois de qualquer gravação: lista local, outras telas e (online) as consultas do app. */
+  const refreshAfterWrite = async (online: boolean): Promise<void> => {
+    if (online) {await invalidateTransactions();}
+    void loadFixedTransactions();
+    notifyFixedTransactionsChange();
+  };
+
+  const handleAdd = async (transaction: NewFixedInput & { is_fixed: boolean }) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {return;}
-
-    // Mesma chave na tentativa online e no fallback offline (não duplica a série)
-    const clientId = newClientId();
-
-    const saveOffline = async () => {
-      const tempId = `temp-${Date.now()}`;
-      const newTransaction = {
-        ...transaction,
-        id: tempId,
-        user_id: user.id,
-        is_fixed: true,
-        status: transaction.status || "pending",
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        parent_transaction_id: null,
-      };
-
-      // Enriquecer com dados de categoria/conta para UI
-      let categoryData = null;
-      if (transaction.category_id) {
-          const cats = await offlineDatabase.getCategories(user.id);
-          const cat = cats.find(c => c.id === transaction.category_id);
-          if (cat) {categoryData = { name: cat.name, color: cat.color };}
-      }
-      
-      let accountData = null;
-      if (transaction.account_id) {
-          const accs = await offlineDatabase.getAccounts(user.id);
-          const acc = accs.find(a => a.id === transaction.account_id);
-          if (acc) {accountData = { name: acc.name };}
-      }
-
-      // ✅ Type-safe: Criar transação com relações
-      const transactionWithRelations = {
-        ...newTransaction,
-        category: categoryData,
-        account: accountData,
-      };
-
-      await offlineDatabase.saveTransactions([transactionWithRelations as TransactionRecord]);
-      
-      await offlineQueue.enqueue({
-        type: 'add_fixed_transaction',
-        data: {
-          // ID da cópia local: a sincronização a remove quando a série real chegar
-          id: tempId,
-          client_id: clientId,
-          description: newTransaction.description,
-          amount: newTransaction.amount,
-          // a Edge Function atomic-create-fixed exige `date` (antes ia `start_date` e falhava sempre)
-          date: transaction.date,
-          recurrence: 'monthly',
-          type: newTransaction.type as 'income' | 'expense',
-          category_id: newTransaction.category_id || null,
-          account_id: newTransaction.account_id,
-          status: newTransaction.status,
-          is_provision: transaction.is_provision || false,
-        },
-      });
-
-      toast({
-        title: "Transação salva offline",
-        description: "Será sincronizada quando houver conexão.",
-      });
-
-      void loadFixedTransactions();
-      notifyFixedTransactionsChange();
-      setAddModalOpen(false);
-    };
-
-    if (!isOnline) {
-      await saveOffline();
-      return;
-    }
-
     try {
-      const fixedArgs = {
-        p_user_id: user.id,
-        p_description: transaction.description,
-        p_amount: transaction.amount,
-        p_date: transaction.date,
-        p_type: transaction.type,
-        // '' não é UUID válido: a RPC falhava para fixa sem categoria. O banco aceita NULL;
-        // o gerador de tipos do Supabase não expressa isso.
-        p_category_id: (transaction.category_id || null) as string,
-        p_account_id: transaction.account_id,
-        p_status: transaction.status || "pending",
-        p_is_provision: transaction.is_provision || false,
-      };
-
-      // Chamada direta via RPC (versão idempotente; cai para a antiga se a migração não foi aplicada)
-      let { data, error } = await supabase.rpc('atomic_create_fixed_transaction_idem', { ...fixedArgs, p_client_id: clientId });
-      if (isMissingRpc(error)) {
-        logger.warn('atomic_create_fixed_transaction_idem indisponível no servidor; usando versão não idempotente');
-        ({ data, error } = await supabase.rpc('atomic_create_fixed_transaction', fixedArgs));
+      const outcome = await createFixedSeries(user.id, transaction, isOnline);
+      if (outcome.mode === 'offline') {
+        toast({ title: "Transação salva offline", description: "Será sincronizada quando houver conexão." });
+      } else {
+        toast({
+          title: "Transação fixa adicionada",
+          description: `${outcome.createdCount - 1} transações foram geradas com sucesso`,
+        });
       }
-
-      if (error) {
-        const errorMessage = error.message || JSON.stringify(error);
-        console.error('❌ RPC Error:', { error, message: errorMessage });
-        
-        // Detectar erros de rede e fazer fallback
-        if (errorMessage.includes("Failed to send a request") || 
-            errorMessage.includes("NetworkError") || 
-            errorMessage.includes("fetch failed") ||
-            errorMessage.includes("Load failed")) {
-          logger.warn("Network error detected during RPC call, falling back to offline mode.");
-          await saveOffline();
-          return;
-        }
-        throw error;
-      }
-
-      // RPC retorna array de objetos ou objeto direto dependendo da definição RETURNS TABLE
-      const result = Array.isArray(data) ? data[0] : data;
-      
-      if (!result?.success) {
-        throw new Error(result?.error_message || 'Erro ao criar transação fixa');
-      }
-
-      toast({
-        title: "Transação fixa adicionada",
-        description: `${(result.created_count || 1) - 1} transações foram geradas com sucesso`,
-      });
-
-      // 🔄 Buscar dados atualizados do servidor para cache offline
-      const { data: allFixedTransactions } = await supabase
-        .from("transactions")
-        .select("*")
-        .eq("user_id", user.id)
-        .eq("is_fixed", true);
-
-      if (allFixedTransactions && allFixedTransactions.length > 0) {
-        await offlineDatabase.saveTransactions(allFixedTransactions as any);
-      }
-
-      // 🔄 Sincronizar listas e dashboard imediatamente
-      await invalidateTransactions();
-
-      void loadFixedTransactions(); // Refetch fixed transactions
-      notifyFixedTransactionsChange();
+      await refreshAfterWrite(outcome.mode === 'online');
       setAddModalOpen(false);
     } catch (error) {
-      // Catch também para exceções de rede lançadas pelo invoke
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      console.error('❌ Error adding fixed transaction:', { error, errorMessage });
-      
-      if (errorMessage.includes("Failed to send a request") || 
-          errorMessage.includes("NetworkError") || 
-          errorMessage.includes("fetch failed") ||
-          errorMessage.includes("Load failed")) {
-        logger.warn("Network error exception detected, falling back to offline mode.");
-        await saveOffline();
-        return;
-      }
-
       logger.error("Error adding fixed transaction:", error);
-      
-      // Mensagens de erro mais específicas
-      let displayMessage = "Não foi possível adicionar a transação fixa.";
-      if (errorMessage.includes("Account not found")) {
-        displayMessage = "A conta selecionada não existe ou não pertence a você.";
-      } else if (errorMessage.includes("Category not found")) {
-        displayMessage = "A categoria selecionada não existe ou não pertence a você.";
-      } else if (error instanceof Error) {
-        displayMessage = error.message;
-      }
-      
-      toast({
-        title: "Erro ao adicionar transação",
-        description: displayMessage,
-        variant: "destructive",
-      });
+      toast({ title: "Erro ao adicionar transação", description: createErrorMessage(error), variant: "destructive" });
     }
   };
 
@@ -415,159 +265,41 @@ export function FixedTransactionsPage({
 
   const handleEdit = async (transaction: TransactionRecord) => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {return;}
+    if (!user || !transactionToEdit) {return;}
 
-    if (!transactionToEdit) {return;}
-
-    // Comparar valores originais com editados e enviar apenas os campos alterados
-    const updates: Record<string, unknown> = {};
-
-    if (transaction.description !== transactionToEdit.description) {
-      updates.description = transaction.description;
-    }
-    if (transaction.amount !== transactionToEdit.amount) {
-      updates.amount = transaction.amount;
-    }
-    if (transaction.type !== transactionToEdit.type) {
-      updates.type = transaction.type;
-    }
-    if (transaction.category_id !== transactionToEdit.category_id && transaction.category_id) {
-      // Só envia category_id se houver um valor válido (string)
-      updates.category_id = transaction.category_id;
-    }
-    if (transaction.account_id !== transactionToEdit.account_id) {
-      updates.account_id = transaction.account_id;
-    }
-    // comparar pelo valor (antes comparava texto x Date e sempre dava "diferente")
-    if (toLocalDateString(transaction.date) !== toLocalDateString(transactionToEdit.date)) {
-      updates.date = transaction.date;
-    }
-    if (transaction.invoice_month !== transactionToEdit.invoice_month) {
-      updates.invoice_month = transaction.invoice_month || undefined;
-      updates.invoice_month_overridden = Boolean(transaction.invoice_month);
-    }
-
-    // Se nenhum campo foi alterado, não fazer nada
+    const updates = changedFields(transactionToEdit, transaction);
     if (Object.keys(updates).length === 0) {
-      toast({
-        title: "Nenhuma alteração",
-        description: "Nenhum campo foi modificado.",
-      });
+      toast({ title: "Nenhuma alteração", description: "Nenhum campo foi modificado." });
       setEditModalOpen(false);
       return;
     }
 
-    // --- OPTIMISTIC UPDATE START ---
-    // 1. Close modal immediately
+    // Atualização otimista: fecha o modal e mostra a alteração na hora
     setEditModalOpen(false);
-    const currentTransactionToEdit = transactionToEdit; // Capture for closure
+    const original = transactionToEdit;
     setTransactionToEdit(null);
-
-    // 2. Update local DB immediately
-    const updatedTransaction = { ...currentTransactionToEdit, ...updates };
-    await offlineDatabase.saveTransactions([updatedTransaction as any]);
-    
-    // 3. Refresh UI immediately
+    await offlineDatabase.saveTransactions([{ ...original, ...updates } as unknown as TransactionRecord]);
     void loadFixedTransactions();
     notifyFixedTransactionsChange();
-    
-    toast({
-        title: "Salvando...",
-        description: "Atualizando transação em segundo plano.",
-    });
-    // --- OPTIMISTIC UPDATE END ---
-
-    const isTempId = transaction.id.startsWith('temp-');
-
-    // Data como AAAA-MM-DD local (antes ia um Date serializado em UTC e o dia
-    // das filhas era calculado com getUTCDate, errado a leste de UTC)
-    const seriesUpdates: Record<string, unknown> = { ...updates };
-    if (seriesUpdates.date) {
-      seriesUpdates.date = toLocalDateString(seriesUpdates.date as Date | string);
-    }
-
-    const saveOffline = async () => {
-      // A cópia local já foi atualizada acima; falta enfileirar a sincronização.
-      if (isTempId) {
-        // Fixa criada offline e ainda não sincronizada: aplica a edição na
-        // própria criação pendente (não há série no servidor para editar)
-        const pending = (await offlineQueue.getAll()).find(
-          (op) => op.type === 'add_fixed_transaction' && op.data?.id === transaction.id && op.status !== 'failed'
-        );
-        if (pending) {
-          await offlineQueue.updateData(pending.id, { ...pending.data, ...seriesUpdates });
-          return;
-        }
-      }
-      // Antes enfileirava só a edição da principal (scope 'current'): editada
-      // offline, a série inteira ficava com os valores antigos.
-      await offlineQueue.enqueue({
-        type: 'edit_fixed_series',
-        data: { parent_id: transaction.id, updates: seriesUpdates },
-      });
-    };
-
-    if (!isOnline || isTempId) {
-      await saveOffline();
-      return;
-    }
+    toast({ title: "Salvando...", description: "Atualizando transação em segundo plano." });
 
     try {
-      // UMA chamada atômica: principal (se pendente) + filhas pendentes, com o
-      // dia recalculado mês a mês no servidor. Antes eram N chamadas separadas e
-      // uma falha no meio deixava a série pela metade.
-      const { data, error: seriesError } = await supabase.rpc('atomic_edit_fixed_series', {
-        p_user_id: user.id,
-        p_parent_id: transaction.id,
-        p_updates: seriesUpdates as Json,
-      });
-      if (seriesError) {throw seriesError;}
-      const result = Array.isArray(data) ? data[0] : data;
-      if (!result?.success) {
-        throw new Error(result?.error_message || 'Erro ao editar a transação fixa');
+      const outcome = await editFixedSeries(user.id, transaction.id, toSeriesUpdates(updates), isOnline);
+      if (outcome.mode === 'online') {
+        toast({
+          title: "Transações atualizadas",
+          description: "A transação fixa e todas as ocorrências pendentes foram atualizadas. As concluídas foram preservadas.",
+        });
+        await refreshAfterWrite(true);
       }
-
-      // 🔄 Buscar a série atualizada do servidor para o cache offline
-      const { data: freshSeries } = await supabase
-        .from("transactions")
-        .select("*")
-        .eq("user_id", user.id)
-        .or(`id.eq.${transaction.id},parent_transaction_id.eq.${transaction.id}`);
-      if (freshSeries && freshSeries.length > 0) {
-        await offlineDatabase.saveTransactions(freshSeries as TransactionRecord[]);
-      }
-
-      toast({
-        title: "Transações atualizadas",
-        description: "A transação fixa e todas as ocorrências pendentes foram atualizadas. As concluídas foram preservadas.",
-      });
-
-      // 🔄 Sincronizar listas e dashboard imediatamente
-      await invalidateTransactions();
-
-      void loadFixedTransactions();
-      notifyFixedTransactionsChange();
     } catch (error) {
-      const errorMessage = error instanceof Error
-        ? error.message
-        : (error as { message?: string })?.message ?? String(error);
-      if (isNetworkError(errorMessage) || errorMessage.includes("Failed to send a request")) {
-        logger.warn("Network error exception detected during edit, falling back to offline mode.");
-        await saveOffline();
-        return;
-      }
-
       // Nada foi gravado (a edição é atômica): desfaz a alteração otimista local
-      await offlineDatabase.saveTransactions([currentTransactionToEdit as unknown as TransactionRecord]);
+      await offlineDatabase.saveTransactions([original as unknown as TransactionRecord]);
       void loadFixedTransactions();
       notifyFixedTransactionsChange();
-
       logger.error("Error updating transaction:", error);
-      toast({
-        title: "Erro ao atualizar",
-        description: `Nenhuma ocorrência foi alterada. ${errorMessage}`.trim(),
-        variant: "destructive",
-      });
+      const message = error instanceof Error ? error.message : (error as { message?: string })?.message ?? String(error);
+      toast({ title: "Erro ao atualizar", description: `Nenhuma ocorrência foi alterada. ${message}`.trim(), variant: "destructive" });
     }
   };
 
@@ -578,98 +310,26 @@ export function FixedTransactionsPage({
 
   const handleConfirmDelete = async () => {
     if (!transactionToDelete) {return;}
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: { user } } = await supabase.auth.getUser();
     if (!user) {return;}
-
-    const isTempId = transactionToDelete.id.startsWith('temp-');
-
-    const deleteOffline = async () => {
-      await offlineDatabase.deleteTransaction(transactionToDelete.id);
-      
-      // Se for temp, não precisamos mandar delete pro servidor se a criação ainda não foi processada.
-      // Mas como não temos controle fino da fila, mandamos o delete e o sync que se vire (ou ignoramos se for temp).
-      // Se for temp, o sync de 'delete' já ignora. Então é seguro enfileirar.
-      await offlineQueue.enqueue({
-        type: 'delete',
-        data: { id: transactionToDelete.id, scope: 'all' as const },
-      });
-
-      toast({ title: "Removido offline", description: "Sincronizará quando online." });
-      void loadFixedTransactions();
-      notifyFixedTransactionsChange();
-      setTransactionToDelete(null);
-      setDeleteDialogOpen(false);
-    };
-
-    if (!isOnline || isTempId) {
-      await deleteOffline();
-      return;
-    }
-
     try {
-      // Usar a edge function atomic-delete-transaction para garantir consistência
-      // A função SQL agora preserva transações CONCLUÍDAS e remove apenas PENDENTES
-      const { error } = await supabase.functions.invoke('atomic-delete-transaction', {
-        body: {
-          transaction_id: transactionToDelete.id,
-          scope: 'all', // Deletar todas as pendentes, preservar concluídas
-        }
-      });
-
-      if (error) {throw error;}
-
-      // Verificar se restaram filhos CONCLUÍDOS após a exclusão
-      const { count: remainingChildrenCount } = await supabase
-        .from("transactions")
-        .select("*", { count: 'exact', head: true })
-        .eq("parent_transaction_id", transactionToDelete.id)
-        .eq("status", "completed");
-
-      const hasCompletedChildren = remainingChildrenCount !== null && remainingChildrenCount > 0;
-
-      if (hasCompletedChildren) {
-        toast({
-          title: "Transação removida",
-          description: "A transação fixa foi removida. As ocorrências já concluídas foram preservadas.",
-        });
+      const outcome = await deleteFixedSeries(transactionToDelete.id, isOnline);
+      if (outcome.mode === 'offline') {
+        toast({ title: "Removido offline", description: "Sincronizará quando online." });
       } else {
         toast({
           title: "Transação removida",
-          description: "A transação e suas ocorrências pendentes foram removidas.",
+          description: outcome.keptCompleted
+            ? "A transação fixa foi removida. As ocorrências já concluídas foram preservadas."
+            : "A transação e suas ocorrências pendentes foram removidas.",
         });
       }
-      
-      // Atualizar banco local imediatamente para refletir a remoção na UI
-      await offlineDatabase.deleteTransaction(transactionToDelete.id);
-
-      // 🔄 Sincronizar listas e dashboard imediatamente
-      await invalidateTransactions();
-
-      void loadFixedTransactions();
-      notifyFixedTransactionsChange();
-      setTransactionToDelete(null);
-      setDeleteDialogOpen(false);
+      await refreshAfterWrite(outcome.mode === 'online');
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      if (errorMessage.includes("Failed to send a request") || 
-          errorMessage.includes("NetworkError") || 
-          errorMessage.includes("fetch failed") ||
-          errorMessage.includes("Load failed") ||
-          errorMessage.includes("FunctionsHttpError")) {
-        logger.warn("Network error exception detected during delete, falling back to offline mode.");
-        await deleteOffline();
-        return;
-      }
-
       logger.error("Error deleting transaction:", error);
-      toast({
-        title: "Erro ao remover",
-        description: `Não foi possível remover a transação: ${errorMessage}`,
-        variant: "destructive",
-      });
+      const message = error instanceof Error ? error.message : String(error);
+      toast({ title: "Erro ao remover", description: `Não foi possível remover a transação: ${message}`, variant: "destructive" });
+    } finally {
       setTransactionToDelete(null);
       setDeleteDialogOpen(false);
     }
@@ -679,9 +339,8 @@ export function FixedTransactionsPage({
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {return;}
-
-      const isTempId = transactionId.startsWith('temp-');
-      if (isTempId) {
+      const outcome = await generateMoreMonths(user.id, transactionId);
+      if (outcome.status === 'not_synced') {
         toast({
           title: "Aguarde a sincronização",
           description: "Esta transação ainda não foi sincronizada com o servidor. Tente novamente em instantes.",
@@ -689,183 +348,20 @@ export function FixedTransactionsPage({
         });
         return;
       }
-
-      // Buscar a transação fixa principal
-      const { data: mainTransaction, error: fetchError } = await supabase
-        .from("transactions")
-        .select("*")
-        .eq("id", transactionId)
-        .maybeSingle();
-
-      if (fetchError || !mainTransaction) {
-        throw new Error("Transação não encontrada");
-      }
-
-      // Mesma geração do botão "Gerar 12 meses (todos)" (src/lib/fixedGeneration.ts)
-      await generateNext12Months(mainTransaction, user.id);
-
-      toast({
-        title: "Transações geradas",
-        description: `12 novos meses foram gerados com sucesso.`,
-      });
-
-      // 🔄 Buscar dados atualizados (inclusão dos 12 novos meses)
-      const { data: updatedFixedTx } = await supabase
-        .from("transactions")
-        .select("*")
-        .eq("id", transactionId)
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (updatedFixedTx) {
-        await offlineDatabase.saveTransactions([updatedFixedTx as any]);
-      }
-
-      // 🔄 Sincronizar listas e dashboard
-      await invalidateTransactions();
-
-      void loadFixedTransactions();
-      notifyFixedTransactionsChange();
+      toast({ title: "Transações geradas", description: `12 novos meses foram gerados com sucesso.` });
+      await refreshAfterWrite(true);
     } catch (error) {
       logger.error("Error generating next 12 months:", error);
-      toast({
-        title: "Erro ao gerar transações",
-        description: "Não foi possível gerar os próximos 12 meses.",
-        variant: "destructive",
-      });
+      toast({ title: "Erro ao gerar transações", description: "Não foi possível gerar os próximos 12 meses.", variant: "destructive" });
     }
   };
 
-  const filteredTransactions = useMemo(() => {
-    let result = transactions.filter((transaction) => {
-      // Search Term Filter (Name OR Amount)
-      const matchesSearch = (() => {
-        if (!searchTerm) {return true;}
-        const searchLower = searchTerm.toLowerCase();
-        const matchesName = transaction.description.toLowerCase().includes(searchLower);
-        
-        const searchAmount = searchTerm.replace(',', '.');
-        const isNumeric = !isNaN(parseFloat(searchAmount));
-        
-        let matchesAmount = false;
-        if (isNumeric) {
-             const hasPlus = searchTerm.includes('+');
-             const hasMinus = searchTerm.includes('-');
-             const valWithoutSign = searchAmount.replace('+', '').replace('-', '');
-             const amountStr = transaction.amount.toFixed(2);
-             
-             if (hasPlus) {
-                 matchesAmount = transaction.amount >= 0 && amountStr.includes(valWithoutSign);
-             } else if (hasMinus) {
-                 matchesAmount = transaction.amount < 0 && amountStr.includes(searchAmount);
-             } else {
-                 matchesAmount = amountStr.includes(searchAmount) || transaction.amount.toString().includes(searchAmount);
-             }
-        }
-        
-        return matchesName || matchesAmount;
-      })();
+  const filteredTransactions = useMemo(
+    () => filterAndSortFixed(transactions, { searchTerm, filterType, categoryId, accountId, isProvision, sortBy }, sortOrder),
+    [transactions, searchTerm, filterType, categoryId, accountId, isProvision, sortBy, sortOrder]
+  );
 
-      const matchesType =
-        filterType === "all" || transaction.type === filterType;
-      const matchesCategory =
-        categoryId === "all" || transaction.category_id === categoryId;
-      const matchesAccount =
-        accountId === "all" || transaction.account_id === accountId;
-      const matchesProvision =
-        isProvision === "all" ||
-        (isProvision === "true" ? transaction.is_provision : !transaction.is_provision);
-
-      return matchesSearch && matchesType && matchesCategory && matchesAccount && matchesProvision;
-    });
-
-    // Apply sorting
-    if (sortBy === "valor") {
-      result = result.sort((a, b) => {
-        const diff = b.amount - a.amount;
-        return sortOrder === 'asc' ? -diff : diff;
-      });
-    } else {
-      // Sort by day only (ignoring month and year)
-      result = result.sort((a, b) => {
-        const dateA = typeof a.date === 'string' ? parseLocalDate(a.date) : a.date;
-        const dateB = typeof b.date === 'string' ? parseLocalDate(b.date) : b.date;
-        
-        const dayA = dateA.getDate();
-        const dayB = dateB.getDate();
-        
-        const diff = dayB - dayA;
-        return sortOrder === 'asc' ? -diff : diff;
-      });
-    }
-
-    return result;
-  }, [transactions, searchTerm, filterType, categoryId, accountId, isProvision, sortBy, sortOrder]);
-
-  const stats = useMemo(() => {
-    const totalFixed = filteredTransactions.length;
-    const monthlyIncome = filteredTransactions
-      .filter((t) => t.type === "income")
-      .reduce((sum, t) => sum + Math.abs(Number(t.amount)), 0);
-    const monthlyExpenses = filteredTransactions
-      .filter((t) => t.type === "expense")
-      .reduce((sum, t) => sum + Math.abs(Number(t.amount)), 0);
-    const monthlyBalance = monthlyIncome - monthlyExpenses;
-
-    return { totalFixed, monthlyIncome, monthlyExpenses, monthlyBalance };
-  }, [filteredTransactions]);
-
-  const handleExportToExcel = async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {return;}
-
-      // Para cada parent, contar quantas children pending existem
-      const exportDataPromises = filteredTransactions.map(async (transaction) => {
-        const { count } = await supabase
-          .from("transactions")
-          .select("*", { count: 'exact', head: true })
-          .eq("parent_transaction_id", transaction.id)
-          .eq("status", "pending");
-
-        const account = transaction.account || accounts.find(a => a.id === transaction.account_id);
-        const dateStr = typeof transaction.date === 'string' ? transaction.date : toLocalDateString(transaction.date);
-
-        return {
-          Descrição: transaction.description,
-          Valor: formatBRNumber(Math.abs(transaction.amount)),
-          Tipo: transaction.type === "income" ? "Receita" : "Despesa",
-          Conta: account?.name || "",
-          Categoria: transaction.category?.name || "",
-          "Dia do Mês": parseInt(dateStr.split('-')[2], 10),
-          "Meses Gerados": count || 0,
-          "Provisão": transaction.is_provision ? "Sim" : "Não",
-        };
-      });
-
-      const exportData = await Promise.all(exportDataPromises);
-
-      const XLSX = await loadXLSX();
-      const ws = XLSX.utils.json_to_sheet(exportData);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Planejamento");
-      
-      const fileName = `transacoes_fixas_${toLocalDateString(new Date())}.xlsx`;
-      XLSX.writeFile(wb, fileName);
-
-      toast({
-        title: "Exportação concluída",
-        description: `${exportData.length} transação(ões) fixa(s) exportada(s) com sucesso.`,
-      });
-    } catch (error) {
-      logger.error("Error exporting fixed transactions:", error);
-      toast({
-        title: "Erro ao exportar",
-        description: "Não foi possível exportar as transações fixas.",
-        variant: "destructive",
-      });
-    }
-  };
+  const stats = useMemo(() => fixedStats(filteredTransactions), [filteredTransactions]);
 
   if (loading) {
     return (
