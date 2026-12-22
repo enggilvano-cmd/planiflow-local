@@ -133,8 +133,8 @@ export function useOfflineCreditPaymentMutations() {
         logger.info('Reverse payment queued for offline sync');
 
         //  Invalidar queries para refetch imediato
-        queryClient.invalidateQueries({ queryKey: queryKeys.transactionsBase });
-        queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsBase });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
       } catch (error) {
         logger.error('Failed to queue reverse payment:', error);
         toast({

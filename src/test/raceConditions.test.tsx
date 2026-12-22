@@ -33,7 +33,7 @@ describe('Race Conditions Prevention', () => {
       unmount();
 
       // Aguarda a promise completar
-      if (initPromise) {
+      if (initPromise !== undefined) {
         await initPromise.catch(() => {});
       }
 

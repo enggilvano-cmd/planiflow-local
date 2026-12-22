@@ -339,7 +339,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         
         if (session?.user) {
           // Execute profile operations sequentially to avoid race conditions
-          (async () => {
+          void (async () => {
             try {
               // loadProfile define profileStatus (o ProtectedRoute mostra
               // carregando/erro em vez de tela em branco) e não derruba a
@@ -381,7 +381,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
 
     // Check for existing session
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    void supabase.auth.getSession().then(async ({ data: { session } }) => {
       logger.debug('Initial session check:', session?.user?.id);
       
       // CRITICAL: Check if mounted
@@ -423,7 +423,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const sync = getTabSynchronizer();
       
-      const unsubscribe = sync.subscribe('logout', async () => {
+      const unsubscribe = sync.subscribe('logout', () => {
         logger.info('Logout detected from another tab, signing out locally');
         setSession(null);
         setUser(null);

@@ -703,7 +703,22 @@ export function ImportTransactionsModal({
     ));
   };
 
+  // Antes: se carregar a biblioteca de planilhas falhasse (ex.: offline sem o arquivo
+  // em cache), o botão não fazia nada e não avisava (Promise sem tratamento).
   const downloadTemplate = async () => {
+    try {
+      await buildAndDownloadTemplate();
+    } catch (error) {
+      logger.error("Falha ao gerar o modelo de importação:", error);
+      toast({
+        title: "Não foi possível baixar o modelo",
+        description: navigator.onLine ? "Tente novamente." : "Você está offline. Conecte-se e tente novamente.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const buildAndDownloadTemplate = async () => {
     const XLSX = await loadXLSX();
     
     const checkingAccount = accounts.find(acc => acc.type === 'checking')?.name || 'Conta Corrente';

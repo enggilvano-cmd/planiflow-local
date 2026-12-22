@@ -56,7 +56,7 @@ function Root() {
         onComplete={() => {
           setShowSplash(false);
           // Initialize heavy modules after splash
-          initializeApp();
+          void initializeApp();
         }} 
       />
     );

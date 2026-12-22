@@ -545,6 +545,6 @@ if (import.meta.env.PROD) {
   // Track memory periodically
   setInterval(() => {
     monitoring.trackMemoryUsage();
-    monitoring.trackIndexedDBUsage();
+    void monitoring.trackIndexedDBUsage();
   }, 60000); // Every minute
 }

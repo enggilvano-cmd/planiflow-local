@@ -225,7 +225,7 @@ export function useDashboardCalculations(
       }
     };
 
-    fetchTotals();
+    void fetchTotals();
   }, [dateRange, transactionsKey, calculateTotalsFromTransactions]);
 
 

@@ -99,7 +99,7 @@ export const useBackupSchedule = () => {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['backup-schedule'] });
+      void queryClient.invalidateQueries({ queryKey: ['backup-schedule'] });
       toast({
         title: "Agendamento salvo",
         description: "Backup automático configurado com sucesso",
@@ -127,7 +127,7 @@ export const useBackupSchedule = () => {
       if (error) {throw error;}
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['backup-schedule'] });
+      void queryClient.invalidateQueries({ queryKey: ['backup-schedule'] });
       toast({
         title: "Agendamento removido",
         description: "Backup automático desativado",

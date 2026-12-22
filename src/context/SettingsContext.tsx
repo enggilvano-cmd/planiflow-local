@@ -70,7 +70,7 @@ async function saveSettingsToDb(settings: AppSettings): Promise<void> {
 
 interface SettingsContextType {
   settings: AppSettings;
-  updateSettings: (newSettings: AppSettings) => void;
+  updateSettings: (newSettings: AppSettings) => Promise<void>;
   formatCurrency: (amount: number) => string;
 }
 
@@ -189,7 +189,7 @@ export function SettingsProvider({ children }: SettingsProviderProps) {
       }
     };
     
-    loadSettings();
+    void loadSettings();
     
     // ✅ Cleanup: marcar como desmontado
     return () => {

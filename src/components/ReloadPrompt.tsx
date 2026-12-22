@@ -65,10 +65,12 @@ export function ReloadPrompt() {
       }
     };
 
-    window.addEventListener('appinstalled', handleAppInstalled);
+    // handleAppInstalled trata os próprios erros; o listener precisa ser síncrono
+    const onAppInstalled = () => void handleAppInstalled();
+    window.addEventListener('appinstalled', onAppInstalled);
     
     return () => {
-      window.removeEventListener('appinstalled', handleAppInstalled);
+      window.removeEventListener('appinstalled', onAppInstalled);
     };
   }, []);
 

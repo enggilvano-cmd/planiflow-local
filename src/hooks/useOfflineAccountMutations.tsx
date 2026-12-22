@@ -148,7 +148,7 @@ export function useOfflineAccountMutations() {
         // The balance is already set directly in the account record
         // and initial_balance field stores the starting balance
 
-        queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
         toast({
           title: 'Sucesso',
           description: 'Conta criada com sucesso',
@@ -411,7 +411,7 @@ export function useOfflineAccountMutations() {
             }
         }
 
-        queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
         await invalidateAccounts();
         toast({
           title: 'Sucesso',
@@ -488,7 +488,7 @@ export function useOfflineAccountMutations() {
 
         if (error) {throw error;}
 
-        queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
         toast({
           title: 'Sucesso',
           description: 'Conta excluída com sucesso',
@@ -582,7 +582,7 @@ export function useOfflineAccountMutations() {
             }
         }
 
-        queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
         toast({
           title: 'Sucesso',
           description: `${accountsToAdd.length} contas importadas com sucesso`,

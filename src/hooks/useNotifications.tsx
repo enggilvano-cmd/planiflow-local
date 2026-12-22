@@ -56,7 +56,7 @@ export function useNotifications() {
       }
     };
 
-    loadSettings();
+    void loadSettings();
   }, [user]);
 
   // Check for notifications
@@ -222,10 +222,11 @@ export function useNotifications() {
 
   // Check notifications on mount and periodically
   useEffect(() => {
-    checkNotifications();
+    void checkNotifications();
     
     // Check every 5 minutes
-    const interval = setInterval(checkNotifications, 5 * 60 * 1000);
+    // checkNotifications trata os próprios erros
+    const interval = setInterval(() => void checkNotifications(), 5 * 60 * 1000);
     const intervalId = globalResourceManager.registerInterval(interval, 'Notifications check interval');
     
     return () => {
@@ -256,13 +257,13 @@ export function useNotifications() {
         setPushEnabled(subscribed);
       }
     };
-    checkPushStatus();
+    void checkPushStatus();
   }, [user]);
 
   // Request notification permission on first load
   useEffect(() => {
     if (settings.billReminders && Notification.permission === 'default') {
-      requestNotificationPermission();
+      void requestNotificationPermission();
     }
   }, [settings.billReminders]);
 

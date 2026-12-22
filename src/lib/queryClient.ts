@@ -166,7 +166,7 @@ export function refetchWithDelay(
 ): void {
   setTimeout(() => {
     queryKeys.forEach(key => {
-      client.refetchQueries({ queryKey: key as unknown[] });
+      void client.refetchQueries({ queryKey: key as unknown[] });
     });
   }, 10);
 }

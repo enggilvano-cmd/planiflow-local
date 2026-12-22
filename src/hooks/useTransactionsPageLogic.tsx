@@ -415,7 +415,7 @@ export function useTransactionsPageLogic({
       }
     };
 
-    fetchAggregatedTotals();
+    void fetchAggregatedTotals();
   }, [
     filterType,
     filterStatus,

@@ -60,7 +60,7 @@ export default function Auth() {
         logger.error("Error fetching trial days:", error);
       }
     };
-    fetchTrialDays();
+    void fetchTrialDays();
   }, []);
 
   useEffect(() => {

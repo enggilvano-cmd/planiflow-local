@@ -749,7 +749,7 @@ const PlaniFlowApp = () => {
                   });
                 }
               };
-              handleExport();
+              void handleExport();
             }}
             onImport={() => setImportTransactionsModalOpen(true)}
             isHeaderVersion={true}
@@ -934,7 +934,7 @@ const PlaniFlowApp = () => {
         onOpenChange={setMarkAsPaidScopeDialogOpen}
         onScopeSelected={(scope: EditScope) => {
           if (markingAsPaidTransaction) {
-            processMarkAsPaid(markingAsPaidTransaction, scope);
+            void processMarkAsPaid(markingAsPaidTransaction, scope);
           }
         }}
         currentInstallment={markingAsPaidTransaction?.current_installment || 1}

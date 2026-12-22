@@ -57,7 +57,7 @@ export function useOfflineTransactions(): UseOfflineDataResult<Transaction[]> {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [user?.id, isOnline]);
 
   return { data, isLoading, error, refetch: loadData };
@@ -100,7 +100,7 @@ export function useOfflineAccounts(): UseOfflineDataResult<Account[]> {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [user?.id, isOnline]);
 
   return { data, isLoading, error, refetch: loadData };
@@ -143,7 +143,7 @@ export function useOfflineCategories(): UseOfflineDataResult<Category[]> {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [user?.id, isOnline]);
 
   return { data, isLoading, error, refetch: loadData };

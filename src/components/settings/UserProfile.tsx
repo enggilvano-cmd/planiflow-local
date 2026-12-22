@@ -49,8 +49,8 @@ export function UserProfile() {
         fullName: profile.full_name || '',
         email: profile.email || '',
       });
-      fetchRecentActivities();
-      checkMfaStatus();
+      void fetchRecentActivities();
+      void checkMfaStatus();
     }
   }, [profile]);
 
@@ -528,7 +528,7 @@ export function UserProfile() {
           <TwoFactorSetup 
             onComplete={() => {
               setShowMfaSetup(false);
-              checkMfaStatus();
+              void checkMfaStatus();
             }}
           />
         </AlertDialogContent>

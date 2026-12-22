@@ -82,7 +82,7 @@ export function useOfflineCategoryMutations() {
 
         if (error) {throw error;}
 
-        queryClient.invalidateQueries({ queryKey: queryKeys.categories });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.categories });
         toast({
           title: 'Sucesso',
           description: 'Categoria criada com sucesso',
@@ -172,7 +172,7 @@ export function useOfflineCategoryMutations() {
 
         if (error) {throw error;}
 
-        queryClient.invalidateQueries({ queryKey: queryKeys.categories });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.categories });
         toast({
           title: 'Sucesso',
           description: 'Categoria atualizada com sucesso',
@@ -248,7 +248,7 @@ export function useOfflineCategoryMutations() {
 
         if (error) {throw error;}
 
-        queryClient.invalidateQueries({ queryKey: queryKeys.categories });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.categories });
         toast({
           title: 'Sucesso',
           description: 'Categoria excluída com sucesso',
@@ -307,7 +307,7 @@ export function useOfflineCategoryMutations() {
 
         if (error) {throw error;}
 
-        queryClient.invalidateQueries({ queryKey: queryKeys.categories });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.categories });
         toast({
           title: 'Sucesso',
           description: `${categoriesToAdd.length} categorias importadas com sucesso`,

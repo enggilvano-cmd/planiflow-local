@@ -91,7 +91,8 @@ export async function loadLucideIcons(iconNames: string[]) {
  */
 export function preloadCriticalLibraries(): void {
   if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-    window.requestIdleCallback(async () => {
+    // callback síncrono: a carga (com try/catch próprio) roda em segundo plano
+    window.requestIdleCallback(() => void (async () => {
       // Preload commonly used libraries
       try {
         await Promise.all([
@@ -102,7 +103,7 @@ export function preloadCriticalLibraries(): void {
       } catch (error) {
         logger.warn('Failed to preload libraries:', error);
       }
-    });
+    })());
   }
 }
 
