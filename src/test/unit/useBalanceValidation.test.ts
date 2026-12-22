@@ -1,3 +1,4 @@
+// UNIDADES (iguais ao banco): balance em REAIS; limit_amount, amountInCents e details.* em CENTAVOS.
 import { describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useBalanceValidation } from '@/hooks/useBalanceValidation';
@@ -8,7 +9,7 @@ describe('useBalanceValidation', () => {
     id: 'test-account-id',
     name: 'Test Account',
     type: 'checking',
-    balance: 100000, // R$ 1,000.00
+    balance: 1000, // R$ 1,000.00
     color: '#3b82f6',
     user_id: 'test-user',
     ...overrides,
@@ -33,7 +34,7 @@ describe('useBalanceValidation', () => {
     it('should handle income for credit cards as payment', () => {
       const account = createMockAccount({
         type: 'credit',
-        balance: -50000, // -R$ 500.00 debt
+        balance: -500, // -R$ 500.00 debt
         limit_amount: 200000, // R$ 2,000.00 limit
       });
 
@@ -53,7 +54,7 @@ describe('useBalanceValidation', () => {
 
   describe('Expense transactions - Regular accounts', () => {
     it('should validate sufficient balance for checking account', () => {
-      const account = createMockAccount({ type: 'checking', balance: 100000 });
+      const account = createMockAccount({ type: 'checking', balance: 1000 });
       const { result } = renderHook(() =>
         useBalanceValidation({
           account,
@@ -67,7 +68,7 @@ describe('useBalanceValidation', () => {
     });
 
     it('should invalidate insufficient balance for checking account', () => {
-      const account = createMockAccount({ type: 'checking', balance: 30000 });
+      const account = createMockAccount({ type: 'checking', balance: 300 });
       const { result } = renderHook(() =>
         useBalanceValidation({
           account,
@@ -86,7 +87,7 @@ describe('useBalanceValidation', () => {
     it('should validate expense within credit limit', () => {
       const account = createMockAccount({
         type: 'credit',
-        balance: -50000, // -R$ 500.00 debt
+        balance: -500, // -R$ 500.00 debt
         limit_amount: 200000, // R$ 2,000.00 limit
       });
 
@@ -106,7 +107,7 @@ describe('useBalanceValidation', () => {
     it('should invalidate expense exceeding credit limit', () => {
       const account = createMockAccount({
         type: 'credit',
-        balance: -180000, // -R$ 1,800.00 debt
+        balance: -1800, // -R$ 1,800.00 debt
         limit_amount: 200000, // R$ 2,000.00 limit
       });
 
@@ -126,7 +127,7 @@ describe('useBalanceValidation', () => {
     it('should show warning when approaching credit limit', () => {
       const account = createMockAccount({
         type: 'credit',
-        balance: -150000, // -R$ 1,500.00 debt
+        balance: -1500, // -R$ 1,500.00 debt
         limit_amount: 200000, // R$ 2,000.00 limit
       });
 
@@ -148,7 +149,7 @@ describe('useBalanceValidation', () => {
     it('should account for existing transaction when editing', () => {
       const account = createMockAccount({
         type: 'credit',
-        balance: -150000,
+        balance: -1500,
         limit_amount: 200000,
       });
 
@@ -194,7 +195,7 @@ describe('useBalanceValidation', () => {
       );
 
       expect(result.current.isValid).toBe(true);
-      expect(result.current.details.balanceAfter).toBe(account.balance);
+      expect(result.current.details.balanceAfter).toBe(account.balance * 100); // saldo em reais -> resultado em centavos
     });
   });
 });

@@ -321,9 +321,10 @@ describe('Validation', () => {
 });
 
 describe('Edge Cases & Security', () => {
+  // Não lança: formatCurrency roda durante a renderização e um erro derrubava a página
   it('should handle null/undefined safely', () => {
-    expect(() => formatCurrency(null as any)).toThrow();
-    expect(() => formatCurrency(undefined as any)).toThrow();
+    expect(formatCurrency(null as any)).toBe('—');
+    expect(formatCurrency(undefined as any)).toBe('—');
   });
 
   it('should sanitize user input', () => {
@@ -355,11 +356,12 @@ describe('Edge Cases & Security', () => {
     });
 
     it('should handle NaN in currency', () => {
-      expect(() => formatCurrency(NaN)).toThrow();
+      expect(formatCurrency(NaN)).toBe('—');
     });
 
     it('should handle Infinity in currency', () => {
-      expect(() => formatCurrency(Infinity)).toThrow();
+      expect(formatCurrency(Infinity)).toBe('—');
+      expect(formatCurrency('100' as any)).toBe('—');
     });
   });
 });

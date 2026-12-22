@@ -144,6 +144,8 @@ export interface TransactionInput {
   account_id: string;
   status: "pending" | "completed";
   invoiceMonth?: string | null;
+  /** Chave de idempotência (ver src/lib/clientId.ts). */
+  clientId?: string;
 }
 
 export interface InstallmentTransactionInput extends TransactionInput {

@@ -25,7 +25,7 @@ export async function exportAccountsToExcel(accounts: ExportAccount[]) {
     'Nome': account.name,
     'Tipo': getAccountTypeLabel(account.type),
     'Saldo': formatBRNumber(account.balance),
-    'Limite': account.limit_amount !== undefined && account.limit_amount !== null ? formatBRNumber(account.limit_amount) : '',
+    'Limite': account.limit_amount !== undefined && account.limit_amount !== null ? formatBRNumber(account.limit_amount / 100) : '', // limit_amount: CENTAVOS -> planilha em reais, como o Saldo
     'Fechamento': account.closing_date || '',
     'Vencimento': account.due_date || '',
     'Cor': account.color
@@ -152,7 +152,7 @@ export async function exportAllDataToExcel(
     'Nome': account.name,
     'Tipo': getAccountTypeLabel(account.type),
     'Saldo': formatBRNumber(account.balance),
-    'Limite': account.limit_amount !== undefined && account.limit_amount !== null ? formatBRNumber(account.limit_amount) : '',
+    'Limite': account.limit_amount !== undefined && account.limit_amount !== null ? formatBRNumber(account.limit_amount / 100) : '', // limit_amount: CENTAVOS -> planilha em reais, como o Saldo
     'Fechamento': account.closing_date || '',
     'Vencimento': account.due_date || '',
     'Cor': account.color

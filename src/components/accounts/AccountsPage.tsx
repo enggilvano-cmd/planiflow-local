@@ -186,12 +186,10 @@ export function AccountsPage({
         // Match calculation logic exactly as rendered in the card
         let available = 0;
         if (account.type === 'credit') {
-             // Rendering uses: (limit - debt), allowing negative values if over limit
-             // Note: 'limit' is in Cents, 'balance' is in Reais (for credit cards). 
-             // The calculation (Cents - Reais) is visually accepted by users despite unit mismatch, 
-             // so we replicate it here to find the matching number.
-             const debt = Math.abs(Math.min(account.balance, 0));
-             available = limit - debt;
+             // Mesmo cálculo exibido no card: limite (centavos) - dívida (reais -> centavos).
+             // Antes subtraía reais de centavos e a busca procurava um valor que não aparece na tela.
+             const debtInCents = Math.abs(Math.min(account.balance, 0)) * 100;
+             available = limit - debtInCents;
         }
 
         const epsilon = 0.005;
@@ -219,12 +217,11 @@ export function AccountsPage({
              return candidates.some(cand => Math.abs(absVal - Math.abs(cand)) < epsilon);
         };
 
-        // Normalize values to "Visual Reais" for search
-        // - Credit Balance is stored as Reais.
-        // - Non-Credit Balance is stored as Cents.
-        // - Limit is stored as Cents.
-        // - Available (calculated) effectively Cents scale.
-        const balanceToCheck = (account.type === 'credit') ? account.balance : account.balance / 100;
+        // Normaliza para reais (o que a tela mostra):
+        // - balance: REAIS em TODOS os tipos de conta (antes dividia por 100 nas não-cartão
+        //   e a busca por saldo nunca encontrava contas correntes/poupança)
+        // - limit_amount e available: CENTAVOS
+        const balanceToCheck = account.balance;
         const limitToCheck = limit / 100;
         const availableToCheck = available / 100;
 

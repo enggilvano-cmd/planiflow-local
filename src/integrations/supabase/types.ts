@@ -804,6 +804,36 @@ export type Database = {
           transaction_id: string
         }[]
       }
+      // Edição atômica de série fixa (migração 20261222010000_atomic_edit_fixed_series)
+      atomic_edit_fixed_series: {
+        Args: { p_user_id: string; p_parent_id: string; p_updates: Json }
+        Returns: { success: boolean; updated_count: number; error_message: string | null }[]
+      }
+      // Versões idempotentes (migração 20261222000000_idempotent_creates)
+      atomic_create_transaction_idem: {
+        Args: Database["public"]["Functions"]["atomic_create_transaction"]["Args"] & {
+          p_client_id: string
+        }
+        Returns: (Database["public"]["Functions"]["atomic_create_transaction"]["Returns"][number] & {
+          replayed?: boolean
+        })[]
+      }
+      atomic_create_transfer_idem: {
+        Args: Database["public"]["Functions"]["atomic_create_transfer"]["Args"] & {
+          p_client_id: string
+        }
+        Returns: (Database["public"]["Functions"]["atomic_create_transfer"]["Returns"][number] & {
+          replayed?: boolean
+        })[]
+      }
+      atomic_create_fixed_transaction_idem: {
+        Args: Database["public"]["Functions"]["atomic_create_fixed_transaction"]["Args"] & {
+          p_client_id: string
+        }
+        Returns: (Database["public"]["Functions"]["atomic_create_fixed_transaction"]["Returns"][number] & {
+          replayed?: boolean
+        })[]
+      }
       atomic_delete_transaction: {
         Args: { p_scope?: string; p_transaction_id: string; p_user_id: string }
         Returns: {
@@ -825,25 +855,6 @@ export type Database = {
           error_message: string
           success: boolean
           updated_count: number
-        }[]
-      }
-      bulk_create_transactions: {
-        Args: { p_transactions: Json; p_user_id: string }
-        Returns: {
-          error_message: string
-          idx: number
-          success: boolean
-          transaction_id: string
-        }[]
-      }
-      bulk_create_transfers: {
-        Args: { p_transfers: Json; p_user_id: string }
-        Returns: {
-          error_message: string
-          idx: number
-          incoming_id: string
-          outgoing_id: string
-          success: boolean
         }[]
       }
       cleanup_expired_provisions: {

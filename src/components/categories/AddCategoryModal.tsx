@@ -9,6 +9,7 @@ import type { Category} from "@/types";
 import { PREDEFINED_COLORS } from "@/types";
 import { ColorPicker } from "@/components/forms/ColorPicker";
 import type { AddCategoryModalProps } from "@/types/formProps";
+import { useSubmitGuard } from "@/hooks/useSubmitGuard";
 
 export function AddCategoryModal({ open, onOpenChange, onAddCategory }: AddCategoryModalProps) {
   const [formData, setFormData] = useState({
@@ -16,47 +17,43 @@ export function AddCategoryModal({ open, onOpenChange, onAddCategory }: AddCateg
     type: "" as Category["type"] | "",
     color: PREDEFINED_COLORS[0]
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isSubmitting, run } = useSubmitGuard();
   const { toast } = useToast();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // ⚠️ CRÍTICO: Evitar submissões duplicadas ao clicar múltiplas vezes
-    if (isSubmitting) {
-      return;
-    }
-    
-    setIsSubmitting(true);
-    
-    if (!formData.name.trim() || !formData.type) {
-      toast({
-        title: "Erro",
-        description: "Preencha todos os campos obrigatórios",
-        variant: "destructive"
-      });
-      return;
-    }
 
-    try {
-      onAddCategory({
-        name: formData.name.trim(),
-        type: formData.type,
-        color: formData.color
-      });
+    // Trava imediata, liberada sempre — antes um erro de validação retornava sem
+    // liberar e o botão ficava preso em "Adicionando..." até recarregar a página
+    void run(async () => {
+      if (!formData.name.trim() || !formData.type) {
+        toast({
+          title: "Erro",
+          description: "Preencha todos os campos obrigatórios",
+          variant: "destructive"
+        });
+        return;
+      }
 
-      // Reset form
+      try {
+        // Aguarda a criação: antes fechava sem esperar e um erro perdia os dados
+        await onAddCategory({
+          name: formData.name.trim(),
+          type: formData.type,
+          color: formData.color
+        });
+      } catch {
+        // Quem criou já avisou o motivo; o modal fica aberto com os dados
+        return;
+      }
+
       setFormData({
         name: "",
         type: "",
         color: PREDEFINED_COLORS[0]
       });
-      
       onOpenChange(false);
-    } finally {
-      // ⚠️ CRÍTICO: Sempre resetar isSubmitting (sucesso ou erro)
-      setIsSubmitting(false);
-    }
+    });
   };
 
   const handleCancel = () => {

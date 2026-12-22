@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { PayBillInputSchema, validateWithZod, validationErrorResponse } from '../_shared/validation.ts';
 import { withRetry } from '../_shared/retry.ts';
 import { rateLimiters } from '../_shared/rate-limiter.ts';
+import { parseClientId, deriveUuid, InvalidClientIdError } from '../_shared/idempotency.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -87,12 +88,45 @@ Deno.serve(async (req) => {
     const creditAcc = accounts.find(a => a.id === credit_account_id)!;
     const debitAcc = accounts.find(a => a.id === debit_account_id)!;
 
+    // Idempotência: com client_id os IDs das duas transações são fixos
+    // (débito = client_id, crédito = derivado). Num reenvio, o que já foi
+    // gravado é reaproveitado e só o que faltou é completado.
+    let clientId: string | null;
+    try {
+      clientId = parseClientId(body.client_id);
+    } catch (e) {
+      if (e instanceof InvalidClientIdError) {
+        return new Response(JSON.stringify({ error: e.message, success: false }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      throw e;
+    }
+    const debitId = clientId ?? undefined;
+    const creditId = clientId ? await deriveUuid(clientId, 'pay-bill-credit') : undefined;
+
+    const fetchOwnTx = async (id: string | undefined) => {
+      if (!id) {return null;}
+      const { data, error } = await supabaseClient
+        .from('transactions').select().eq('id', id).eq('user_id', user.id).maybeSingle();
+      if (error) {throw error;}
+      return data;
+    };
+
+    let debitTx = await fetchOwnTx(debitId);
+    let creditTx = await fetchOwnTx(creditId);
+    const replayed = !!(debitTx && creditTx);
+    if (replayed) {
+      logger.info('Replay de pagamento já gravado, client_id:', clientId);
+    }
+
     // Inserir as duas transações vinculadas com retry
     // 1) Saída da conta bancária (expense, valor NEGATIVO para reduzir saldo)
-    const { data: debitTx, error: debitErr } = await withRetry(
+    if (!debitTx) {
+    const { data: insertedDebit, error: debitErr } = await withRetry(
       () => supabaseClient
         .from('transactions')
         .insert({
+          ...(debitId ? { id: debitId } : {}),
           user_id: user.id,
           description: description || `Pagamento Fatura ${creditAcc.name}`,
           amount: -Math.abs(amount), // NEGATIVO para expense (sai dinheiro)
@@ -110,12 +144,17 @@ Deno.serve(async (req) => {
       console.error('[atomic-pay-bill] ERROR: debit insert failed:', debitErr);
       throw debitErr;
     }
+    debitTx = insertedDebit;
+    }
 
     // 2) Entrada no cartão (income, valor POSITIVO para reduzir dívida) com retry
-    const { data: creditTx, error: creditErr } = await withRetry(
+    let creditInsertedNow = false;
+    if (!creditTx) {
+    const { data: insertedCredit, error: creditErr } = await withRetry(
       () => supabaseClient
         .from('transactions')
         .insert({
+          ...(creditId ? { id: creditId } : {}),
           user_id: user.id,
           description: description || `Pagamento Recebido de ${debitAcc.name}`,
           amount: Math.abs(amount), // POSITIVO para income (reduz dívida)
@@ -138,9 +177,16 @@ Deno.serve(async (req) => {
       await supabaseClient.from('transactions').delete().eq('id', debitTx.id);
       throw creditErr;
     }
+    creditTx = insertedCredit;
+    creditInsertedNow = true;
+    }
 
-    // Vincular a primeira
-    await supabaseClient.from('transactions').update({ linked_transaction_id: creditTx.id }).eq('id', debitTx.id);
+    // Vincular a primeira (idempotente)
+    const { error: linkErr } = await supabaseClient.from('transactions').update({ linked_transaction_id: creditTx.id }).eq('id', debitTx.id);
+    if (linkErr) {
+      console.error('[atomic-pay-bill] ERROR: link update failed:', linkErr);
+      throw linkErr;
+    }
 
     // Criar journal_entries (débito na liability, crédito no asset)
     const { data: coa } = await supabaseClient
@@ -148,7 +194,8 @@ Deno.serve(async (req) => {
       .select('id, code, category')
       .eq('user_id', user.id);
 
-    if (coa && coa.length > 0) {
+    // Lançamentos contábeis só quando o crédito foi gravado agora (evita duplicar em replay)
+    if (creditInsertedNow && coa && coa.length > 0) {
       const liabilityCard = coa.find(a => a.code === '2.01.01')?.id; // Cartões de Crédito
       
       // Mapear conta bancária que está pagando
@@ -209,6 +256,7 @@ Deno.serve(async (req) => {
       debit_balance: debitBal?.[0],
       credit_balance: creditBal?.[0],
       success: true,
+      replayed,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {

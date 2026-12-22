@@ -96,6 +96,7 @@ export function useTransactionMutations() {
       });
 
       const payload = {
+        ...(transactionData.clientId ? { client_id: transactionData.clientId } : {}),
         transaction: {
           description: transactionData.description,
           amount: transactionData.amount,

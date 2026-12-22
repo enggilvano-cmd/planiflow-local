@@ -35,7 +35,7 @@ export interface EditAccountModalProps extends BaseModalProps {
 // ============= Category Modal Props =============
 
 export interface AddCategoryModalProps extends BaseModalProps {
-  onAddCategory: (category: Omit<Category, "id">) => void;
+  onAddCategory: (category: Omit<Category, "id">) => void | Promise<void>;
 }
 
 export interface EditCategoryModalProps extends BaseModalProps {

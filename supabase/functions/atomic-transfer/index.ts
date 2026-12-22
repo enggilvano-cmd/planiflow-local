@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { rateLimiters } from '../_shared/rate-limiter.ts';
 import { TransferInputSchema, validateWithZod, validationErrorResponse } from '../_shared/validation.ts';
 import { withRetry } from '../_shared/retry.ts';
+import { parseClientId, InvalidClientIdError } from '../_shared/idempotency.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -78,9 +79,23 @@ Deno.serve(async (req) => {
     const outgoingDescription = transfer.outgoing_description || `Transferência para ${toAccount?.name || 'Conta Destino'}`;
     const incomingDescription = transfer.incoming_description || `Transferência de ${fromAccount?.name || 'Conta Origem'}`;
 
-    // Usar função PL/pgSQL atômica com retry
+    let clientId: string | null;
+    try {
+      clientId = parseClientId(body.client_id, body.transfer?.client_id);
+    } catch (e) {
+      if (e instanceof InvalidClientIdError) {
+        return new Response(JSON.stringify({ error: e.message, success: false }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      throw e;
+    }
+
+    // Usar função PL/pgSQL atômica com retry.
+    // Com client_id o retry é seguro (versão idempotente); sem ele, uma
+    // nova tentativa após COMMIT com resposta perdida duplicaria a transferência.
     const { data: result, error: functionError } = await withRetry(
-      () => supabaseClient.rpc('atomic_create_transfer', {
+      () => supabaseClient.rpc(clientId ? 'atomic_create_transfer_idem' : 'atomic_create_transfer', {
+        ...(clientId ? { p_client_id: clientId } : {}),
         p_user_id: user.id,
         p_from_account_id: transfer.from_account_id,
         p_to_account_id: transfer.to_account_id,
@@ -119,6 +134,7 @@ Deno.serve(async (req) => {
         from_balance: record.from_balance,
         to_balance: record.to_balance,
         success: true,
+        replayed: record.replayed === true,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

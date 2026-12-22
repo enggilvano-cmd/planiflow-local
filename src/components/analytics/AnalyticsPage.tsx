@@ -672,9 +672,11 @@ export default function AnalyticsPage({
       .map((account) => {
         // Se o saldo é negativo, estamos usando o cheque especial
         const usedOverdraft = account.balance < 0 ? Math.abs(account.balance) : 0;
-        // O disponível é o limite total menos o que já foi usado
-        // Note: balance is in Cents for checking accounts, limit_amount is in Cents
-        const availableOverdraft = (account.limit_amount || 0) - usedOverdraft;
+        // O disponível é o limite total menos o que já foi usado.
+        // balance está em REAIS e limit_amount em CENTAVOS; o gráfico espera CENTAVOS
+        // (formatCurrency(balance), eixo /100), como o de cartões acima. Antes subtraía
+        // reais de centavos: limite R$ 1.000 e saldo -R$ 500 mostrava R$ 995 disponíveis.
+        const availableOverdraft = (account.limit_amount || 0) - usedOverdraft * 100;
         
         return {
           name: account.name.split(" - ")[0] || account.name,

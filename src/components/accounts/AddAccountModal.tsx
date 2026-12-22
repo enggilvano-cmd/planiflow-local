@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import { useSubmitGuard } from "@/hooks/useSubmitGuard";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export function AddAccountModal({ open, onOpenChange }: AddAccountModalProps) {
     closingDate: "",
     color: PREDEFINED_COLORS[0],
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isSubmitting, run } = useSubmitGuard();
   const { toast } = useToast();
   const { handleAddAccount } = useOfflineAccountMutations();
 
@@ -36,8 +37,13 @@ export function AddAccountModal({ open, onOpenChange }: AddAccountModalProps) {
     setFormData((prev) => ({ ...prev, color }));
   };
 
+  // Trava imediata (useSubmitGuard): dois cliques/Enter no mesmo instante não enviam duas vezes
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    await run(() => submit());
+  };
+
+  const submit = async () => {
 
     if (!formData.name || !formData.type) {
       toast({
@@ -110,8 +116,6 @@ export function AddAccountModal({ open, onOpenChange }: AddAccountModalProps) {
         return;
       }
     }
-
-    setIsSubmitting(true);
     try {
       await handleAddAccount({
         name: formData.name,
@@ -137,8 +141,6 @@ export function AddAccountModal({ open, onOpenChange }: AddAccountModalProps) {
       onOpenChange(false);
     } catch {
       // Erro já tratado no hook
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

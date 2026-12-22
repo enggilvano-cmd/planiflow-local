@@ -1,4 +1,9 @@
 import type { Account } from "@/types";
+import { logger } from "@/lib/logger";
+
+/** Exibido por formatCurrency quando o valor é ausente ou inválido */
+export const INVALID_CURRENCY_PLACEHOLDER = '—';
+let warnedInvalidCurrency = false;
 
 /**
  * Mapeamento de moedas para locales padrão
@@ -38,11 +43,19 @@ export function formatCurrency(
   currency: string = 'BRL', 
   locale?: string
 ): string {
-  if (valueInCents === null || valueInCents === undefined) {
-    throw new Error('Value is required');
-  }
-  if (typeof valueInCents === 'number' && (isNaN(valueInCents) || !isFinite(valueInCents))) {
-    throw new Error('Invalid number');
+  // Valor ausente/inválido: mostra "—" em vez de lançar. Esta função roda
+  // DURANTE a renderização (158 chamadas no app): antes um único valor faltando
+  // (ex.: campo vazio vindo do servidor) derrubava a página inteira no error
+  // boundary. "—" e não "R$ 0,00", para não induzir a um valor errado.
+  if (valueInCents === null || valueInCents === undefined ||
+      typeof valueInCents !== 'number' || !Number.isFinite(valueInCents)) {
+    // Uma vez por sessão: roda durante a renderização e, com o Sentry ativo,
+    // logger.warn viraria uma mensagem por render
+    if (!warnedInvalidCurrency) {
+      warnedInvalidCurrency = true;
+      logger.warn('formatCurrency: valor inválido (avisado uma vez por sessão)', typeof valueInCents);
+    }
+    return INVALID_CURRENCY_PLACEHOLDER;
   }
   
   // ✅ Arredondar para centavos inteiros antes de converter para reais
@@ -82,14 +95,15 @@ export function getAvailableBalance(account: Account | undefined): number {
     return (account.limit_amount || 0) - (debt * 100);
   }
   
-  // Outras contas: saldo + limite (overdraft)
-  return account.balance + (account.limit_amount || 0);
+  // Outras contas: saldo + limite (overdraft), ambos em CENTAVOS.
+  // Antes somava o saldo em reais com o limite em centavos.
+  return Math.round(account.balance * 100) + (account.limit_amount || 0);
 }
 
 /**
  * Retorna a dívida de um cartão de crédito (sempre positivo).
  * @param account O objeto da conta.
- * @returns A dívida em centavos (positivo).
+ * @returns A dívida em REAIS (positivo) — mesma unidade de accounts.balance.
  */
 export function getCreditCardDebt(account: Account | undefined): number {
   if (!account || account.type !== 'credit') {return 0;}

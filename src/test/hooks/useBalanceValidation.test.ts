@@ -1,3 +1,4 @@
+// UNIDADES (iguais ao banco): balance e transactions.amount em REAIS; limit_amount e valores validados em CENTAVOS.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { validateBalanceForEdit } from '@/hooks/useBalanceValidation';
 import { supabase } from '@/integrations/supabase/client';
@@ -20,7 +21,7 @@ describe('useBalanceValidation', () => {
       id: 'acc-123',
       name: 'Checking Account',
       type: 'checking',
-      balance: 100000, // R$ 1000.00
+      balance: 1000, // R$ 1000.00 (accounts.balance é guardado em REAIS)
       limit_amount: undefined,
       color: '#000000',
       created_at: '2025-01-01',
@@ -96,8 +97,8 @@ describe('useBalanceValidation', () => {
       id: 'credit-123',
       name: 'Credit Card',
       type: 'credit',
-      balance: -50000, // R$ 500.00 used (negative)
-      limit_amount: 200000, // R$ 2000.00 limit
+      balance: -500, // R$ 500.00 used (negative, em REAIS)
+      limit_amount: 200000, // R$ 2000.00 limit (limit_amount é guardado em CENTAVOS)
       color: '#FF0000',
       created_at: '2025-01-01',
       updated_at: '2025-01-01',
@@ -168,8 +169,8 @@ describe('useBalanceValidation', () => {
         select: vi.fn(() => ({
           eq: vi.fn(() => ({
             data: [
-              { amount: 30000 }, // R$ 300.00 pending
-              { amount: 20000 }, // R$ 200.00 pending
+              { amount: 300 }, // R$ 300.00 pending (transactions.amount em REAIS)
+              { amount: 200 }, // R$ 200.00 pending
             ],
             error: null,
           })),
@@ -214,7 +215,7 @@ describe('useBalanceValidation', () => {
       id: 'acc-123',
       name: 'Test Account',
       type: 'checking',
-      balance: 100000,
+      balance: 1000, // REAIS
       limit_amount: undefined,
       color: '#000000',
       created_at: '2025-01-01',
@@ -265,7 +266,7 @@ describe('useBalanceValidation', () => {
       id: 'acc-123',
       name: 'Test Account',
       type: 'checking',
-      balance: 100000,
+      balance: 1000, // REAIS
       limit_amount: undefined,
       color: '#000000',
       created_at: '2025-01-01',

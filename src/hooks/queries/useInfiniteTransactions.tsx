@@ -191,9 +191,9 @@ export function useInfiniteTransactions(params: UseInfiniteTransactionsParams = 
       // Apply sorting
       const ascending = sortOrder === 'asc';
       if (sortBy === 'date') {
-        query = query.order('date', { ascending }).order('created_at', { ascending });
+        query = query.order('date', { ascending }).order('created_at', { ascending }).order('id', { ascending: true }); // id: desempate único (paginação estável)
       } else if (sortBy === 'amount') {
-        query = query.order('amount', { ascending });
+        query = query.order('amount', { ascending }).order('id', { ascending: true }); // id: desempate único (paginação estável)
       }
 
       // Apply pagination

@@ -113,17 +113,24 @@ export function useRetryMutation<TData, TError, TVariables>(
   const { maxRetries = 3, retryDelay = 1000, onRetry } = options;
 
   return useCallback(
-    async (variables: TVariables, attempt = 0): Promise<TData> => {
-      try {
-        return await mutationFn(variables);
-      } catch (error) {
-        if (attempt < maxRetries) {
-          onRetry?.(attempt + 1, error as TError);
-          await new Promise(resolve => setTimeout(resolve, retryDelay * (attempt + 1)));
-          return useRetryMutation(mutationFn, options)(variables, attempt + 1);
+    async (variables: TVariables): Promise<TData> => {
+      // Repetição com função interna. Antes chamava o próprio HOOK
+      // (useRetryMutation) dentro deste callback assíncrono: "Invalid hook call"
+      // justamente na hora de tentar de novo.
+      // ⚠️ Só use com mutações idempotentes (repetir pode duplicar a operação).
+      const attemptOnce = async (attempt: number): Promise<TData> => {
+        try {
+          return await mutationFn(variables);
+        } catch (error) {
+          if (attempt < maxRetries) {
+            onRetry?.(attempt + 1, error as TError);
+            await new Promise(resolve => setTimeout(resolve, retryDelay * (attempt + 1)));
+            return attemptOnce(attempt + 1);
+          }
+          throw error;
         }
-        throw error;
-      }
+      };
+      return attemptOnce(0);
     },
     [mutationFn, maxRetries, retryDelay, onRetry]
   );

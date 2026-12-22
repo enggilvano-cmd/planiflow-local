@@ -58,7 +58,7 @@ export interface BatchInvalidationOptions extends InvalidationOptions {
  * Helper principal para invalidação de queries
  */
 export class QueryInvalidationHelper {
-  private pendingInvalidations = new Set<string>();
+  private pendingInvalidations = new Map<string, { promise: Promise<void>; rerun: boolean }>();
 
   constructor(private _queryClient: QueryClient) {}
 
@@ -93,42 +93,46 @@ export class QueryInvalidationHelper {
 
     const keyString = JSON.stringify(queryKey);
 
-    // Previne invalidações duplicadas simultâneas
-    if (this.pendingInvalidations.has(keyString)) {
+    // Já há uma invalidação desta chave em andamento: NÃO descartar o pedido.
+    // A mudança que gerou este pedido pode ter acontecido depois de a recarga
+    // em andamento começar (dados velhos). Marca para rodar mais UMA vez ao
+    // final — vários pedidos durante a recarga viram uma única repetição.
+    const pending = this.pendingInvalidations.get(keyString);
+    if (pending) {
+      pending.rerun = true;
       if (!silent) {
-        logger.debug('Skipping duplicate invalidation:', queryKey);
+        logger.debug('Invalidation already running; will rerun once after it:', queryKey);
       }
-      return;
+      return pending.promise;
     }
 
-    this.pendingInvalidations.add(keyString);
-
-    try {
-      if (delay > 0) {
-        await new Promise(resolve => setTimeout(resolve, delay));
+    const entry: { promise: Promise<void>; rerun: boolean } = { promise: Promise.resolve(), rerun: false };
+    entry.promise = (async () => {
+      try {
+        if (delay > 0) {
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+        do {
+          entry.rerun = false;
+          if (!silent) {
+            logger.debug('Invalidating query:', queryKey);
+          }
+          // Uma única chamada: invalidateQueries já recarrega as consultas
+          // conforme refetchType (antes havia um refetchQueries extra = busca dupla).
+          // 'active': só o que está na tela; as demais ficam desatualizadas e
+          // recarregam ao voltar a ser exibidas (refetchOnMount).
+          await this._queryClient.invalidateQueries({
+            queryKey: queryKey as unknown[],
+            exact,
+            refetchType: force ? 'all' : refetch ? 'active' : 'none',
+          });
+        } while (entry.rerun);
+      } finally {
+        this.pendingInvalidations.delete(keyString);
       }
-
-      if (!silent) {
-        logger.debug('Invalidating query:', queryKey);
-      }
-
-      await this._queryClient.invalidateQueries({
-        queryKey: queryKey as unknown[],
-        exact,
-        refetchType: force ? 'all' : refetch ? 'active' : 'none'  // 'all' força refetch mesmo de inactive queries
-      });
-
-      // Refetch adicional apenas se não for force (já refetched acima)
-      if (refetch && !force) {
-        await this._queryClient.refetchQueries({
-          queryKey: queryKey as unknown[],
-          exact,
-          type: 'active'
-        });
-      }
-    } finally {
-      this.pendingInvalidations.delete(keyString);
-    }
+    })();
+    this.pendingInvalidations.set(keyString, entry);
+    return entry.promise;
   }
 
   /**

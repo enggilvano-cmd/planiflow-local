@@ -149,7 +149,7 @@ export function CategoriesPage({
       return;
     }
 
-    const { data } = await withErrorHandling(
+    const { data, error: addError } = await withErrorHandling(
       async () => {
         const userId = await getUserId();
         const { data, error } = await supabase
@@ -166,6 +166,12 @@ export function CategoriesPage({
       },
       'Error adding category'
     );
+
+    // withErrorHandling já avisou o usuário; relança para o modal ficar aberto
+    // com os dados (antes fechava como se tivesse dado certo)
+    if (addError) {
+      throw new Error(addError);
+    }
 
     if (data) {
       setCategories(prev => [...prev, data]);

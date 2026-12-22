@@ -27,18 +27,12 @@ export default defineConfig(({ mode }) => ({
           'excel-chunk': ['xlsx'],
           'pdf-chunk': ['jspdf', 'html-to-image'],
           'date-chunk': ['date-fns'],
-          
-          // App chunks
-          'components-chunk': [
-            './src/components/analytics/AnalyticsPage.tsx',
-            './src/components/fixedtransactions/FixedTransactionsPage.tsx',
-            './src/components/transactions/TransactionsPage.tsx'
-          ],
-          'import-chunk': [
-            './src/components/import/ImportTransactionsModal.tsx',
-            './src/components/import/ImportAccountsModal.tsx',
-            './src/components/import/ImportCategoriesModal.tsx'
-          ]
+
+          // Sem chunks manuais de código do APP: as páginas já são carregadas sob
+          // demanda (lazy) no Index. Forçar AnalyticsPage/FixedTransactionsPage/
+          // TransactionsPage num chunk fazia o Rollup arrastar dependências
+          // compartilhadas com o Dashboard para dentro dele — o Index passava a
+          // importá-lo estaticamente e as 3 páginas eram baixadas na abertura.
         },
         // Optimize chunk size
         chunkFileNames: (chunkInfo) => {
@@ -120,7 +114,10 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
-    componentTagger(),
+    // Só no desenvolvimento (padrão do template Lovable). Na versão instalada o
+    // plugin já não faz nada fora do sandbox da Lovable (LOVABLE_DEV_SERVER),
+    // mas fica explícito que ele não participa do build de produção.
+    mode === 'development' && componentTagger(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],

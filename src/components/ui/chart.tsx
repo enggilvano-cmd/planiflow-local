@@ -101,35 +101,19 @@ const sanitizeColorValue = (value: string): string => {
 };
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(
-    ([_, config]) => config.theme || config.color
-  )
-
-  if (!colorConfig.length) {
-    return null
-  }
-
   // ✅ SEGURANÇA: Sanitizar ID rigorosamente para prevenir CSS injection
   const sanitizedId = id.replace(/[^a-zA-Z0-9_-]/g, '');
-  
-  // ✅ SEGURANÇA: Validar que ID não está vazio após sanitização
-  if (!sanitizedId) {
-    logger.error('[Chart] Invalid chart ID after sanitization');
-    return null;
-  }
 
-  // ✅ SEGURANÇA: Criar stylesheet programaticamente ao invés de dangerouslySetInnerHTML
-  React.useEffect(() => {
-    const styleId = `chart-style-${sanitizedId}`;
-    let styleElement = document.getElementById(styleId) as HTMLStyleElement | null;
-    
-    if (!styleElement) {
-      styleElement = document.createElement('style');
-      styleElement.id = styleId;
-      document.head.appendChild(styleElement);
-    }
+  // CSS calculado como TEXTO: o efeito abaixo só roda quando o conteúdo muda.
+  // (Antes a dependência era um array novo a cada render e o <style> era
+  // removido e recriado em toda renderização.)
+  const cssRules = React.useMemo(() => {
+    const colorConfig = Object.entries(config).filter(
+      ([_, itemConfig]) => itemConfig.theme || itemConfig.color
+    );
+    if (!colorConfig.length || !sanitizedId) {return '';}
 
-    const cssRules = Object.entries(THEMES)
+    return Object.entries(THEMES)
       .map(([theme, prefix]) => {
         const rules = colorConfig
           .map(([key, itemConfig]) => {
@@ -143,18 +127,37 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
           })
           .filter(Boolean)
           .join('\n');
-        
+
         return `${prefix} [data-chart="${sanitizedId}"] {\n${rules}\n}`;
       })
       .join('\n');
+  }, [config, sanitizedId]);
 
+  // ✅ SEGURANÇA: Criar stylesheet programaticamente ao invés de dangerouslySetInnerHTML.
+  // Hook SEMPRE chamado (regras de hooks). Antes vinha depois de `return null`:
+  // quando um gráfico passava de "com cores" para "sem cores", o efeito anterior
+  // nunca era limpo e o CSS antigo continuava aplicado.
+  React.useEffect(() => {
+    if (!sanitizedId) {
+      logger.error('[Chart] Invalid chart ID after sanitization');
+      return;
+    }
+    if (!cssRules) {return;}
+
+    const styleId = `chart-style-${sanitizedId}`;
+    let styleElement = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleElement) {
+      styleElement = document.createElement('style');
+      styleElement.id = styleId;
+      document.head.appendChild(styleElement);
+    }
     styleElement.textContent = cssRules;
 
     return () => {
       // Cleanup: remover style element quando componente desmontar
       styleElement?.remove();
     };
-  }, [sanitizedId, colorConfig]);
+  }, [sanitizedId, cssRules]);
 
   return null;
 }

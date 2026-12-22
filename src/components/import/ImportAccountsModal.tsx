@@ -306,10 +306,13 @@ export function ImportAccountsModal({
         (a.resolution === 'add' || a.resolution === 'replace')
       )
       .map(a => {
-        // NÃO converter para centavos - os valores já estão no formato correto (centavos)
-        const balance = Math.round(a.saldo);
+        // A planilha traz Saldo e Limite em REAIS (como a exportação gera).
+        // - balance é gravado em REAIS: manter os centavos (antes Math.round apagava
+        //   os centavos: R$ 1.234,56 virava 1.235)
+        // - limit_amount é gravado em CENTAVOS: converter (antes "1000" virava R$ 10,00)
+        const balance = Math.round(a.saldo * 100) / 100;
         // Aceitar limite 0 como valor válido
-        const limit = (a.limite !== undefined && a.limite !== null) ? Math.round(a.limite) : undefined;
+        const limit = (a.limite !== undefined && a.limite !== null) ? Math.round(a.limite * 100) : undefined;
 
         return {
           name: a.nome.trim(),
@@ -665,12 +668,12 @@ export function ImportAccountsModal({
                           </div>
                           <div>
                             <span className="text-muted-foreground">Saldo:</span>
-                            <span className="ml-1 font-medium">{formatCurrency(account.saldo)}</span>
+                            <span className="ml-1 font-medium">{formatCurrency(account.saldo * 100)}</span>
                           </div>
                           {account.limite > 0 && (
                             <div>
                               <span className="text-muted-foreground">Limite:</span>
-                              <span className="ml-1 font-medium">{formatCurrency(account.limite)}</span>
+                              <span className="ml-1 font-medium">{formatCurrency(account.limite * 100)}</span>
                             </div>
                           )}
                         </div>

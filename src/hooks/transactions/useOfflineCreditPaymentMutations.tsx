@@ -5,6 +5,7 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { offlineQueue } from '@/lib/offlineQueue';
 import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
+import { newClientId } from '@/lib/clientId';
 import { getErrorMessage } from '@/types/errors';
 import type { Transaction, Account } from '@/types';
 import { queryKeys } from '@/lib/queryClient';
@@ -28,11 +29,14 @@ export function useOfflineCreditPaymentMutations() {
     paymentDate: string;
     invoiceMonth?: string;
   }): Promise<{ creditAccount: Account; bankAccount: Account }> => {
-    const enqueueOfflinePayment = async () => {
+    // Mesma chave na tentativa online e no fallback offline
+    const clientId = newClientId();
+    const enqueueOfflinePayment = async (): Promise<{ creditAccount: Account; bankAccount: Account }> => {
       try {
         await offlineQueue.enqueue({
           type: 'credit_payment',
           data: {
+            client_id: clientId,
             credit_account_id: creditCardAccountId,
             debit_account_id: debitAccountId,
             amount: Math.abs(amount),
@@ -40,22 +44,8 @@ export function useOfflineCreditPaymentMutations() {
             invoice_month: invoiceMonth,
           }
         });
-
-        toast({
-          title: 'Pagamento registrado',
-          description: 'Será sincronizado quando você voltar online.',
-          duration: 3000,
-        });
-
-        logger.info('Credit payment queued for offline sync');
-
-        //  Invalidar queries para refetch imediato
-        queryClient.invalidateQueries({ queryKey: queryKeys.transactionsBase });
-        queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
-        
-        // Return dummy data for offline mode
-        throw new Error('Operação offline - aguardando sincronização');
       } catch (error) {
+        // Só falha REAL ao enfileirar chega aqui
         logger.error('Failed to queue credit payment:', error);
         toast({
           title: 'Erro',
@@ -64,6 +54,29 @@ export function useOfflineCreditPaymentMutations() {
         });
         throw error;
       }
+
+      toast({
+        title: 'Pagamento registrado',
+        description: 'Será sincronizado quando você voltar online.',
+        duration: 3000,
+      });
+
+      logger.info('Credit payment queued for offline sync');
+
+      //  Invalidar queries para refetch imediato
+      void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsBase });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.accounts });
+
+      // Sucesso offline: devolve as contas do cache (como a transferência offline).
+      // Antes lançava 'Operação offline - aguardando sincronização' depois de
+      // enfileirar: o próprio catch avisava "Erro", o modal ficava aberto e uma
+      // nova tentativa enfileirava o MESMO pagamento de novo (pagamento em dobro).
+      const cached = queryClient.getQueryData<Account[]>(queryKeys.accounts) || [];
+      const fallback = (id: string) => ({ id } as Account);
+      return {
+        creditAccount: cached.find((a) => a.id === creditCardAccountId) ?? fallback(creditCardAccountId),
+        bankAccount: cached.find((a) => a.id === debitAccountId) ?? fallback(debitAccountId),
+      };
     };
 
     if (isOnline) {
@@ -74,6 +87,7 @@ export function useOfflineCreditPaymentMutations() {
           amount,
           paymentDate,
           invoiceMonth,
+          clientId,
         });
       } catch (error) {
         const message = getErrorMessage(error);

@@ -252,6 +252,8 @@ export function useOfflineAccountMutations() {
               await offlineQueue.enqueue({
                   type: 'transaction',
                   data: {
+                      // ID da cópia local: liga ao lançamento real e permite removê-la depois
+                      id: txTempId,
                       description: 'Saldo Inicial',
                       amount: amount,
                       date: toLocalDateString(new Date()),

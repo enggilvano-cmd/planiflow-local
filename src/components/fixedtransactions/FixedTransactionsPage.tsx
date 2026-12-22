@@ -23,6 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/formatters";
 import { logger } from "@/lib/logger";
+import { newClientId, isMissingRpc } from "@/lib/clientId";
 import { AddFixedTransactionModal } from "./AddFixedTransactionModal";
 import { EditFixedTransactionModal } from "./EditFixedTransactionModal";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,6 +38,8 @@ import { FixedTransactionFilterChips } from "@/components/fixedtransactions/Fixe
 import { FixedTransactionList } from "./FixedTransactionList";
 import type { Category, Account, Transaction , TransactionRecord } from "@/types";
 import { toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
+import { isNetworkError } from '@/lib/networkErrors';
+import type { Json } from '@/integrations/supabase/types';
 import { generateNext12Months } from '@/lib/fixedGeneration';
 
 interface FixedTransactionsFilters {
@@ -230,6 +233,9 @@ export function FixedTransactionsPage({
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {return;}
 
+    // Mesma chave na tentativa online e no fallback offline (não duplica a série)
+    const clientId = newClientId();
+
     const saveOffline = async () => {
       const tempId = `temp-${Date.now()}`;
       const newTransaction = {
@@ -270,12 +276,16 @@ export function FixedTransactionsPage({
       await offlineQueue.enqueue({
         type: 'add_fixed_transaction',
         data: {
+          // ID da cópia local: a sincronização a remove quando a série real chegar
+          id: tempId,
+          client_id: clientId,
           description: newTransaction.description,
           amount: newTransaction.amount,
-          start_date: transaction.date,
+          // a Edge Function atomic-create-fixed exige `date` (antes ia `start_date` e falhava sempre)
+          date: transaction.date,
           recurrence: 'monthly',
           type: newTransaction.type as 'income' | 'expense',
-          category_id: newTransaction.category_id || '',
+          category_id: newTransaction.category_id || null,
           account_id: newTransaction.account_id,
           status: newTransaction.status,
           is_provision: transaction.is_provision || false,
@@ -298,18 +308,26 @@ export function FixedTransactionsPage({
     }
 
     try {
-      // Chamada direta via RPC para evitar problemas de deploy da Edge Function
-      const { data, error } = await supabase.rpc('atomic_create_fixed_transaction', {
+      const fixedArgs = {
         p_user_id: user.id,
         p_description: transaction.description,
         p_amount: transaction.amount,
         p_date: transaction.date,
         p_type: transaction.type,
-        p_category_id: transaction.category_id || '',
+        // '' não é UUID válido: a RPC falhava para fixa sem categoria. O banco aceita NULL;
+        // o gerador de tipos do Supabase não expressa isso.
+        p_category_id: (transaction.category_id || null) as string,
         p_account_id: transaction.account_id,
         p_status: transaction.status || "pending",
         p_is_provision: transaction.is_provision || false,
-      });
+      };
+
+      // Chamada direta via RPC (versão idempotente; cai para a antiga se a migração não foi aplicada)
+      let { data, error } = await supabase.rpc('atomic_create_fixed_transaction_idem', { ...fixedArgs, p_client_id: clientId });
+      if (isMissingRpc(error)) {
+        logger.warn('atomic_create_fixed_transaction_idem indisponível no servidor; usando versão não idempotente');
+        ({ data, error } = await supabase.rpc('atomic_create_fixed_transaction', fixedArgs));
+      }
 
       if (error) {
         const errorMessage = error.message || JSON.stringify(error);
@@ -461,17 +479,31 @@ export function FixedTransactionsPage({
 
     const isTempId = transaction.id.startsWith('temp-');
 
+    // Data como AAAA-MM-DD local (antes ia um Date serializado em UTC e o dia
+    // das filhas era calculado com getUTCDate, errado a leste de UTC)
+    const seriesUpdates: Record<string, unknown> = { ...updates };
+    if (seriesUpdates.date) {
+      seriesUpdates.date = toLocalDateString(seriesUpdates.date as Date | string);
+    }
+
     const saveOffline = async () => {
-      // We already saved to offlineDatabase above!
-      // Just enqueue the sync job.
-      
+      // A cópia local já foi atualizada acima; falta enfileirar a sincronização.
+      if (isTempId) {
+        // Fixa criada offline e ainda não sincronizada: aplica a edição na
+        // própria criação pendente (não há série no servidor para editar)
+        const pending = (await offlineQueue.getAll()).find(
+          (op) => op.type === 'add_fixed_transaction' && op.data?.id === transaction.id && op.status !== 'failed'
+        );
+        if (pending) {
+          await offlineQueue.updateData(pending.id, { ...pending.data, ...seriesUpdates });
+          return;
+        }
+      }
+      // Antes enfileirava só a edição da principal (scope 'current'): editada
+      // offline, a série inteira ficava com os valores antigos.
       await offlineQueue.enqueue({
-        type: 'edit',
-        data: {
-          id: transaction.id,
-          updates,
-          scope: 'current' as const,
-        },
+        type: 'edit_fixed_series',
+        data: { parent_id: transaction.id, updates: seriesUpdates },
       });
     };
 
@@ -481,115 +513,28 @@ export function FixedTransactionsPage({
     }
 
     try {
-      // 1) Buscar status da transação principal
-      const { data: mainTransaction, error: statusError } = await supabase
-        .from("transactions")
-        .select("status")
-        .eq("id", transaction.id)
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (statusError) {throw statusError;}
-
-      // Editar a transação principal SOMENTE se estiver PENDENTE
-      if (mainTransaction?.status === "pending") {
-        // Preparar updates para o backend (valor já está em centavos)
-        const backendUpdates = { ...updates };
-
-        const { data, error: mainError } = await supabase.functions.invoke('atomic-edit-transaction', {
-          body: {
-            transaction_id: transaction.id,
-            updates: backendUpdates,
-            scope: 'current',
-          },
-        });
-
-        if (mainError) {throw mainError;}
-
-        const result = Array.isArray(data) ? data[0] : data;
-        if (result && !result.success) {
-             throw new Error(result.error || 'Erro ao editar transação');
-        }
+      // UMA chamada atômica: principal (se pendente) + filhas pendentes, com o
+      // dia recalculado mês a mês no servidor. Antes eram N chamadas separadas e
+      // uma falha no meio deixava a série pela metade.
+      const { data, error: seriesError } = await supabase.rpc('atomic_edit_fixed_series', {
+        p_user_id: user.id,
+        p_parent_id: transaction.id,
+        p_updates: seriesUpdates as Json,
+      });
+      if (seriesError) {throw seriesError;}
+      const result = Array.isArray(data) ? data[0] : data;
+      if (!result?.success) {
+        throw new Error(result?.error_message || 'Erro ao editar a transação fixa');
       }
 
-      // 2) Buscar e editar todas as filhas PENDENTES dessa fixa
-      const { data: childTransactions, error: childError } = await supabase
-        .from("transactions")
-        .select("id, status, date")
-        .eq("parent_transaction_id", transaction.id)
-        .eq("user_id", user.id)
-        .eq("status", "pending"); // Buscar APENAS pendentes
-
-      if (childError) {throw childError;}
-
-      // Editar apenas as filhas pendentes com os mesmos campos alterados
-      if (childTransactions && childTransactions.length > 0) {
-        for (const child of childTransactions) {
-          const childUpdates = { ...updates };
-
-          // Se houver atualização de data, calcular a nova data para a filha
-          // mantendo o mês e ano originais da filha, alterando apenas o dia
-          if (updates.date) {
-            const newDay = new Date(updates.date as string).getUTCDate();
-            const childDate = new Date(child.date);
-            
-            // Criar nova data mantendo ano e mês da filha, mas com o novo dia
-            // Usando UTC para evitar problemas de fuso horário
-            const newChildDate = new Date(Date.UTC(
-              childDate.getUTCFullYear(),
-              childDate.getUTCMonth(),
-              newDay
-            ));
-
-            // Ajustar se o mês mudou (ex: dia 31 em fevereiro)
-            if (newChildDate.getUTCMonth() !== childDate.getUTCMonth()) {
-              newChildDate.setUTCDate(0); // Define para o último dia do mês anterior (o mês correto)
-            }
-
-            childUpdates.date = newChildDate.toISOString().split('T')[0];
-          }
-
-          const { data, error } = await supabase.functions.invoke('atomic-edit-transaction', {
-            body: {
-              transaction_id: child.id,
-              updates: childUpdates,
-              scope: 'current',
-            },
-          });
-
-          if (error) {throw error;}
-
-          const result = Array.isArray(data) ? data[0] : data;
-          if (result && !result.success) {
-               throw new Error(result.error || 'Erro ao editar transação filha');
-          }
-        }
-      }
-
-      // 🔄 Buscar dados atualizados do servidor para cache offline
-      const { data: updatedMainTx } = await supabase
+      // 🔄 Buscar a série atualizada do servidor para o cache offline
+      const { data: freshSeries } = await supabase
         .from("transactions")
         .select("*")
-        .eq("id", transaction.id)
         .eq("user_id", user.id)
-        .maybeSingle();
-
-      // Atualizar também as transações filhas que foram editadas
-      let updatedChildren: TransactionRecord[] = [];
-      if (childTransactions && childTransactions.length > 0) {
-        const { data: freshChildren } = await supabase
-          .from("transactions")
-          .select("*")
-          .in("id", childTransactions.map(c => c.id));
-        updatedChildren = freshChildren || [];
-      }
-
-      // Salvar tudo no cache offline
-      const allUpdated = [];
-      if (updatedMainTx) {allUpdated.push(updatedMainTx);}
-      allUpdated.push(...updatedChildren);
-      if (allUpdated.length > 0) {
-        await offlineDatabase.saveTransactions(allUpdated as any);
+        .or(`id.eq.${transaction.id},parent_transaction_id.eq.${transaction.id}`);
+      if (freshSeries && freshSeries.length > 0) {
+        await offlineDatabase.saveTransactions(freshSeries as TransactionRecord[]);
       }
 
       toast({
@@ -603,20 +548,24 @@ export function FixedTransactionsPage({
       loadFixedTransactions();
       notifyFixedTransactionsChange();
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      if (errorMessage.includes("Failed to send a request") || 
-          errorMessage.includes("NetworkError") || 
-          errorMessage.includes("fetch failed") ||
-          errorMessage.includes("Load failed")) {
+      const errorMessage = error instanceof Error
+        ? error.message
+        : (error as { message?: string })?.message ?? String(error);
+      if (isNetworkError(errorMessage) || errorMessage.includes("Failed to send a request")) {
         logger.warn("Network error exception detected during edit, falling back to offline mode.");
         await saveOffline();
         return;
       }
 
+      // Nada foi gravado (a edição é atômica): desfaz a alteração otimista local
+      await offlineDatabase.saveTransactions([currentTransactionToEdit as unknown as TransactionRecord]);
+      loadFixedTransactions();
+      notifyFixedTransactionsChange();
+
       logger.error("Error updating transaction:", error);
       toast({
         title: "Erro ao atualizar",
-        description: "Não foi possível atualizar a transação.",
+        description: `Nenhuma ocorrência foi alterada. ${errorMessage}`.trim(),
         variant: "destructive",
       });
     }
