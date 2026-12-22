@@ -24,16 +24,22 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: { rpc: (...a: unknown[]) => rpc(...a), functions: { invoke: (...a: unknown[]) => invoke(...a) }, from: () => builder() },
 }));
 
-const queue = { enqueue: vi.fn(async () => {}), getAll: vi.fn(async () => []), updateData: vi.fn(async () => {}) };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Op = { type: string; data: Record<string, any> };
+const queue = {
+  enqueue: vi.fn(async (_op: Op) => {}),
+  getAll: vi.fn(async (): Promise<(Op & { id: string; status: string })[]> => []),
+  updateData: vi.fn(async (_id: string, _data: Record<string, unknown>) => {}),
+};
 vi.mock('@/lib/offlineQueue', () => ({ offlineQueue: queue }));
 const db = {
-  saveTransactions: vi.fn(async () => {}),
-  deleteTransaction: vi.fn(async () => {}),
+  saveTransactions: vi.fn(async (_rows: Record<string, unknown>[]) => {}),
+  deleteTransaction: vi.fn(async (_id: string) => {}),
   getCategories: vi.fn(async () => [{ id: 'c1', name: 'Moradia', color: '#111' }]),
   getAccounts: vi.fn(async () => [{ id: 'a1', name: 'Inter' }]),
 };
 vi.mock('@/lib/offlineDatabase', () => ({ offlineDatabase: db }));
-const genNext = vi.fn(async () => 12);
+const genNext = vi.fn(async (..._args: unknown[]) => 12);
 vi.mock('@/lib/fixedGeneration', () => ({ generateNext12Months: (...a: unknown[]) => genNext(...a) }));
 
 const svc = await import('@/lib/fixed/fixedSeriesService');

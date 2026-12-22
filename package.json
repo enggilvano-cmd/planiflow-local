@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "typecheck": "node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit",
     "build": "npm run typecheck && node scripts/generate-version.js && vite build",
     "build:dev": "node scripts/generate-version.js && vite build --mode development",
     "lint": "eslint .",

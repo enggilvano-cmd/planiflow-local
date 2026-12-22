@@ -809,6 +809,11 @@ export type Database = {
         Args: { p_user_id: string; p_parent_id: string; p_updates: Json }
         Returns: { success: boolean; updated_count: number; error_message: string | null }[]
       }
+      // Restauração de backup atômica (migração 20261222080000_restore_user_backup)
+      restore_user_backup: {
+        Args: { p_backup: Json }
+        Returns: Json
+      }
       // Versões idempotentes (migração 20261222000000_idempotent_creates)
       atomic_create_transaction_idem: {
         Args: Database["public"]["Functions"]["atomic_create_transaction"]["Args"] & {
