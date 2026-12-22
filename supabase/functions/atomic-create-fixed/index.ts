@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
 
     // Parse request body
     const body = await req.json();
-    console.log('atomic-create-fixed: Request body:', JSON.stringify(body));
+    // LGPD: não registrar o corpo (valor, descrição, conta) no log do servidor
 
     // Basic validation
     if (!body.description || !body.amount || !body.date || !body.type || !body.account_id) {
@@ -56,11 +56,6 @@ Deno.serve(async (req) => {
     // Ensure amount is a proper decimal number with 2 decimal places
     // This prevents JavaScript floating-point precision issues
     const amountValue = parseFloat(parseFloat(body.amount).toFixed(2));
-    console.log('atomic-create-fixed: Amount processing:', {
-      original: body.amount,
-      processed: amountValue,
-      type: typeof amountValue
-    });
 
     let clientId: string | null;
     try {
@@ -90,7 +85,7 @@ Deno.serve(async (req) => {
       }
     );
 
-    console.log('atomic-create-fixed: RPC result:', JSON.stringify({ data, error }));
+    console.log('atomic-create-fixed: RPC result:', error ? 'error' : 'ok');
 
     if (error) {
       console.error('RPC error:', error);

@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/react';
+import { scrubSentryEvent, scrubBreadcrumb, scrubValue } from './privacy';
 import { useEffect } from 'react';
 import { useLocation, useNavigationType, createRoutesFromChildren, matchRoutes } from 'react-router-dom';
 
@@ -41,6 +42,14 @@ export const initSentry = () => {
     // Release tracking
     release: import.meta.env.VITE_APP_VERSION || 'unknown',
     
+    // LGPD: sem dados pessoais automáticos (IP, cookies, cabeçalhos)
+    sendDefaultPii: false,
+
+    // LGPD: breadcrumbs (cliques, requisições, logs) passam pelo filtro de privacidade
+    beforeBreadcrumb(breadcrumb) {
+      return scrubBreadcrumb(breadcrumb);
+    },
+
     // Before send hook to add additional context
     beforeSend(event, hint) {
       // Filter out development errors
@@ -92,7 +101,9 @@ export const initSentry = () => {
         // Ignore sessionStorage errors
       }
       
-      return event;
+      // LGPD: último passo — remove valores, nomes, e-mails, buscas etc. de TUDO
+      // (inclui o que logger.ts e monitoring.ts enviam direto ao Sentry)
+      return scrubSentryEvent(event);
     },
   });
 };
@@ -100,10 +111,9 @@ export const initSentry = () => {
 // Helper to set user context
 export const setSentryUser = (user: { id: string; email?: string; username?: string; role?: string } | null) => {
   if (user) {
+    // LGPD: só identificadores técnicos (antes enviava e-mail e nome)
     Sentry.setUser({
       id: user.id,
-      email: user.email,
-      username: user.username || user.email,
       role: user.role,
     });
   } else {
@@ -139,7 +149,7 @@ export const captureMessage = (message: string, level: Sentry.SeverityLevel = 'i
 
 // Helper to set context
 export const setSentryContext = (key: string, context: Record<string, unknown>) => {
-  Sentry.setContext(key, context);
+  Sentry.setContext(key, scrubValue(context) as Record<string, unknown>);
 };
 
 // Helper to set tags

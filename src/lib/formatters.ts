@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger";
 
 /** Exibido por formatCurrency quando o valor é ausente ou inválido */
 export const INVALID_CURRENCY_PLACEHOLDER = '—';
+let warnedInvalidCurrency = false;
 
 /**
  * Mapeamento de moedas para locales padrão
@@ -48,7 +49,12 @@ export function formatCurrency(
   // boundary. "—" e não "R$ 0,00", para não induzir a um valor errado.
   if (valueInCents === null || valueInCents === undefined ||
       typeof valueInCents !== 'number' || !Number.isFinite(valueInCents)) {
-    logger.warn('formatCurrency: valor inválido', valueInCents);
+    // Uma vez por sessão: roda durante a renderização e, com o Sentry ativo,
+    // logger.warn viraria uma mensagem por render
+    if (!warnedInvalidCurrency) {
+      warnedInvalidCurrency = true;
+      logger.warn('formatCurrency: valor inválido (avisado uma vez por sessão)', typeof valueInCents);
+    }
     return INVALID_CURRENCY_PLACEHOLDER;
   }
   

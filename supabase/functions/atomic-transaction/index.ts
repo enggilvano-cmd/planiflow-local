@@ -55,12 +55,12 @@ Deno.serve(async (req) => {
     console.log('User authenticated:', user.id);
 
     const body = await req.json();
-    console.log('Request body:', JSON.stringify(body));
+    // LGPD: não registrar o corpo (valor, descrição, conta) no log do servidor
 
     // Validação Zod
     const validation = TransactionInputSchema.safeParse(body.transaction);
     if (!validation.success) {
-      console.error('Validation failed:', validation.error.issues);
+      console.error('Validation failed:', validation.error.issues.map((i) => ({ path: i.path.join('.'), code: i.code })));
       return new Response(
         JSON.stringify({ error: 'Validation failed', details: validation.error.issues }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     }
 
     const transaction = validation.data;
-    console.log('Validated transaction:', JSON.stringify(transaction));
+    console.log('Validated transaction for account:', transaction.account_id, 'type:', transaction.type, 'status:', transaction.status);
 
     let clientId: string | null;
     try {
@@ -102,11 +102,11 @@ Deno.serve(async (req) => {
       throw functionError;
     }
 
-    console.log('RPC result:', JSON.stringify(result));
+    console.log('RPC result rows:', Array.isArray(result) ? result.length : typeof result);
 
     // ✅ BUG FIX: Validar se result existe e é array antes de acessar
     if (!result || !Array.isArray(result) || result.length === 0) {
-      console.error('Invalid or empty result from RPC:', result);
+      console.error('Invalid or empty result from RPC (type):', typeof result);
       return new Response(
         JSON.stringify({ 
           error: 'Transaction creation failed: Invalid response from database',
@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
     
     // ✅ Validar se record tem estrutura esperada
     if (!record || typeof record !== 'object') {
-      console.error('Invalid record structure:', record);
+      console.error('Invalid record structure (type):', typeof record);
       return new Response(
         JSON.stringify({ 
           error: 'Transaction creation failed: Invalid record structure',
