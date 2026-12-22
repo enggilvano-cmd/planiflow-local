@@ -376,4 +376,11 @@ describe('limpar tudo', () => {
       ['categories', [['delete', []], ['eq', ['user_id', 'user-1']]]],
     ]);
   });
+
+  it('clear_all_data: erro do banco falha e mantém na fila (antes era dado como concluído)', async () => {
+    nextResult('accounts', { error: { message: 'permission denied' } });
+    await expect(run('clear_all_data')).rejects.toThrow('Limpar contas: permission denied');
+    // não segue para as categorias depois de uma falha
+    expect(callsTo('categories')).toHaveLength(0);
+  });
 });

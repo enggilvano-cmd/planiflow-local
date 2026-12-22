@@ -69,19 +69,26 @@ export const syncLogout: SyncHandler = async () => {
   await offlineDatabase.clearAll();
 };
 
-/** Apaga tudo do usuário no servidor: transações, depois contas, depois categorias. */
+/**
+ * Apaga tudo do usuário no servidor: transações, depois contas, depois categorias.
+ * Cada etapa é conferida: antes, um erro do banco era ignorado e a operação
+ * saía da fila como concluída, com os dados ainda no servidor. Repetir é seguro.
+ */
 export const syncClearAllData: SyncHandler = async ({ userId }) => {
-  await timed(
-    // eslint-disable-next-line no-restricted-syntax -- limpar todos os dados: contas também são apagadas, não sobra saldo a manter
-    supabase.from('transactions').delete().eq('user_id', userId),
-    'Clear transactions timed out after 30s'
+  assertDbOk(
+    await timed(
+      // eslint-disable-next-line no-restricted-syntax -- limpar todos os dados: contas também são apagadas, não sobra saldo a manter
+      supabase.from('transactions').delete().eq('user_id', userId),
+      'Clear transactions timed out after 30s'
+    ),
+    'Limpar transações'
   );
-  await timed(
-    supabase.from('accounts').delete().eq('user_id', userId),
-    'Clear accounts timed out after 30s'
+  assertDbOk(
+    await timed(supabase.from('accounts').delete().eq('user_id', userId), 'Clear accounts timed out after 30s'),
+    'Limpar contas'
   );
-  await timed(
-    supabase.from('categories').delete().eq('user_id', userId),
-    'Clear categories timed out after 30s'
+  assertDbOk(
+    await timed(supabase.from('categories').delete().eq('user_id', userId), 'Clear categories timed out after 30s'),
+    'Limpar categorias'
   );
 };
