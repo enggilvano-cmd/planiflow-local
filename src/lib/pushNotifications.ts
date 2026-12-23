@@ -5,7 +5,22 @@ import { canShowNotifications, getNotificationPermission } from '@/lib/notificat
 
 // VAPID public key for push notifications
 // This will be generated and stored as a secret
-const VAPID_PUBLIC_KEY = 'BNGj1HbKCx7vZUS2oE6rsbJrttyRgC4V9OYbi3RcaWbicZMBwm_m_K5eU8188MRF-sB1imKfONhmuKf2bPffTwI';
+// Par gerado em 23/12/2026; a privada fica só no .env do servidor (VAPID_PRIVATE_KEY).
+// A chave anterior nunca teve a privada configurada no servidor self-hosted.
+export const VAPID_PUBLIC_KEY = 'BMalBbmttA_nt58At2HDs-780Um67i1--i7mJhG-0qtxnjiusYevcuBuseavf6lCNMT_JaGTF6BYscmMdRH9X-M';
+
+/**
+ * A inscrição foi criada com a chave pública atual? Inscrições feitas com uma
+ * chave antiga nunca recebem push (o serviço recusa a assinatura do servidor).
+ * Navegador que não informa a chave: assume que sim.
+ */
+export function subscriptionUsesCurrentKey(subscription: PushSubscription): boolean {
+  const key = subscription.options?.applicationServerKey;
+  if (!key) {return true;}
+  const current = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+  const used = new Uint8Array(key);
+  return used.length === current.length && used.every((b, i) => b === current[i]);
+}
 
 export interface PushSubscriptionData {
   endpoint: string;
@@ -244,6 +259,14 @@ export async function subscribeToPushNotifications(userId: string): Promise<Push
     // Check if already subscribed
     let subscription = await registration.pushManager.getSubscription();
 
+    // Inscrição feita com outra chave (troca de chaves VAPID): cancela e refaz.
+    // O endpoint antigo sai do banco pelo controle de endpoint salvo, abaixo.
+    if (subscription && !subscriptionUsesCurrentKey(subscription)) {
+      logger.info('Push subscription uses an old VAPID key. Re-subscribing...');
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+
     // If not subscribed, create new subscription
     if (!subscription) {
       // Permission already checked/requested above
@@ -261,11 +284,6 @@ export async function subscribeToPushNotifications(userId: string): Promise<Push
         throw subError;
       }
     } else {
-      // If already subscribed, we should check if we need to resubscribe (e.g. key rotation)
-      // But we can't easily check the key.
-      // For now, we assume if it exists, it's valid.
-      // However, if the user is reporting issues, maybe we should force re-subscribe?
-      // Let's just log it.
       logger.info('Using existing push subscription');
     }
 
@@ -405,7 +423,9 @@ export async function isPushSubscribed(): Promise<boolean> {
     }
     
     const subscription = await registration.pushManager.getSubscription();
-    return subscription !== null;
+    // Com chave antiga conta como não inscrito: o auto-restauro do
+    // useNotifications refaz a inscrição com a chave atual
+    return subscription !== null && subscriptionUsesCurrentKey(subscription);
   } catch (error) {
     logger.error('Error checking push subscription:', error);
     return false;

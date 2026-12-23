@@ -61,7 +61,8 @@ async function sendWebPush(
     console.error('Error sending push notification:', error);
     
     // If subscription is invalid (410), mark it for deletion
-    if (error.statusCode === 410) {
+    // 404/410: o serviço de push diz que a inscrição expirou ou não existe mais
+    if (error.statusCode === 410 || error.statusCode === 404) {
       return { success: false, invalidSubscription: true };
     }
     
