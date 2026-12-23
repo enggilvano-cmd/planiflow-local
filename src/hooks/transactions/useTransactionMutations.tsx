@@ -12,6 +12,7 @@ import type { EditScope } from '@/components/transactions/TransactionScopeDialog
 import { getErrorMessage } from '@/lib/errorUtils';
 import { generateUUID } from '@/lib/utils';
 import { toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
+import { edgeFunctionErrorMessage } from '@/lib/edgeFunctionErrors';
 
 export function useTransactionMutations() {
   const { user } = useAuth();
@@ -148,7 +149,8 @@ export function useTransactionMutations() {
           });
           throw error; // Trigger rollback
         }
-        throw error;
+        // Mensagem real do servidor (ex.: período fechado), não o genérico "non-2xx"
+        throw new Error(await edgeFunctionErrorMessage(error, 'Falha ao salvar a transação'));
       }
 
 
@@ -311,7 +313,7 @@ export function useTransactionMutations() {
         }
       });
 
-      if (error) {throw error;}
+      if (error) {throw new Error(await edgeFunctionErrorMessage(error, 'Falha ao salvar a alteração'));}
 
 
 

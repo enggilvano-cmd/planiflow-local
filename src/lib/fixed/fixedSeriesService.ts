@@ -16,6 +16,7 @@ import { logger } from '@/lib/logger';
 import { isMissingRpc, newClientId } from '@/lib/clientId';
 import { isNetworkError } from '@/lib/networkErrors';
 import { generateNext12Months } from '@/lib/fixedGeneration';
+import { edgeFunctionErrorMessage } from '@/lib/edgeFunctionErrors';
 
 const TEMP_PREFIX = 'temp-';
 export const isTempId = (id: string): boolean => id.startsWith(TEMP_PREFIX);
@@ -244,7 +245,10 @@ export async function deleteFixedSeries(id: string, isOnline: boolean): Promise<
     const { data, error } = await supabase.functions.invoke('atomic-delete-transaction', {
       body: { transaction_id: id, scope: 'all' },
     });
-    if (error) {throw error;}
+    if (error) {
+      if (isOfflineFailure(error)) {throw error;}
+      throw new Error(await edgeFunctionErrorMessage(error, 'Exclusão recusada'));
+    }
     // Antes só `error` era conferido: uma recusa com success=false passava como removida
     if ((data as { success?: boolean } | null)?.success === false) {
       throw new Error((data as { error?: string; message?: string }).error || (data as { message?: string }).message || 'Exclusão recusada');

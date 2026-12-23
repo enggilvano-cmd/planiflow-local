@@ -1,6 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { PayBillInputSchema, validateWithZod, validationErrorResponse } from '../_shared/validation.ts';
-import { withRetry } from '../_shared/retry.ts';
 import { rateLimiters } from '../_shared/rate-limiter.ts';
 import { parseClientId, deriveUuid, InvalidClientIdError } from '../_shared/idempotency.ts';
 
@@ -53,44 +52,9 @@ Deno.serve(async (req) => {
 
     const { credit_account_id, debit_account_id, amount, payment_date, description, invoice_month } = validation.data;
 
-    // Verificar se o período está fechado com retry
-    const { data: isLocked } = await withRetry(
-      async () => supabaseClient.rpc('is_period_locked', {
-        p_user_id: user.id, 
-        p_date: payment_date 
-      })
-    );
-
-    if (isLocked) {
-      logger.error('Period is locked:', payment_date);
-      return new Response(
-        JSON.stringify({ 
-          error: 'Period is locked',
-          message: 'Cannot create payments in a locked period. Please unlock the period first.' 
-        }),
-        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Buscar contas com retry
-    const { data: accounts, error: accError } = await withRetry(
-      () => supabaseClient
-        .from('accounts')
-        .select('id, type, name')
-        .in('id', [credit_account_id, debit_account_id])
-        .eq('user_id', user.id)
-    );
-
-    if (accError || !accounts || accounts.length !== 2) {
-      return new Response(JSON.stringify({ error: 'Invalid accounts' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
-
-    const creditAcc = accounts.find(a => a.id === credit_account_id)!;
-    const debitAcc = accounts.find(a => a.id === debit_account_id)!;
-
     // Idempotência: com client_id os IDs das duas transações são fixos
-    // (débito = client_id, crédito = derivado). Num reenvio, o que já foi
-    // gravado é reaproveitado e só o que faltou é completado.
+    // (saída = client_id, entrada = derivado). Num reenvio o banco devolve o
+    // que já foi gravado, sem duplicar.
     let clientId: string | null;
     try {
       clientId = parseClientId(body.client_id);
@@ -101,162 +65,45 @@ Deno.serve(async (req) => {
       }
       throw e;
     }
-    const debitId = clientId ?? undefined;
-    const creditId = clientId ? await deriveUuid(clientId, 'pay-bill-credit') : undefined;
+    const debitId = clientId ?? null;
+    const creditId = clientId ? await deriveUuid(clientId, 'pay-bill-credit') : null;
 
-    const fetchOwnTx = async (id: string | undefined) => {
-      if (!id) {return null;}
-      const { data, error } = await supabaseClient
-        .from('transactions').select().eq('id', id).eq('user_id', user.id).maybeSingle();
-      if (error) {throw error;}
-      return data;
-    };
+    // Tudo numa transação no banco (migração 20261223020000_atomic_pay_bill).
+    // Antes eram 4 a 6 chamadas separadas: falha no meio deixava estado parcial.
+    const { data, error } = await supabaseClient.rpc('atomic_pay_bill', {
+      p_user_id: user.id,
+      p_credit_account_id: credit_account_id,
+      p_debit_account_id: debit_account_id,
+      p_amount: amount,
+      p_payment_date: payment_date,
+      p_description: description ?? null,
+      p_invoice_month: invoice_month ?? null,
+      p_debit_id: debitId,
+      p_credit_id: creditId,
+    });
 
-    let debitTx = await fetchOwnTx(debitId);
-    let creditTx = await fetchOwnTx(creditId);
-    const replayed = !!(debitTx && creditTx);
-    if (replayed) {
+    if (error) {
+      // Erros de regra voltam com a mensagem real (não um 500 genérico)
+      const status = error.code === '42501' ? 403
+        : error.code === '22023' || error.code === '22004' ? 400
+        : error.code === '23505' ? 409
+        : 500;
+      console.error('[atomic-pay-bill] ERROR:', error.code, error.message);
+      return new Response(JSON.stringify({ error: error.message, success: false }),
+        { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    if (data?.replayed) {
       logger.info('Replay de pagamento já gravado, client_id:', clientId);
     }
 
-    // Inserir as duas transações vinculadas com retry
-    // 1) Saída da conta bancária (expense, valor NEGATIVO para reduzir saldo)
-    if (!debitTx) {
-    const { data: insertedDebit, error: debitErr } = await withRetry(
-      () => supabaseClient
-        .from('transactions')
-        .insert({
-          ...(debitId ? { id: debitId } : {}),
-          user_id: user.id,
-          description: description || `Pagamento Fatura ${creditAcc.name}`,
-          amount: -Math.abs(amount), // NEGATIVO para expense (sai dinheiro)
-          date: payment_date,
-          type: 'expense',
-          category_id: null,
-          account_id: debit_account_id,
-          status: 'completed',
-        })
-        .select()
-        .single()
-    );
-
-    if (debitErr) {
-      console.error('[atomic-pay-bill] ERROR: debit insert failed:', debitErr);
-      throw debitErr;
-    }
-    debitTx = insertedDebit;
-    }
-
-    // 2) Entrada no cartão (income, valor POSITIVO para reduzir dívida) com retry
-    let creditInsertedNow = false;
-    if (!creditTx) {
-    const { data: insertedCredit, error: creditErr } = await withRetry(
-      () => supabaseClient
-        .from('transactions')
-        .insert({
-          ...(creditId ? { id: creditId } : {}),
-          user_id: user.id,
-          description: description || `Pagamento Recebido de ${debitAcc.name}`,
-          amount: Math.abs(amount), // POSITIVO para income (reduz dívida)
-          date: payment_date,
-          type: 'income',
-          category_id: null,
-          account_id: credit_account_id,
-          linked_transaction_id: debitTx.id,
-          status: 'completed',
-          // Se invoice_month foi fornecido, usar override manual
-          invoice_month: invoice_month || null,
-          invoice_month_overridden: invoice_month ? true : false,
-        })
-        .select()
-        .single()
-    );
-
-    if (creditErr) {
-      console.error('[atomic-pay-bill] ERROR: credit insert failed:', creditErr);
-      await supabaseClient.from('transactions').delete().eq('id', debitTx.id);
-      throw creditErr;
-    }
-    creditTx = insertedCredit;
-    creditInsertedNow = true;
-    }
-
-    // Vincular a primeira (idempotente)
-    const { error: linkErr } = await supabaseClient.from('transactions').update({ linked_transaction_id: creditTx.id }).eq('id', debitTx.id);
-    if (linkErr) {
-      console.error('[atomic-pay-bill] ERROR: link update failed:', linkErr);
-      throw linkErr;
-    }
-
-    // Criar journal_entries (débito na liability, crédito no asset)
-    const { data: coa } = await supabaseClient
-      .from('chart_of_accounts')
-      .select('id, code, category')
-      .eq('user_id', user.id);
-
-    // Lançamentos contábeis só quando o crédito foi gravado agora (evita duplicar em replay)
-    if (creditInsertedNow && coa && coa.length > 0) {
-      const liabilityCard = coa.find(a => a.code === '2.01.01')?.id; // Cartões de Crédito
-      
-      // Mapear conta bancária que está pagando
-      let assetAccountId: string | undefined;
-      if (debitAcc.type === 'checking') {
-        assetAccountId = coa.find(a => a.code === '1.01.02')?.id;
-      } else if (debitAcc.type === 'savings') {
-        assetAccountId = coa.find(a => a.code === '1.01.03')?.id;
-      } else if (debitAcc.type === 'investment') {
-        assetAccountId = coa.find(a => a.code === '1.01.04')?.id;
-      }
-
-      // Fallback para primeira conta de ativo
-      if (!assetAccountId) {
-        assetAccountId = coa.find(a => a.code?.startsWith('1.01.'))?.id;
-      }
-
-      if (liabilityCard && assetAccountId) {
-        await supabaseClient.from('journal_entries').insert([
-          {
-            user_id: user.id,
-            transaction_id: creditTx.id,
-            account_id: liabilityCard,
-            entry_type: 'debit',
-            amount: Math.abs(amount),
-            description: creditTx.description,
-            entry_date: payment_date,
-          },
-          {
-            user_id: user.id,
-            transaction_id: debitTx.id,
-            account_id: assetAccountId,
-            entry_type: 'credit',
-            amount: Math.abs(amount),
-            description: debitTx.description,
-            entry_date: payment_date,
-          }
-        ]);
-      }
-    }
-
-    // Recalcular saldos
-    const { data: debitBal, error: debitBalErr } = await supabaseClient.rpc('recalculate_account_balance', { p_account_id: debit_account_id });
-    if (debitBalErr) {
-      console.error('[atomic-pay-bill] ERROR: debit balance recalc failed:', debitBalErr);
-      throw debitBalErr;
-    }
-
-    const { data: creditBal, error: creditBalErr } = await supabaseClient.rpc('recalculate_account_balance', { p_account_id: credit_account_id });
-    if (creditBalErr) {
-      console.error('[atomic-pay-bill] ERROR: credit balance recalc failed:', creditBalErr);
-      throw creditBalErr;
-    }
-
     return new Response(JSON.stringify({
-      debit_tx: debitTx,
-      credit_tx: creditTx,
-      debit_balance: debitBal?.[0],
-      credit_balance: creditBal?.[0],
+      debit_tx: data.debit_tx,
+      credit_tx: data.credit_tx,
+      debit_balance: data.debit_balance,
+      credit_balance: data.credit_balance,
       success: true,
-      replayed,
+      replayed: !!data.replayed,
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
   } catch (error) {
