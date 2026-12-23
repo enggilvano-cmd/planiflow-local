@@ -20,7 +20,7 @@ export const initSentry = () => {
         maskAllText: true,
         blockAllMedia: true,
       }),
-      Sentry.reactRouterV6BrowserTracingIntegration({
+      Sentry.reactRouterV7BrowserTracingIntegration({
         useEffect,
         useLocation,
         useNavigationType,
