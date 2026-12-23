@@ -420,6 +420,17 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
       hline(MX, RIGHT, y + 2);
       y += 6.5;
     };
+    /** Barra e percentual de uso do limite */
+    const usage = (limit: number, usedValue: number, weight: 'normal' | 'bold') => {
+      const pct = limit > 0 ? (usedValue / limit) * 100 : 0;
+      const barX = RIGHT - 28;
+      fill(SURFACE);
+      pdf.roundedRect(barX, y - 2.6, 14, 3, 0.8, 0.8, 'F');
+      fill(pct >= 80 ? EXPENSE : pct >= 50 ? WARNING : BRAND);
+      if (pct > 0) {pdf.roundedRect(barX, y - 2.6, Math.max(Math.min(pct, 100) / 100 * 14, 0.8), 3, 0.8, 0.8, 'F');}
+      font(8, weight, MUTED);
+      right(limit > 0 ? `${Math.round(pct)}%` : '—', RIGHT - 2, y);
+    };
     ensure(ROW_H * 3);
     header();
     rows.forEach((r, i) => {
@@ -433,18 +444,23 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
       right(money(r.used), cols.used, y);
       font(8.5, 'normal', r.available < 0 ? EXPENSE : INK);
       right(money(r.available), cols.avail, y);
-      const pct = r.limit > 0 ? (r.used / r.limit) * 100 : 0;
-      const barX = RIGHT - 28;
-      fill(SURFACE);
-      pdf.roundedRect(barX, y - 2.6, 14, 3, 0.8, 0.8, 'F');
-      fill(pct >= 80 ? EXPENSE : pct >= 50 ? WARNING : BRAND);
-      if (pct > 0) {pdf.roundedRect(barX, y - 2.6, Math.max(Math.min(pct, 100) / 100 * 14, 0.8), 3, 0.8, 0.8, 'F');}
-      font(8, 'normal', MUTED);
-      right(r.limit > 0 ? `${Math.round(pct)}%` : '—', RIGHT - 2, y);
+      usage(r.limit, r.used, 'normal');
       hline(MX, RIGHT, y + 2.4);
       y += ROW_H;
     });
-    y += 6;
+    // Total: soma das colunas; uso do limite consolidado
+    if (ensure(ROW_H)) {header();}
+    const tot = rows.reduce((t, r) => ({ limit: t.limit + r.limit, used: t.used + r.used, available: t.available + r.available }),
+      { limit: 0, used: 0, available: 0 });
+    font(8.5, 'bold');
+    pdf.text('Total', MX + 6, y);
+    right(money(tot.limit), cols.limit, y);
+    font(8.5, 'bold', tot.used > 0 ? EXPENSE : MUTED);
+    right(money(tot.used), cols.used, y);
+    font(8.5, 'bold', tot.available < 0 ? EXPENSE : INK);
+    right(money(tot.available), cols.avail, y);
+    usage(tot.limit, tot.used, 'bold');
+    y += 12;
   };
 
   limitTable('Cartões de crédito', visible.filter((a) => a.type === 'credit').map((a) => {

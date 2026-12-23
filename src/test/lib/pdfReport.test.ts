@@ -102,4 +102,23 @@ describe('renderAnalyticsReport', () => {
     expect(all.some((t) => /R\$\s*4\.600,00/.test(t))).toBe(true); // 5.000 − 400
     expect(all).toContain('8%');
   });
+
+  it('cartões: linha de total soma limite, usado e disponível', () => {
+    const { texts } = draw({
+      ...base,
+      accounts: [
+        { id: 'c1', name: 'Cartão A', type: 'credit', balance: -400, color: '#00f', limit_amount: 500000 },
+        { id: 'c2', name: 'Cartão B', type: 'credit', balance: -1600, color: '#f00', limit_amount: 1500000 },
+      ],
+    });
+    const all = texts.map((t) => t.text);
+    const i = all.lastIndexOf('Total');
+    expect(all.slice(i, i + 5)).toEqual([
+      'Total',
+      expect.stringMatching(/R\$\s*20\.000,00/), // limite 5.000 + 15.000
+      expect.stringMatching(/R\$\s*2\.000,00/),  // usado 400 + 1.600
+      expect.stringMatching(/R\$\s*18\.000,00/), // disponível
+      '10%',                                     // 2.000 / 20.000
+    ]);
+  });
 });
