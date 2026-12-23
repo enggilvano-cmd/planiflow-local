@@ -6,6 +6,7 @@ import { useQueryInvalidation } from '@/hooks/useQueryInvalidation';
 import type { ImportTransactionData } from '@/types';
 import { logger } from '@/lib/logger';
 import { getErrorMessage } from '@/lib/errorUtils';
+import { newClientId } from '@/lib/clientId';
 
 type DetectedTransferPair = {
   expense: ImportTransactionData;
@@ -15,7 +16,7 @@ type DetectedTransferPair = {
 /**
  * Detecta pares de transferência no array de transações
  */
-function detectTransferPairs(transactions: ImportTransactionData[]) {
+export function detectTransferPairs(transactions: ImportTransactionData[]) {
   const pairs: DetectedTransferPair[] = [];
   const usedIndexes = new Set<number>();
 
@@ -61,6 +62,22 @@ function detectTransferPairs(transactions: ImportTransactionData[]) {
 
   const remaining = transactions.filter((_, index) => !usedIndexes.has(index));
   return { pairs, remaining };
+}
+
+/**
+ * Transferência para cartão de crédito = pagamento de fatura. Gravada como o
+ * app grava ao pagar (despesa na conta + receita vinculada no cartão): a fatura
+ * só reconhece RECEITA no cartão como pagamento; uma transferência comum para o
+ * cartão não baixava a fatura. A planilha exportada traz o pagamento como
+ * "Transferência" com Conta Destino = cartão. Pendente segue como transferência
+ * (o pagamento de fatura é sempre concluído).
+ */
+export function isBillPaymentPair(
+  pair: { expense: Pick<ImportTransactionData, 'status'>; income: Pick<ImportTransactionData, 'account_id' | 'status'> },
+  creditAccountIds: ReadonlySet<string>,
+): boolean {
+  return creditAccountIds.has(pair.income.account_id)
+    && pair.expense.status !== 'pending' && pair.income.status !== 'pending';
 }
 
 /**
@@ -217,6 +234,11 @@ export function useImportMutations() {
       // 5. Processar TRANSFERÊNCIAS em lotes de 2 (cada uma cria 2 transações)
       if (inferredTransferPairs.length > 0) {
         logger.info('[Import] 💸 Processando transferências...');
+
+        const { data: creditAccounts, error: creditError } = await supabase
+          .from('accounts').select('id').eq('user_id', user.id).eq('type', 'credit');
+        if (creditError) {throw creditError;}
+        const creditAccountIds = new Set((creditAccounts || []).map((a) => a.id));
         
         const transferResults = await processBatch(
           inferredTransferPairs,
@@ -224,6 +246,21 @@ export function useImportMutations() {
             const status = pair.expense.status === 'pending' || pair.income.status === 'pending'
               ? 'pending'
               : (pair.expense.status || pair.income.status || 'completed');
+
+            if (isBillPaymentPair(pair, creditAccountIds)) {
+              const bill = await supabase.functions.invoke('atomic-pay-bill', {
+                body: {
+                  client_id: newClientId(),
+                  credit_account_id: pair.income.account_id,
+                  debit_account_id: pair.expense.account_id,
+                  amount: Math.abs(pair.expense.amount),
+                  payment_date: pair.expense.date,
+                  description: pair.expense.description,
+                },
+              });
+              if (bill.error) {throw bill.error;}
+              return bill;
+            }
 
             const result = await supabase.functions.invoke('atomic-transfer', {
               body: {
