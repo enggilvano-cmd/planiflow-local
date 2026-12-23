@@ -277,7 +277,7 @@ export function FinancialEvolutionChart({
                   <Bar
                     key="receitas-bar"
                     dataKey="receitas"
-                    fill="#10b981"
+                    fill="hsl(var(--success))"
                     radius={[4, 4, 0, 0]}
                     name="Receitas"
                     isAnimationActive={false}
@@ -286,7 +286,7 @@ export function FinancialEvolutionChart({
                   <Bar
                     key="despesas-bar"
                     dataKey="despesas"
-                    fill="#ef4444"
+                    fill="hsl(var(--destructive))"
                     radius={[4, 4, 0, 0]}
                     name="Despesas"
                     isAnimationActive={false}
@@ -295,14 +295,14 @@ export function FinancialEvolutionChart({
                   <Line
                     type="monotone"
                     dataKey="saldo"
-                    stroke="#3b82f6"
+                    stroke="hsl(var(--primary))"
                     strokeWidth={3}
                     dot={renderDot}
                     activeDot={{
                       r: 6,
                       strokeWidth: 2,
-                      fill: '#3b82f6',
-                      stroke: '#ffffff',
+                      fill: 'hsl(var(--primary))',
+                      stroke: 'hsl(var(--background))',
                     }}
                     connectNulls={false}
                     name="Saldo Acumulado"

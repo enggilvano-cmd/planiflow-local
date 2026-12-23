@@ -76,7 +76,7 @@ export function CurrencyInput({ value, onValueChange, allowNegative = false, ...
 
   // Determinar o texto do botão baseado no sinal atual
   const buttonText = isNegative ? '−' : '+';
-  const buttonColor = isNegative ? 'text-red-500' : 'text-green-500';
+  const buttonColor = isNegative ? 'text-destructive' : 'text-success';
 
   return (
     <div className="relative">

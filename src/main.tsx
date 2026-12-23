@@ -3,6 +3,8 @@ import './lib/auth/passwordRecovery'
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
 import App from './App.tsx'
+// Fonte da marca empacotada no app (funciona sem internet)
+import '@fontsource-variable/dm-sans'
 import './index.css'
 
 // Critical imports only - load others lazily

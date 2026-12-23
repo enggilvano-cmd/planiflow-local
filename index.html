@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0, viewport-fit=cover, user-scalable=yes" />
-    <title>PlaniFlow - Gestão Financeira</title>
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
-    <meta name="description" content="Aplicativo completo para gestão financeira pessoal - controle suas contas, cartões e investimentos" />
+    <title>PlaniFlow: veja o mês antes de ele chegar</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <meta name="description" content="Fatura, parcelas e contas fixas dos próximos meses." />
     <meta name="author" content="PlaniFlow" />
 
     <!-- Prevent caching of index.html to ensure PWA updates are detected -->
@@ -19,15 +19,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PlaniFlow" />
-    <link rel="apple-touch-icon" href="/pwa-icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     
     <!-- iOS Splash Screens -->
     <link rel="apple-touch-startup-image" href="/pwa-icon-512.png" />
     
     <!-- Theme Colors -->
-    <meta name="theme-color" content="#176EB5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0ea5e9" media="(prefers-color-scheme: dark)" />
-    <meta name="msapplication-TileColor" content="#176EB5" />
+    <meta name="theme-color" content="#0F3D66" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B1F33" media="(prefers-color-scheme: dark)" />
+    <meta name="msapplication-TileColor" content="#0F3D66" />
 
     <!-- Web App Manifest -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -39,19 +39,20 @@
     <meta name="msapplication-square70x70logo" content="/pwa-icon-192.png" />
     <meta name="msapplication-square150x150logo" content="/pwa-icon-512.png" />
 
-    <meta property="og:title" content="PlaniFlow - Gestão Financeira" />
-    <meta property="og:description" content="Aplicativo completo para gestão financeira pessoal - controle suas contas, cartões e investimentos" />
+    <meta property="og:title" content="PlaniFlow: veja o mês antes de ele chegar" />
+    <meta property="og:description" content="Fatura, parcelas e contas fixas dos próximos meses." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@lovable_dev" />
-    <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <meta name="twitter:image" content="/og-image.png" />
 
-    <!-- Preload Apple System Fonts -->
+    <!-- Fonte da marca (DM Sans) vem empacotada pelo app; aqui só o fallback -->
     <style>
       body {
-        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', 'Roboto', system-ui, sans-serif;
+        font-family: 'DM Sans Variable', 'DM Sans', system-ui, -apple-system, 'Segoe UI', 'Roboto', sans-serif;
         overscroll-behavior-y: none;
       }
       

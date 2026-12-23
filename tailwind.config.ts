@@ -29,8 +29,8 @@ export default {
 		},
 		extend: {
 			fontFamily: {
-				sans: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Segoe UI', 'Roboto', 'system-ui', 'sans-serif'],
-				display: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'system-ui', 'sans-serif'],
+				sans: ['"DM Sans Variable"', '"DM Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+				display: ['"DM Sans Variable"', '"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
 				mono: ['SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', 'Consolas', 'monospace'],
 			},
 			fontSize: {
@@ -42,6 +42,14 @@ export default {
 				'display': ['2.25rem', { lineHeight: '2.5rem', letterSpacing: '-0.025em', fontWeight: '700' }],
 			},
 			colors: {
+				'brand-night': {
+					DEFAULT: 'hsl(var(--brand-night))',
+					foreground: 'hsl(var(--brand-night-foreground))'
+				},
+				forecast: {
+					DEFAULT: 'hsl(var(--forecast))',
+					foreground: 'hsl(var(--forecast-foreground))'
+				},
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',

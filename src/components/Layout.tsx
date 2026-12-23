@@ -1,5 +1,6 @@
 import React from "react";
 import { Home, CreditCard, ArrowLeftRight, BarChart3, Settings, Tag, Users, LogOut, User, Receipt, Calendar } from "lucide-react";
+import { BrandSymbol } from "@/components/brand/BrandSymbol";
 import {
   Sidebar,
   SidebarContent,
@@ -332,11 +333,9 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
                 className="flex items-center gap-2 cursor-pointer touch-target"
                 onClick={() => handlePageChange('dashboard')}
               >
-                <div className="h-7 w-7 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-700 flex items-center justify-center shadow-lg">
-                  <BarChart3 className="h-4 w-4 text-yellow-400" />
-                </div>
+                <BrandSymbol className="h-7 w-7" />
                 <div>
-                  <h1 className="text-base font-bold tracking-tight text-foreground">
+                  <h1 className="text-base font-bold tracking-tight text-brand-night dark:text-white">
                     PlaniFlow
                   </h1>
                 </div>
@@ -433,11 +432,9 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
                   <div className="flex items-center gap-2 cursor-pointer transition-all duration-200 hover:scale-105"
                     onClick={() => handlePageChange('dashboard')}
                   >
-                    <div className="h-7 w-7 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-700 flex items-center justify-center shadow-lg flex-shrink-0">
-                      <BarChart3 className="h-4 w-4 text-yellow-400" />
-                    </div>
+                    <BrandSymbol className="h-7 w-7" />
                     <div>
-                      <h1 className="text-base font-bold tracking-tight text-foreground">
+                      <h1 className="text-base font-bold tracking-tight text-brand-night dark:text-white">
                         PlaniFlow
                       </h1>
                     </div>
@@ -492,7 +489,7 @@ export function Layout({ children, currentPage, onPageChange, onNavigate, dashbo
   
   return (
     <SidebarProvider defaultOpen={!isMobile}>
-      <div className="h-screen flex w-full bg-[#EDF2F7] dark:bg-gradient-surface overflow-hidden">
+      <div className="h-screen flex w-full bg-background dark:bg-gradient-surface overflow-hidden">
         <LayoutContent 
           currentPage={currentPage} 
           onPageChange={onPageChange} 

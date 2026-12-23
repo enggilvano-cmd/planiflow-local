@@ -1,0 +1,34 @@
+/* PlaniFlow — cores da marca (manual da marca v1.0, dezembro de 2026)
+   Cada cor tem uma função só. Receita, despesa e atenção nunca aparecem
+   só pela cor: sempre levam sinal, ícone ou palavra. */
+
+:root {
+  --planiflow-azul-noite: #0F3D66;  /* símbolo, abertura e topo das telas */
+  --planiflow-azul-plani: #176EB5;  /* botões, links e item ativo */
+  --planiflow-dourado: #FFC24B;     /* somente o que está previsto */
+  --planiflow-nevoa: #F3F7FA;       /* fundo das telas */
+
+  --planiflow-texto: #12263A;
+  --planiflow-texto-apoio: #4A5B69;
+  --planiflow-receita: #15803D;
+  --planiflow-despesa: #C62828;     /* despesa e erro */
+  --planiflow-atencao: #8A5300;
+}
+
+/* Modo escuro: o azul dos botões fica mais claro, com texto escuro */
+[data-theme="dark"], .dark {
+  --planiflow-fundo: #0B1F33;
+  --planiflow-cartoes: #12304D;
+  --planiflow-azul-plani: #6DB5EA;
+  --planiflow-dourado: #FFC24B;
+  --planiflow-texto: #FFFFFF;
+  --planiflow-texto-apoio: #C3D3E0;
+  --planiflow-receita: #6FCF97;
+  --planiflow-despesa: #FF9B9B;
+  --planiflow-atencao: #F2B880;
+}
+
+/* Combinações para texto: branco no azul-noite (11,2:1), branco no azul Plani (5,3:1),
+   dourado no azul-noite (7,0:1), texto na névoa (14,3:1), azul Plani na névoa (5,0:1),
+   texto no dourado (9,6:1).
+   Não use para texto: dourado no branco, dourado no azul Plani, azul Plani no azul-noite. */

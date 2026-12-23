@@ -51,15 +51,15 @@ export const TransactionList = memo(({
   const getTypeIcon = (transaction: Transaction) => {
     // Transferência de saída (tem to_account_id) ou pagamento de fatura (lado da conta que paga)
     if (transaction.to_account_id || (isBillPayment(transaction) && transaction.type === "expense")) {
-      return <ArrowUpRight className="h-5 w-5 text-red-500" />;
+      return <ArrowUpRight className="h-5 w-5 text-destructive" />;
     }
     // Transferência de entrada (type='transfer' com linked_transaction_id)
     if (transaction.type === "transfer" && transaction.linked_transaction_id) {
-      return <ArrowDownLeft className="h-5 w-5 text-green-500" />;
+      return <ArrowDownLeft className="h-5 w-5 text-success" />;
     }
     // Pagamento de fatura: lado do cartão
     if (isBillPayment(transaction)) {
-      return <ArrowDownLeft className="h-5 w-5 text-green-500" />;
+      return <ArrowDownLeft className="h-5 w-5 text-success" />;
     }
     // Receita normal
     if (transaction.type === "income") {
@@ -152,9 +152,9 @@ export const TransactionList = memo(({
             <span
               className={`font-semibold text-lg ${
                 transaction.to_account_id
-                  ? "text-red-600 dark:text-red-400"
+                  ? "text-destructive"
                   : transaction.type === "transfer" && transaction.linked_transaction_id
-                  ? "text-green-600 dark:text-green-400"
+                  ? "text-success"
                   : transaction.type === "income"
                   ? "text-success"
                   : transaction.type === "expense"
