@@ -9,6 +9,7 @@ import {
   creditAvailableBars,
   filterTransactions,
   hasNonZero,
+  isExcludedFromIncomeExpense,
   isTransferLike,
   monthlyReport,
   overdraftAvailableBars,
@@ -57,6 +58,13 @@ describe('categoria e transferências', () => {
     expect(isTransferLike(tx({ type: 'transfer', linked_transaction_id: 'l' }))).toBe(true);
     expect(isTransferLike(tx({ type: 'transfer' }))).toBe(false);
     expect(isTransferLike(tx({}))).toBe(false);
+  });
+
+  it('isExcludedFromIncomeExpense: também a receita vinculada do pagamento de fatura (regra do Dashboard)', () => {
+    expect(isExcludedFromIncomeExpense(tx({ type: 'income', linked_transaction_id: 'l' }))).toBe(true);
+    expect(isExcludedFromIncomeExpense(tx({ type: 'expense', linked_transaction_id: 'l' }))).toBe(false);
+    expect(isExcludedFromIncomeExpense(tx({ to_account_id: 'b' }))).toBe(true);
+    expect(isExcludedFromIncomeExpense(tx({ type: 'income' }))).toBe(false);
   });
 });
 

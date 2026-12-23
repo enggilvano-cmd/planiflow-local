@@ -131,6 +131,16 @@ export function isTransferLike(t: AnalyticsTransaction): boolean {
   return t.type === 'transfer' && Boolean(t.linked_transaction_id);
 }
 
+/**
+ * Fica fora de receitas/despesas: transferências e o lado "receita no cartão"
+ * do pagamento de fatura (receita vinculada). É a mesma regra do Dashboard
+ * (get_dashboard_metrics); sem isso o pagamento aparecia como receita aqui.
+ * O saldo acumulado continua usando isTransferLike (os dois lados se anulam).
+ */
+export function isExcludedFromIncomeExpense(t: AnalyticsTransaction): boolean {
+  return isTransferLike(t) || (t.type === 'income' && Boolean(t.linked_transaction_id));
+}
+
 export interface CategorySlice {
   category: string;
   amount: number;
