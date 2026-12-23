@@ -379,8 +379,9 @@ export function calculateBillDetails(
     }
 
     // 2. Calcula o Saldo da Fatura Atual (currentBillAmount)
-    // Se o usuário marcou override manual, usa o invoice_month salvo; caso contrário calcula
-    const belongsToCurrentBill = effectiveInvoiceMonth(t, tDate, account) === currentInvoiceMonth;
+    // Mês gravado no lançamento; sem ele, calculado pelo fechamento atual
+    const txInvoiceMonth = effectiveInvoiceMonth(t, tDate, account);
+    const belongsToCurrentBill = txInvoiceMonth === currentInvoiceMonth;
 
     if (belongsToCurrentBill) {
       // APENAS transações concluídas são contabilizadas na fatura
@@ -395,7 +396,7 @@ export function calculateBillDetails(
     }
     // 3. Calcula a Próxima Fatura (nextBillAmount)
     else {
-      const belongsToNextBill = effectiveInvoiceMonth === nextInvoiceMonth;
+      const belongsToNextBill = txInvoiceMonth === nextInvoiceMonth;
       // APENAS transações concluídas são contabilizadas na próxima fatura
       if (belongsToNextBill && t.status === 'completed') {
         if (t.type === 'expense') {
