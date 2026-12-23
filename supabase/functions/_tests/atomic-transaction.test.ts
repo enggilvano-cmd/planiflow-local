@@ -70,7 +70,7 @@ Deno.test('atomic-transaction: should handle credit card transaction correctly',
   const creditAccount = await createTestAccount(user.id, {
     type: 'credit',
     balance: -5000,
-    limit_amount: 10000,
+    credit_limit: 100,
   });
   const category = await createTestCategory(user.id, { type: 'expense' });
 

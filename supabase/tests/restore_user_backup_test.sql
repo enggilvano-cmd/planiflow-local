@@ -12,8 +12,8 @@ INSERT INTO user_settings(user_id, currency, theme, language) VALUES
 ON CONFLICT DO NOTHING;
 
 -- Dados do usuário A (estado "salvo no backup")
-INSERT INTO accounts(id,user_id,name,type,balance,color,limit_amount) VALUES
-  ('a1000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-0000000000a1','Corrente','checking',900,'#111',100000),
+INSERT INTO accounts(id,user_id,name,type,balance,color,credit_limit) VALUES
+  ('a1000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-0000000000a1','Corrente','checking',900,'#111',1000),
   ('a2000000-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-0000000000a1','Poupança','savings',100,'#222',NULL);
 INSERT INTO categories(id,user_id,name,type,color) VALUES
   ('c1000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-0000000000a1','Mercado','expense','#333');
@@ -97,7 +97,7 @@ BEGIN
 
   IF EXISTS (SELECT 1 FROM accounts WHERE id='a9000000-0000-0000-0000-000000000009') THEN RAISE EXCEPTION 'FALHA 3b: conta atual não foi substituída'; END IF;
   IF EXISTS (SELECT 1 FROM accounts WHERE id='a1000000-0000-0000-0000-000000000001') THEN RAISE EXCEPTION 'FALHA 3c: ID antigo reaproveitado'; END IF;
-  SELECT id INTO v_corr FROM accounts WHERE name='Corrente' AND balance=900 AND limit_amount=100000 AND color='#111';
+  SELECT id INTO v_corr FROM accounts WHERE name='Corrente' AND balance=900 AND credit_limit=1000 AND color='#111';
   SELECT id INTO v_poup FROM accounts WHERE name='Poupança' AND balance=100;
   SELECT id INTO v_cat FROM categories WHERE name='Mercado';
   IF v_corr IS NULL OR v_poup IS NULL OR v_cat IS NULL THEN RAISE EXCEPTION 'FALHA 3d: contas/categoria/saldos não restaurados'; END IF;

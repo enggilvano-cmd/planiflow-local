@@ -8,9 +8,9 @@ DELETE FROM user_roles WHERE user_id='aaaaaaaa-0000-0000-0000-0000000000a1';
 DELETE FROM profiles WHERE user_id='aaaaaaaa-0000-0000-0000-0000000000a1';
 INSERT INTO profiles(user_id,email,full_name,is_active) VALUES ('aaaaaaaa-0000-0000-0000-0000000000a1','a@x','A',true);
 INSERT INTO user_roles(user_id,role) VALUES ('aaaaaaaa-0000-0000-0000-0000000000a1','admin');
-INSERT INTO accounts(id,user_id,name,type,balance,closing_date,due_date,limit_amount) VALUES
+INSERT INTO accounts(id,user_id,name,type,balance,closing_date,due_date,credit_limit) VALUES
   ('aaaaaaaa-2222-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-0000000000a1','Corrente','checking',0,NULL,NULL,0),
-  ('aaaaaaaa-2222-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-0000000000a1','Cartão','credit',0,5,12,100000);
+  ('aaaaaaaa-2222-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-0000000000a1','Cartão','credit',0,5,12,1000);
 -- compra no cartão 300, salário 1000, pagamento da fatura 300 (par vinculado)
 INSERT INTO transactions(id,user_id,description,amount,date,type,account_id,status) VALUES
   ('aaaaaaaa-3333-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-0000000000a1','Compra',-300,'2027-01-03','expense','aaaaaaaa-2222-0000-0000-000000000002','completed'),

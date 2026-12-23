@@ -13,7 +13,7 @@ export interface TestAccount {
   balance: number;
   user_id: string;
   color: string;
-  limit_amount?: number;
+  credit_limit?: number;
 }
 
 export interface TestCategory {
@@ -90,7 +90,7 @@ export const createTestAccount = async (
     balance: overrides?.balance ?? 0,
     color: overrides?.color ?? '#3b82f6',
     user_id: userId,
-    limit_amount: overrides?.limit_amount,
+    credit_limit: overrides?.credit_limit,
   };
 
   const { data, error } = await supabase

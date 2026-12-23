@@ -48,7 +48,6 @@ export type Database = {
           id: string
           ignored: boolean
           credit_limit: number | null
-          limit_amount: number | null
           name: string
           type: Database["public"]["Enums"]["account_type"]
           updated_at: string
@@ -63,7 +62,6 @@ export type Database = {
           id?: string
           ignored?: boolean
           credit_limit?: number | null
-          limit_amount?: number | null
           name: string
           type: Database["public"]["Enums"]["account_type"]
           updated_at?: string
@@ -78,7 +76,6 @@ export type Database = {
           id?: string
           ignored?: boolean
           credit_limit?: number | null
-          limit_amount?: number | null
           name?: string
           type?: Database["public"]["Enums"]["account_type"]
           updated_at?: string
