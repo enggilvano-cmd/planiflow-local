@@ -13,12 +13,11 @@ export const addAccountSchema = z.object({
     .max(100, { message: "O nome deve ter no máximo 100 caracteres" }),
   
   type: z.enum(["checking", "savings", "credit", "investment", "meal_voucher"], {
-    required_error: "Selecione o tipo da conta",
-    invalid_type_error: "Tipo de conta inválido",
+    error: (iss) => (iss.input === undefined ? "Selecione o tipo da conta" : "Tipo de conta inválido"),
   }),
   
   limitInCents: z
-    .number({ invalid_type_error: "O limite deve ser um número" })
+    .number({ error: "O limite deve ser um número" })
     .min(0, { message: "O limite não pode ser negativo" })
     .max(MAX_TRANSACTION_AMOUNT, { 
       message: `O limite não pode ser maior que ${(MAX_TRANSACTION_AMOUNT / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` 
@@ -66,12 +65,11 @@ export const editAccountSchema = z.object({
     .max(100, { message: "O nome deve ter no máximo 100 caracteres" }),
   
   type: z.enum(["checking", "savings", "credit", "investment", "meal_voucher"], {
-    required_error: "Selecione o tipo da conta",
-    invalid_type_error: "Tipo de conta inválido",
+    error: (iss) => (iss.input === undefined ? "Selecione o tipo da conta" : "Tipo de conta inválido"),
   }),
   
   limitInCents: z
-    .number({ invalid_type_error: "O limite deve ser um número" })
+    .number({ error: "O limite deve ser um número" })
     .min(0, { message: "O limite não pode ser negativo" })
     .max(MAX_TRANSACTION_AMOUNT, { 
       message: `O limite não pode ser maior que ${(MAX_TRANSACTION_AMOUNT / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` 
@@ -121,8 +119,7 @@ export const addCategorySchema = z.object({
     .refine(val => !/[<>]/.test(val), { message: "Caracteres inválidos detectados" }),
   
   type: z.enum(["income", "expense", "both"], {
-    required_error: "Selecione o tipo da categoria",
-    invalid_type_error: "Tipo de categoria inválido",
+    error: (iss) => (iss.input === undefined ? "Selecione o tipo da categoria" : "Tipo de categoria inválido"),
   }),
   
   color: z.string().regex(/^#[0-9A-F]{6}$/i, { message: "Cor inválida" }),
@@ -139,8 +136,7 @@ export const editCategorySchema = z.object({
     .max(50, { message: "O nome deve ter no máximo 50 caracteres" }),
   
   type: z.enum(["income", "expense", "both"], {
-    required_error: "Selecione o tipo da categoria",
-    invalid_type_error: "Tipo de categoria inválido",
+    error: (iss) => (iss.input === undefined ? "Selecione o tipo da categoria" : "Tipo de categoria inválido"),
   }),
   
   color: z.string().regex(/^#[0-9A-F]{6}$/i, { message: "Cor inválida" }),
@@ -162,7 +158,7 @@ const addTransactionBaseSchema = z.object({
     .refine(val => !/[<>]/.test(val), { message: "Caracteres inválidos detectados" }),
   
   amount: z
-    .number({ invalid_type_error: "O valor deve ser um número" })
+    .number({ error: "O valor deve ser um número" })
     .positive({ message: "O valor deve ser maior que zero" })
     .max(MAX_TRANSACTION_AMOUNT, { 
       message: `O valor não pode ser maior que ${(MAX_TRANSACTION_AMOUNT / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` 
@@ -177,7 +173,7 @@ const addTransactionBaseSchema = z.object({
     }, { message: "Data inválida" }),
   
   type: z
-    .string({ required_error: "Selecione o tipo da transação" })
+    .string({ error: (iss) => (iss.input === undefined ? "Selecione o tipo da transação" : undefined) })
     .min(1, { message: "Selecione o tipo da transação" })
     .refine(
       (val) => ["income", "expense", "transfer"].includes(val),
@@ -188,20 +184,15 @@ const addTransactionBaseSchema = z.object({
     .string()
     .refine((val) => val === "" || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val), { 
       message: "Categoria inválida" 
-    })
-    .superRefine((val, ctx) => {
-      // Será validado por refine() abaixo no .superRefine() que verifica type
-      return true;
     }),
+    // obrigatoriedade conforme o tipo: validada no superRefine do schema completo
   
   account_id: z
     .string()
     .uuid({ message: "Conta inválida" })
     .min(1, { message: "Selecione uma conta" }),
   
-  status: z.enum(["pending", "completed"], {
-    invalid_type_error: "Status inválido",
-  }),
+  status: z.enum(["pending", "completed"], { error: "Status inválido" }),
   
   isInstallment: z.boolean().optional(),
   
@@ -234,7 +225,7 @@ export const addTransactionSchema = addTransactionBaseSchema.superRefine((data, 
   // Categoria é obrigatória para income/expense, mas NÃO para transfer
   if (data.type !== "transfer" && !data.category_id) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["category_id"],
       message: "Selecione uma categoria"
     });
@@ -254,7 +245,7 @@ export const editTransactionSchema = editTransactionBaseSchema.superRefine((data
   // Categoria é obrigatória para income/expense, mas NÃO para transfer
   if (data.type !== "transfer" && !data.category_id) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       path: ["category_id"],
       message: "Selecione uma categoria"
     });
@@ -266,7 +257,7 @@ export type EditTransactionFormData = z.infer<typeof editTransactionSchema>;
 // Schema para transferências
 export const transferSchema = z.object({
   amount: z
-    .number({ invalid_type_error: "O valor deve ser um número" })
+    .number({ error: "O valor deve ser um número" })
     .positive({ message: "O valor deve ser maior que zero" })
     .max(MAX_TRANSACTION_AMOUNT, { 
       message: `O valor não pode ser maior que ${(MAX_TRANSACTION_AMOUNT / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` 
@@ -310,7 +301,7 @@ export const creditPaymentSchema = z.object({
     .min(1, { message: "Selecione a conta de pagamento" }),
   
   amount: z
-    .number({ invalid_type_error: "O valor deve ser um número" })
+    .number({ error: "O valor deve ser um número" })
     .positive({ message: "O valor deve ser maior que zero" })
     .max(MAX_TRANSACTION_AMOUNT, { 
       message: `O valor não pode ser maior que ${(MAX_TRANSACTION_AMOUNT / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` 
@@ -333,10 +324,10 @@ export type CreditPaymentFormData = z.infer<typeof creditPaymentSchema>;
 // ============= Mark as Paid Schema =============
 
 export const markAsPaidSchema = z.object({
-  date: z.date({ required_error: "Selecione uma data" }),
+  date: z.date({ error: (iss) => (iss.input === undefined ? "Selecione uma data" : undefined) }),
   
   amount: z
-    .number({ invalid_type_error: "O valor deve ser um número" })
+    .number({ error: "O valor deve ser um número" })
     .positive({ message: "O valor deve ser maior que zero" })
     .max(MAX_TRANSACTION_AMOUNT, { 
       message: `O valor não pode ser maior que ${(MAX_TRANSACTION_AMOUNT / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` 
@@ -362,28 +353,27 @@ export const importAccountSchema = z.object({
     .max(100, { message: "O nome deve ter no máximo 100 caracteres" }),
   
   type: z.enum(["checking", "savings", "credit", "investment", "meal_voucher"], {
-    required_error: "Selecione o tipo da conta",
-    invalid_type_error: "Tipo de conta inválido",
+    error: (iss) => (iss.input === undefined ? "Selecione o tipo da conta" : "Tipo de conta inválido"),
   }),
   
-  balance: z.number({ invalid_type_error: "O saldo deve ser um número" }).optional(),
+  balance: z.number({ error: "O saldo deve ser um número" }).optional(),
   
   color: z.string().regex(/^#[0-9A-F]{6}$/i, { message: "Cor inválida" }).optional(),
   
   limit_amount: z
-    .number({ invalid_type_error: "O limite deve ser um número" })
+    .number({ error: "O limite deve ser um número" })
     .nonnegative({ message: "O limite deve ser zero ou maior" })
     .optional(),
   
   due_date: z
-    .number({ invalid_type_error: "Data de vencimento inválida" })
+    .number({ error: "Data de vencimento inválida" })
     .int({ message: "Data de vencimento deve ser um número inteiro" })
     .min(1, { message: "A data de vencimento deve estar entre 1 e 31" })
     .max(31, { message: "A data de vencimento deve estar entre 1 e 31" })
     .optional(),
   
   closing_date: z
-    .number({ invalid_type_error: "Data de fechamento inválida" })
+    .number({ error: "Data de fechamento inválida" })
     .int({ message: "Data de fechamento deve ser um número inteiro" })
     .min(1, { message: "A data de fechamento deve estar entre 1 e 31" })
     .max(31, { message: "A data de fechamento deve estar entre 1 e 31" })

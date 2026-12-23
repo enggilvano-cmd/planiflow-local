@@ -199,13 +199,13 @@ export function useAddTransactionForm({
     } catch (error) {
       if (error instanceof z.ZodError) {
         const errors: Record<string, string> = {};
-        error.errors.forEach((err) => {
+        error.issues.forEach((err) => {
           const path = err.path.join(".");
           errors[path] = err.message;
         });
         setValidationErrors(errors);
 
-        const firstError = error.errors[0];
+        const firstError = error.issues[0];
         toast({
           title: "Erro de validação",
           description: firstError.message,

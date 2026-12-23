@@ -130,13 +130,13 @@ export function CreditPaymentModal({
       creditPaymentSchema.parse(validationData);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        const firstError = error.errors[0];
+        const firstError = error.issues[0];
         toast({
           title: "Erro de validação",
           description: firstError.message,
           variant: "destructive",
         });
-        logger.error("Validation errors:", error.errors);
+        logger.error("Validation errors:", error.issues);
         return;
       }
     }
