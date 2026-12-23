@@ -39,9 +39,9 @@ export const formatInUserTimezone = (
 /**
  * Obtém a data de hoje como string YYYY-MM-DD no timezone do usuário
  */
-export const getTodayInUserTimezone = (timezone?: string): string => {
+export const getTodayInUserTimezone = (timezone?: string, now: Date = new Date()): string => {
   const tz = timezone || getUserTimezone();
-  return formatInTimeZone(new Date(), tz, 'yyyy-MM-dd');
+  return formatInTimeZone(now, tz, 'yyyy-MM-dd');
 };
 
 /**

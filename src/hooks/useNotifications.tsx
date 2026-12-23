@@ -10,8 +10,10 @@ import {
   getOverdueBillAlerts,
   getLowBalanceAlerts,
   getPendingTransactionReminders,
+  getNotificationPermission,
   requestNotificationPermission,
   showSystemNotification,
+  takeUnshownNotificationIds,
 } from '@/lib/notifications';
 import {
   isPushNotificationSupported,
@@ -203,17 +205,20 @@ export function useNotifications() {
       setUnreadCount(filteredNotifications.filter(n => !n.read).length);
 
       // Show browser notifications for new critical notifications
-      if (filteredNotifications.length > 0 && Notification.permission === 'granted') {
-        filteredNotifications.slice(0, 3).forEach(notification => {
-          // Only show if not already shown (this is a simple check, ideally we'd track shown IDs too)
-          // For now, we rely on the fact that we only show the top 3
-          if (notification.type === 'reminder' || notification.type === 'alert') {
+      if (filteredNotifications.length > 0 && getNotificationPermission() === 'granted') {
+        const candidates = filteredNotifications
+          .slice(0, 3)
+          .filter(n => n.type === 'reminder' || n.type === 'alert');
+        // Só as que ainda não foram exibidas nesta sessão
+        const fresh = new Set(takeUnshownNotificationIds(candidates.map(n => n.id)));
+        candidates
+          .filter(n => fresh.has(n.id))
+          .forEach(notification => {
             showSystemNotification(notification.title, {
               body: notification.message,
               tag: notification.id,
             });
-          }
-        });
+          });
       }
     } catch (error) {
       logger.error('Error checking notifications:', error);
@@ -241,7 +246,7 @@ export function useNotifications() {
         let subscribed = await isPushSubscribed();
         
         // Auto-recovery: If not subscribed but permission granted, try to resubscribe
-        if (!subscribed && Notification.permission === 'granted') {
+        if (!subscribed && getNotificationPermission() === 'granted') {
            logger.info('Permission granted but no subscription found. Attempting to restore...');
            try {
              const subscription = await subscribeToPushNotifications(user.id);
@@ -262,7 +267,7 @@ export function useNotifications() {
 
   // Request notification permission on first load
   useEffect(() => {
-    if (settings.billReminders && Notification.permission === 'default') {
+    if (settings.billReminders && getNotificationPermission() === 'default') {
       void requestNotificationPermission();
     }
   }, [settings.billReminders]);
@@ -278,7 +283,11 @@ export function useNotifications() {
       }
       
       // Se retornou null sem lançar erro, verifique permissões
-      if (Notification.permission === 'denied') {
+      const permission = getNotificationPermission();
+      if (permission === 'unsupported') {
+        return { success: false, error: 'Este navegador não suporta notificações. No iPhone, instale o app na tela inicial.' };
+      }
+      if (permission === 'denied') {
         return { success: false, error: 'Permissão de notificação negada. Habilite nas configurações do navegador.' };
       }
       

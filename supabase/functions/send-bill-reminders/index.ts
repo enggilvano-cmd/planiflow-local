@@ -1,19 +1,34 @@
+/**
+ * Lembretes diários (chamada pelo pg_cron, com CRON_SECRET):
+ * - despesas pendentes que vencem amanhã
+ * - faturas de cartão com vencimento amanhã
+ *
+ * Envia via send-push-notification (service role), que entrega em todos os
+ * aparelhos inscritos do usuário e descarta inscrições expiradas.
+ * "Amanhã" é calculado no fuso de Brasília.
+ */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders } from '../_shared/cors.ts';
 import { requireCronSecret } from '../_shared/cron-auth.ts';
 
-const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY');
-const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY');
-const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT');
+const TIMEZONE = 'America/Sao_Paulo';
 
-interface NotificationPayload {
+interface Reminder {
   title: string;
   body: string;
-  data?: {
-    url?: string;
-    [key: string]: any;
-  };
+  url: string;
+  tag: string;
 }
+
+/** Data de amanhã (YYYY-MM-DD) e o dia do mês, no fuso informado */
+export function tomorrowIn(timeZone: string, now = new Date()): { date: string; day: number } {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const d = new Date(`${today}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return { date: d.toISOString().slice(0, 10), day: d.getUTCDate() };
+}
+
+const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -29,151 +44,118 @@ Deno.serve(async (req) => {
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Calculate tomorrow's date
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(0, 0, 0, 0);
-    
-    const tomorrowEnd = new Date(tomorrow);
-    tomorrowEnd.setHours(23, 59, 59, 999);
+    const tomorrow = tomorrowIn(TIMEZONE);
 
-    // Find pending transactions due tomorrow
-    const { data: pendingTransactions, error: transactionsError } = await supabase
-      .from('transactions')
-      .select('id, description, amount, user_id, date')
-      .eq('status', 'pending')
-      .gte('date', tomorrow.toISOString().split('T')[0])
-      .lte('date', tomorrowEnd.toISOString().split('T')[0]);
+    // Só quem tem aparelho inscrito recebe; evita varrer todo mundo à toa
+    const { data: subs, error: subsError } = await supabase.from('push_subscriptions').select('user_id');
+    if (subsError) throw subsError;
+    const subscribedUsers = [...new Set((subs ?? []).map((s) => s.user_id as string))];
 
-    if (transactionsError) {
-      throw transactionsError;
+    if (subscribedUsers.length === 0) {
+      return json({ success: true, message: 'No push subscriptions', date: tomorrow.date });
     }
 
-    // Find credit card bills due tomorrow
-    const { data: accounts, error: accountsError } = await supabase
-      .from('accounts')
-      .select('id, name, due_date, user_id, limit_amount')
-      .eq('type', 'credit');
+    const [{ data: pending, error: txError }, { data: cards, error: accError }, { data: settingsRows, error: setError }] =
+      await Promise.all([
+        supabase
+          .from('transactions')
+          .select('id, description, amount, user_id')
+          .eq('status', 'pending')
+          .eq('type', 'expense')
+          .eq('date', tomorrow.date)
+          .in('user_id', subscribedUsers),
+        supabase
+          .from('accounts')
+          .select('id, name, due_date, user_id')
+          .eq('type', 'credit')
+          .eq('due_date', tomorrow.day)
+          .in('user_id', subscribedUsers),
+        supabase
+          .from('notification_settings')
+          .select('user_id, notify_pending_transactions, notify_credit_bills')
+          .in('user_id', subscribedUsers),
+      ]);
+    if (txError) throw txError;
+    if (accError) throw accError;
+    if (setError) throw setError;
 
-    if (accountsError) {
-      throw accountsError;
+    // Sem linha de preferências: vale o padrão da tabela (avisar os dois)
+    const settings = new Map((settingsRows ?? []).map((s) => [s.user_id as string, s]));
+    const wants = (userId: string, key: 'notify_pending_transactions' | 'notify_credit_bills') =>
+      settings.get(userId)?.[key] ?? true;
+
+    const byUser = new Map<string, Reminder[]>();
+    const add = (userId: string, r: Reminder) => {
+      if (!byUser.has(userId)) byUser.set(userId, []);
+      byUser.get(userId)!.push(r);
+    };
+
+    // Despesas pendentes: um aviso por usuário (resumo quando houver várias)
+    const pendingByUser = new Map<string, { description: string; amount: number }[]>();
+    for (const tx of pending ?? []) {
+      if (!wants(tx.user_id, 'notify_pending_transactions')) continue;
+      if (!pendingByUser.has(tx.user_id)) pendingByUser.set(tx.user_id, []);
+      pendingByUser.get(tx.user_id)!.push({ description: tx.description, amount: Math.abs(Number(tx.amount)) });
+    }
+    for (const [userId, list] of pendingByUser) {
+      const total = list.reduce((s, t) => s + t.amount, 0);
+      add(userId, {
+        title: list.length === 1 ? 'Conta a pagar amanhã' : `${list.length} contas a pagar amanhã`,
+        body: list.length === 1 ? `${list[0].description} - ${brl(total)}` : `Total de ${brl(total)}`,
+        url: '/transactions',
+        tag: `lembrete-contas-${tomorrow.date}`,
+      });
     }
 
-    // Filter accounts with due_date matching tomorrow's day
-    const tomorrowDay = tomorrow.getDate();
-    const creditBillsDueTomorrow = accounts?.filter(acc => acc.due_date === tomorrowDay) || [];
-
-    // Group notifications by user
-    const userNotifications = new Map<string, NotificationPayload[]>();
-
-    // Add pending transaction notifications
-    pendingTransactions?.forEach(tx => {
-      if (!userNotifications.has(tx.user_id)) {
-        userNotifications.set(tx.user_id, []);
-      }
-      userNotifications.get(tx.user_id)!.push({
-        title: 'Conta a Pagar Amanhã',
-        body: `${tx.description} - R$ ${Math.abs(tx.amount).toFixed(2)}`,
-        data: {
-          url: '/transactions',
-          transactionId: tx.id
-        }
+    for (const card of cards ?? []) {
+      if (!wants(card.user_id, 'notify_credit_bills')) continue;
+      add(card.user_id, {
+        title: 'Fatura do cartão vence amanhã',
+        body: `${card.name} - vencimento dia ${card.due_date}`,
+        url: '/credit-bills',
+        tag: `lembrete-fatura-${card.id}-${tomorrow.date}`,
       });
-    });
-
-    // Add credit bill notifications
-    creditBillsDueTomorrow.forEach(account => {
-      if (!userNotifications.has(account.user_id)) {
-        userNotifications.set(account.user_id, []);
-      }
-      userNotifications.get(account.user_id)!.push({
-        title: 'Fatura de Cartão Vence Amanhã',
-        body: `${account.name} - Vencimento dia ${account.due_date}`,
-        data: {
-          url: '/credit-bills',
-          accountId: account.id
-        }
-      });
-    });
+    }
 
     let notificationsSent = 0;
     let notificationsFailed = 0;
 
-    // Send notifications to each user
-    for (const [userId, notifications] of userNotifications) {
-      // Get user's notification settings
-      const { data: settings } = await supabase
-        .from('notification_settings')
-        .select('notify_pending_transactions, notify_credit_bills')
-        .eq('user_id', userId)
-        .single();
-
-      if (!settings?.notify_pending_transactions && !settings?.notify_credit_bills) {
-        continue;
-      }
-
-      // Get user's push subscriptions
-      const { data: subscriptions, error: subsError } = await supabase
-        .from('push_subscriptions')
-        .select('endpoint, p256dh, auth')
-        .eq('user_id', userId);
-
-      if (subsError || !subscriptions || subscriptions.length === 0) {
-        continue;
-      }
-
-      // Send notification to each subscription
-      for (const subscription of subscriptions) {
-        for (const notification of notifications) {
-          try {
-            // Use Web Push protocol to send notification
-            const pushSubscription = {
-              endpoint: subscription.endpoint,
-              keys: {
-                p256dh: subscription.p256dh,
-                auth: subscription.auth
-              }
-            };
-
-            // Call send-push-notification edge function
-            const { error: pushError } = await supabase.functions.invoke('send-push-notification', {
-              body: {
-                subscription: pushSubscription,
-                notification
-              }
-            });
-
-            if (pushError) {
-              notificationsFailed++;
-            } else {
-              notificationsSent++;
-            }
-          } catch (error) {
-            notificationsFailed++;
-          }
+    for (const [userId, reminders] of byUser) {
+      for (const r of reminders) {
+        const { error } = await supabase.functions.invoke('send-push-notification', {
+          body: { userId, title: r.title, body: r.body, url: r.url, tag: r.tag },
+        });
+        if (error) {
+          notificationsFailed++;
+          console.error('[send-bill-reminders] falha ao enviar', { userId, tag: r.tag, error: error.message });
+        } else {
+          notificationsSent++;
         }
       }
     }
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: 'Bill reminders processed',
-        stats: {
-          pendingTransactions: pendingTransactions?.length || 0,
-          creditBills: creditBillsDueTomorrow.length,
-          notificationsSent,
-          notificationsFailed,
-          usersNotified: userNotifications.size
-        }
-      }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return json({
+      success: true,
+      message: 'Bill reminders processed',
+      date: tomorrow.date,
+      stats: {
+        pendingTransactions: pending?.length ?? 0,
+        creditBills: cards?.length ?? 0,
+        notificationsSent,
+        notificationsFailed,
+        usersNotified: byUser.size,
+      },
+    });
   } catch (err) {
     const error = err as { message?: string };
-    return new Response(
-      JSON.stringify({ error: error.message || 'Unknown error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    console.error('[send-bill-reminders]', error);
+    return json({ error: error.message || 'Unknown error' }, 500);
   }
 });
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}

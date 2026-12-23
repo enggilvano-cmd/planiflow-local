@@ -46,10 +46,6 @@ export const SystemSettings = lazy(() =>
   import('@/components/settings/SystemSettings')
 );
 
-export const DatabasePerformanceTest = lazy(() => 
-  import('@/components/debug/DatabasePerformanceTest').then(module => ({ default: module.DatabasePerformanceTest }))
-);
-
 // PWA and debugging components - removed as components don't exist
 
 // User management components

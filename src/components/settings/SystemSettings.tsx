@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DatabasePerformanceTest } from "@/components/debug/DatabasePerformanceTest";
-import { Settings, Database } from "lucide-react";
+import { Settings } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -90,14 +89,10 @@ export default function SystemSettings() {
   return (
     <div className="container mx-auto p-6 space-y-6">
       <Tabs defaultValue="settings" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-1">
           <TabsTrigger value="settings" className="flex items-center gap-2">
             <Settings className="h-4 w-4" />
             Configurações
-          </TabsTrigger>
-          <TabsTrigger value="performance" className="flex items-center gap-2">
-            <Database className="h-4 w-4" />
-            Performance
           </TabsTrigger>
         </TabsList>
 
@@ -139,9 +134,6 @@ export default function SystemSettings() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="performance" className="space-y-6">
-          <DatabasePerformanceTest />
-        </TabsContent>
       </Tabs>
     </div>
   );

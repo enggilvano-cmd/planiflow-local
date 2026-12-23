@@ -153,6 +153,25 @@ export function calculateInvoiceMonthByDue(
 }
 
 /**
+ * Mês da fatura de um lançamento de cartão.
+ *
+ * Usa o mês gravado no lançamento sempre que existir: o banco o mantém
+ * (gatilho trg_set_transaction_invoice_month) e ele não muda quando o dia de
+ * fechamento do cartão é alterado depois. Sem mês gravado, calcula pelo
+ * fechamento atual.
+ */
+export function effectiveInvoiceMonth(
+  t: { invoice_month?: string | null },
+  transactionDate: Date,
+  account: { closing_date?: number | null; due_date?: number | null }
+): string {
+  if (t.invoice_month) {return t.invoice_month;}
+  return account.closing_date
+    ? calculateInvoiceMonthByDue(transactionDate, account.closing_date, account.due_date || 1)
+    : format(transactionDate, "yyyy-MM");
+}
+
+/**
  * Retorna a data de hoje como uma string no formato "YYYY-MM-DD".
  * ✅ BUGFIX P0: Agora usa o sistema de timezone robusto
  */
@@ -360,14 +379,9 @@ export function calculateBillDetails(
     }
 
     // 2. Calcula o Saldo da Fatura Atual (currentBillAmount)
-    // Se o usuário marcou override manual, usa o invoice_month salvo; caso contrário calcula
-    const effectiveInvoiceMonth = ('invoice_month_overridden' in t && t.invoice_month_overridden && t.invoice_month)
-      ? t.invoice_month
-      : (account.closing_date
-          ? calculateInvoiceMonthByDue(tDate, account.closing_date, account.due_date || 1)
-          : format(tDate, "yyyy-MM"));
-
-    const belongsToCurrentBill = effectiveInvoiceMonth === currentInvoiceMonth;
+    // Mês gravado no lançamento; sem ele, calculado pelo fechamento atual
+    const txInvoiceMonth = effectiveInvoiceMonth(t, tDate, account);
+    const belongsToCurrentBill = txInvoiceMonth === currentInvoiceMonth;
 
     if (belongsToCurrentBill) {
       // APENAS transações concluídas são contabilizadas na fatura
@@ -382,7 +396,7 @@ export function calculateBillDetails(
     }
     // 3. Calcula a Próxima Fatura (nextBillAmount)
     else {
-      const belongsToNextBill = effectiveInvoiceMonth === nextInvoiceMonth;
+      const belongsToNextBill = txInvoiceMonth === nextInvoiceMonth;
       // APENAS transações concluídas são contabilizadas na próxima fatura
       if (belongsToNextBill && t.status === 'completed') {
         if (t.type === 'expense') {

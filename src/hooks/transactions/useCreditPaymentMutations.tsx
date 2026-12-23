@@ -9,6 +9,14 @@ import { logger } from '@/lib/logger';
 import { queryKeys } from '@/lib/queryClient';
 import { getErrorMessage } from '@/lib/errorUtils';
 import { newClientId } from '@/lib/clientId';
+import { edgeFunctionErrorMessage } from '@/lib/edgeFunctionErrors';
+
+/** Novo saldo devolvido pelo pagamento: objeto (atual) ou lista (versão antiga da função). */
+function newBalanceOf(value: unknown): number | undefined {
+  const record = (Array.isArray(value) ? value[0] : value) as { new_balance?: unknown } | null | undefined;
+  const n = record?.new_balance;
+  return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
+}
 
 export function useCreditPaymentMutations() {
   const { user } = useAuth();
@@ -55,7 +63,7 @@ export function useCreditPaymentMutations() {
 
       if (error) {
         logger.error('Erro ao processar pagamento de fatura:', error);
-        throw new Error(error.message || 'Falha ao processar pagamento');
+        throw new Error(await edgeFunctionErrorMessage(error, 'Falha ao processar pagamento'));
       }
 
       logger.info('🔄 Refazendo fetch após pagamento...');
@@ -63,8 +71,9 @@ export function useCreditPaymentMutations() {
       await invalidateTransactions();
 
       return {
-        creditAccount: { ...creditAccount, balance: data.credit_balance?.[0]?.new_balance || creditAccount.balance },
-        bankAccount: { ...bankAccount, balance: data.debit_balance?.[0]?.new_balance || bankAccount.balance },
+        // ?? e não ||: saldo 0 (fatura quitada) é um valor válido
+        creditAccount: { ...creditAccount, balance: newBalanceOf(data?.credit_balance) ?? creditAccount.balance },
+        bankAccount: { ...bankAccount, balance: newBalanceOf(data?.debit_balance) ?? bankAccount.balance },
       };
     } catch (error: unknown) {
       logger.error('Error processing credit payment:', error);
@@ -98,8 +107,8 @@ export function useCreditPaymentMutations() {
         )
       );
 
-      const errors = results.filter(r => r.error);
-      if (errors.length > 0) {throw errors[0].error;}
+      const failed = results.find(r => r.error);
+      if (failed?.error) {throw new Error(await edgeFunctionErrorMessage(failed.error, 'Falha ao estornar'));}
 
       logger.info('🔄 Refazendo fetch após estorno...');
       // ✅ Invalidação imediata dispara refetch automático sem delay

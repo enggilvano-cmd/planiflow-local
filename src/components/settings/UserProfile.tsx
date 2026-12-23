@@ -138,21 +138,11 @@ export function UserProfile() {
       });
       }
 
-      // Update profile data (do NOT change profiles.email until confirmation)
-      const updates: {
-        full_name: string;
-        email?: string;
-      } = {
-        full_name: formData.fullName,
-      };
-      if (!emailChanged) {
-        updates.email = formData.email;
-      }
-
-      const { error } = await supabase
-        .from('profiles')
-        .update(updates)
-        .eq('user_id', profile.user_id);
+      // Usuário comum não tem UPDATE direto em profiles (papel/ativo/assinatura
+      // são de segurança): antes o UPDATE gravava 0 linhas sem erro e a tela dizia
+      // "atualizado". A função só altera o nome e sincroniza o e-mail do perfil com
+      // o já confirmado em auth.users (o novo só vale após a confirmação).
+      const { error } = await supabase.rpc('update_own_profile', { p_full_name: formData.fullName });
 
       if (error) {throw error;}
 

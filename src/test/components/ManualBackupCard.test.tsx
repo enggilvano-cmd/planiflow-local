@@ -18,7 +18,9 @@ const collectBackupData = vi.fn(async () => {
 });
 const downloadBackupFile = vi.fn((_data: unknown, prefix?: string) => { order.push(`download:${prefix ?? 'backup'}`); return 'arquivo.json'; });
 const restoreBackup = vi.fn(async (_b: unknown) => { order.push('restore'); return { accounts: 1, categories: 1, transactions: 2, settings: false }; });
+const countCurrentTransactions = vi.fn(async (): Promise<number | null> => 2);
 vi.mock('@/lib/backup/backupService', () => ({
+  countCurrentTransactions: () => countCurrentTransactions(),
   collectBackupData: () => collectBackupData(),
   downloadBackupFile: (d: unknown, p?: string) => downloadBackupFile(d, p),
   restoreBackup: (b: unknown) => restoreBackup(b),
@@ -80,6 +82,24 @@ describe('ManualBackupCard', () => {
     const sent = restoreBackup.mock.calls[0][0] as { transactions: unknown[] };
     expect(sent.transactions).toHaveLength(2);
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Backup restaurado' })));
+  });
+
+  it('mostra quantas transações existem hoje', async () => {
+    render(<ManualBackupCard />);
+    pickFile(backupJson);
+    expect(await screen.findByText(/Hoje você tem/)).toBeTruthy();
+    expect(screen.queryByText(/provavelmente está incompleto/)).toBeNull();
+  });
+
+  it('backup antigo cortado em 1.000: avisa que está incompleto', async () => {
+    countCurrentTransactions.mockResolvedValueOnce(3281);
+    const mil = JSON.stringify({
+      accounts: [{ id: 'a1', name: 'C', type: 'checking' }],
+      transactions: Array.from({ length: 1000 }, (_, i) => ({ id: 't' + i, description: 'x', account_id: 'a1' })),
+    });
+    render(<ManualBackupCard />);
+    pickFile(mil);
+    expect(await screen.findByText(/provavelmente está incompleto/)).toBeTruthy();
   });
 
   it('falha na restauração: avisa que nada foi alterado', async () => {

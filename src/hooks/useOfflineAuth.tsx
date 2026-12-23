@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from './useAuth';
 import { useOnlineStatus } from './useOnlineStatus';
-import { offlineQueue } from '@/lib/offlineQueue';
 import { offlineDatabase } from '@/lib/offlineDatabase';
-import { useToast } from '@/hooks/use-toast';
+import { offlineSync } from '@/lib/offlineSync';
+import { clearLocalAuthSession, countUnsyncedOperations } from '@/lib/auth/pendingChanges';
 import { logger } from '@/lib/logger';
 import { safeStorage } from '@/lib/safeStorage';
 import type { User } from '@supabase/supabase-js';
 
 const USER_CACHE_KEY = 'planiflow_offline_user';
 
+export interface SignOutResult {
+  error: unknown;
+  /** true: há alterações não sincronizadas e o logout NÃO foi feito */
+  blocked?: boolean;
+  pendingCount?: number;
+}
+
 export function useOfflineAuth() {
   const isOnline = useOnlineStatus();
   const auth = useAuth();
-  const { toast } = useToast();
   
   // Cache local para persistir o usuário mesmo se o Supabase falhar offline
   const [cachedUser, setCachedUser] = useState<User | null>(() => {
@@ -30,7 +36,28 @@ export function useOfflineAuth() {
     }
   }, [auth.user]);
 
-  const signOut = useCallback(async () => {
+  /**
+   * Sair. Se houver alterações feitas offline ainda não enviadas, tenta
+   * sincronizar; se sobrar algo, NÃO sai e devolve blocked + pendingCount para
+   * a tela perguntar. Só com discardPending as alterações são descartadas.
+   * (Antes o logout apagava a fila sem aviso: lançamentos offline sumiam.)
+   */
+  const signOut = useCallback(async (options?: { discardPending?: boolean }): Promise<SignOutResult> => {
+    if (!options?.discardPending) {
+      let pending = await countUnsyncedOperations();
+      if (pending > 0 && isOnline) {
+        try {
+          await offlineSync.syncAll();
+        } catch (e) {
+          logger.warn('Sincronização antes do logout falhou:', e);
+        }
+        pending = await countUnsyncedOperations();
+      }
+      if (pending > 0) {
+        return { error: null, blocked: true, pendingCount: pending };
+      }
+    }
+
     // 1. Limpeza imediata do cache local (crítico para segurança)
     safeStorage.removeItem(USER_CACHE_KEY);
     setCachedUser(null);
@@ -62,27 +89,18 @@ export function useOfflineAuth() {
     }
 
     if (isOnline) {
-      return auth.signOut();
+      const { error } = await auth.signOut();
+      return { error };
     }
 
-    // 3. Processo Offline: Enfileira o logout para o servidor saber depois
-    try {
-      await offlineQueue.enqueue({
-        type: 'logout',
-        data: {}
-      });
-
-      // Força o redirecionamento visual
-      window.location.href = '/auth';
-      
-      return { error: null };
-    } catch (error) {
-      logger.error('Failed to queue logout:', error);
-      // Mesmo com erro, garante a saída do usuário
-      window.location.href = '/auth';
-      return { error: error as any };
-    }
-  }, [isOnline, auth, toast]);
+    // 4. Offline: o supabase.auth.signOut() precisa de rede e, sem ela, NÃO
+    // remove a sessão salva — o app reabria logado. Antes ainda se enfileirava
+    // um 'logout' que, na volta da rede, deslogava de novo e apagava a fila
+    // (inclusive o que fosse feito depois). Agora a sessão local é removida aqui.
+    clearLocalAuthSession();
+    window.location.href = '/auth';
+    return { error: null };
+  }, [isOnline, auth]);
 
   // Se auth.user for nulo (ex: sem net), usa o cachedUser
   const effectiveUser = auth.user || cachedUser;

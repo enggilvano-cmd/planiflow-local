@@ -15,9 +15,9 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
 import { BackupFileError, checkBackupFile, hasBackupData, parseBackup, type BackupSummary } from "@/lib/backup/backupFile";
-import { collectBackupData, downloadBackupFile, restoreBackup } from "@/lib/backup/backupService";
+import { collectBackupData, countCurrentTransactions, downloadBackupFile, restoreBackup } from "@/lib/backup/backupService";
 
-type PendingRestore = ReturnType<typeof parseBackup> & { fileName: string };
+type PendingRestore = ReturnType<typeof parseBackup> & { fileName: string; currentTransactions: number | null };
 
 const RELOAD_DELAY_MS = 1500;
 
@@ -28,6 +28,10 @@ const readFileText = (file: File): Promise<string> => new Promise((resolve, reje
   reader.onerror = () => reject(reader.error ?? new Error('Erro ao ler o arquivo'));
   reader.readAsText(file);
 });
+
+/** Backups gerados antes da correção paravam em 1.000 transações (limite por consulta do servidor). */
+export const looksTruncated = (inBackup: number, current: number | null | undefined): boolean =>
+  inBackup > 0 && inBackup % 1000 === 0 && typeof current === "number" && current > inBackup;
 
 const describeSummary = (s: BackupSummary): string =>
   `${s.accounts} contas, ${s.categories} categorias e ${s.transactions} transações`;
@@ -68,7 +72,8 @@ export function ManualBackupCard(): JSX.Element {
     try {
       checkBackupFile(file);
       const parsed = parseBackup(await readFileText(file));
-      setPending({ ...parsed, fileName: file.name });
+      const currentTransactions = await countCurrentTransactions().catch(() => null);
+      setPending({ ...parsed, fileName: file.name, currentTransactions });
     } catch (error) {
       const description = error instanceof BackupFileError ? error.message : 'Erro ao ler o arquivo';
       if (!(error instanceof BackupFileError)) {logger.error('Erro ao ler backup:', error);}
@@ -154,6 +159,15 @@ export function ManualBackupCard(): JSX.Element {
                   Seus dados atuais (contas, categorias e transações) serão <strong>substituídos</strong> pelos
                   do arquivo <strong>{pending?.fileName}</strong>: {pending ? describeSummary(pending.summary) : ''}.
                 </p>
+                {typeof pending?.currentTransactions === "number" && (
+                  <p>Hoje você tem <strong>{pending.currentTransactions} transações</strong>.</p>
+                )}
+                {pending && looksTruncated(pending.summary.transactions, pending.currentTransactions) && (
+                  <p className="text-destructive font-medium">
+                    Atenção: este arquivo tem exatamente {pending.summary.transactions} transações — versões antigas do
+                    backup paravam em 1.000. Ele provavelmente está incompleto e restaurá-lo apagaria as demais.
+                  </p>
+                )}
                 <p>Antes, um backup dos seus dados atuais será baixado automaticamente.</p>
                 <p>Se algo der errado durante a restauração, nada é alterado.</p>
               </div>

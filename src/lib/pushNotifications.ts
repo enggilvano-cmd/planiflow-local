@@ -1,10 +1,26 @@
 // Push notification utilities for service worker integration
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
+import { canShowNotifications, getNotificationPermission } from '@/lib/notifications';
 
 // VAPID public key for push notifications
 // This will be generated and stored as a secret
-const VAPID_PUBLIC_KEY = 'BNGj1HbKCx7vZUS2oE6rsbJrttyRgC4V9OYbi3RcaWbicZMBwm_m_K5eU8188MRF-sB1imKfONhmuKf2bPffTwI';
+// Par gerado em 23/12/2026; a privada fica só no .env do servidor (VAPID_PRIVATE_KEY).
+// A chave anterior nunca teve a privada configurada no servidor self-hosted.
+export const VAPID_PUBLIC_KEY = 'BMalBbmttA_nt58At2HDs-780Um67i1--i7mJhG-0qtxnjiusYevcuBuseavf6lCNMT_JaGTF6BYscmMdRH9X-M';
+
+/**
+ * A inscrição foi criada com a chave pública atual? Inscrições feitas com uma
+ * chave antiga nunca recebem push (o serviço recusa a assinatura do servidor).
+ * Navegador que não informa a chave: assume que sim.
+ */
+export function subscriptionUsesCurrentKey(subscription: PushSubscription): boolean {
+  const key = subscription.options?.applicationServerKey;
+  if (!key) {return true;}
+  const current = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+  const used = new Uint8Array(key);
+  return used.length === current.length && used.every((b, i) => b === current[i]);
+}
 
 export interface PushSubscriptionData {
   endpoint: string;
@@ -74,14 +90,16 @@ function cleanupResources(contextId: string): void {
  * Check if push notifications are supported
  */
 export function isPushNotificationSupported(): boolean {
-  return 'serviceWorker' in navigator && 'PushManager' in window;
+  // Sem a API Notification (Safari do iPhone fora do app instalado) não há push
+  return 'serviceWorker' in navigator && 'PushManager' in window && canShowNotifications();
 }
 
 /**
  * Check current push notification permission
  */
 export function getPushNotificationPermission(): NotificationPermission {
-  return Notification.permission;
+  const permission = getNotificationPermission();
+  return permission === 'unsupported' ? 'denied' : permission;
 }
 
 /**
@@ -159,6 +177,17 @@ async function waitForActivation(registration: ServiceWorkerRegistration): Promi
   });
 }
 
+/** Endpoint push deste aparelho (para limpar o antigo quando ele mudar). */
+const ENDPOINT_KEY = 'planiflow:push-endpoint';
+function readSavedEndpoint(): string | null {
+  try { return localStorage.getItem(ENDPOINT_KEY); } catch { return null; }
+}
+function saveEndpoint(endpoint: string | null): void {
+  try {
+    if (endpoint) {localStorage.setItem(ENDPOINT_KEY, endpoint);} else {localStorage.removeItem(ENDPOINT_KEY);}
+  } catch { /* sem localStorage */ }
+}
+
 /**
  * Subscribe to push notifications
  */
@@ -215,22 +244,11 @@ export async function subscribeToPushNotifications(userId: string): Promise<Push
       try {
         await waitForActivation(registration);
       } catch (e) {
-        logger.warn('SW activation timed out. Unregistering and retrying...', e);
-        // Force unregister to clear any bad state
-        await registration.unregister();
-        
-        // Try fresh register with specific scope
-        try {
-          registration = await navigator.serviceWorker.register('/push-sw.js', { 
-            scope: '/push/',
-            type: 'classic'
-          });
-          logger.info('Re-registered Push Service Worker');
-          await waitForActivation(registration);
-        } catch (e2) {
-           logger.error('Critical failure in SW activation retry:', e2);
-           throw new Error('Falha crítica na ativação do Service Worker. Tente limpar o cache do navegador e recarregar.');
-        }
+        // NÃO desregistrar: isso cancela a inscrição push e a próxima tentativa
+        // cria outro endpoint, deixando o antigo órfão no banco (chegaram a 178
+        // inscrições para um único usuário).
+        logger.warn('SW activation timed out', e);
+        throw new Error('O serviço de notificações ainda está ativando. Tente novamente em alguns segundos.');
       }
     }
 
@@ -240,6 +258,14 @@ export async function subscribeToPushNotifications(userId: string): Promise<Push
 
     // Check if already subscribed
     let subscription = await registration.pushManager.getSubscription();
+
+    // Inscrição feita com outra chave (troca de chaves VAPID): cancela e refaz.
+    // O endpoint antigo sai do banco pelo controle de endpoint salvo, abaixo.
+    if (subscription && !subscriptionUsesCurrentKey(subscription)) {
+      logger.info('Push subscription uses an old VAPID key. Re-subscribing...');
+      await subscription.unsubscribe();
+      subscription = null;
+    }
 
     // If not subscribed, create new subscription
     if (!subscription) {
@@ -258,11 +284,6 @@ export async function subscribeToPushNotifications(userId: string): Promise<Push
         throw subError;
       }
     } else {
-      // If already subscribed, we should check if we need to resubscribe (e.g. key rotation)
-      // But we can't easily check the key.
-      // For now, we assume if it exists, it's valid.
-      // However, if the user is reporting issues, maybe we should force re-subscribe?
-      // Let's just log it.
       logger.info('Using existing push subscription');
     }
 
@@ -310,6 +331,19 @@ export async function subscribeToPushNotifications(userId: string): Promise<Push
       throw new Error(`Database error: ${error.message}`);
     }
 
+    // Este aparelho trocou de endpoint (inscrição perdida e recriada): remove o
+    // anterior, senão ele fica no banco para sempre
+    const previousEndpoint = readSavedEndpoint();
+    if (previousEndpoint && previousEndpoint !== pushData.endpoint) {
+      const { error: oldError } = await supabase
+        .from('push_subscriptions')
+        .delete()
+        .eq('user_id', userId)
+        .eq('endpoint', previousEndpoint);
+      if (oldError) {logger.warn('Não foi possível remover a inscrição anterior:', oldError);}
+    }
+    saveEndpoint(pushData.endpoint);
+
     logger.info('Push notification subscription successful');
     return pushData;
   } catch (error) {
@@ -350,6 +384,7 @@ export async function unsubscribeFromPushNotifications(userId: string): Promise<
         logger.info('Browser push subscription cancelled');
       }
 
+      saveEndpoint(null);
       // Remove from database
       const { error } = await supabase
         .from('push_subscriptions')
@@ -388,7 +423,9 @@ export async function isPushSubscribed(): Promise<boolean> {
     }
     
     const subscription = await registration.pushManager.getSubscription();
-    return subscription !== null;
+    // Com chave antiga conta como não inscrito: o auto-restauro do
+    // useNotifications refaz a inscrição com a chave atual
+    return subscription !== null && subscriptionUsesCurrentKey(subscription);
   } catch (error) {
     logger.error('Error checking push subscription:', error);
     return false;

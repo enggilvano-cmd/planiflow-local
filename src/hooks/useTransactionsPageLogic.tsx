@@ -288,9 +288,14 @@ export function useTransactionsPageLogic({
 
   // Fetch aggregated totals
   useEffect(() => {
+    // Respostas fora de ordem: ao trocar filtros rápido, uma resposta ANTIGA
+    // podia chegar depois e sobrescrever os totais do filtro atual.
+    let cancelled = false;
     const fetchAggregatedTotals = async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        // Sessão local (sem ida ao servidor de autenticação a cada filtro)
+        const { data: { session } } = await supabase.auth.getSession();
+        const user = session?.user;
         if (!user) {return;}
 
         const params: Record<string, unknown> = {
@@ -323,6 +328,7 @@ export function useTransactionsPageLogic({
           throw error;
         }
         
+        if (cancelled) {return;}
         if (data && data.length > 0) {
           logger.info("Aggregated totals received:", data[0]);
           setAggregatedTotals({
@@ -334,6 +340,7 @@ export function useTransactionsPageLogic({
           logger.warn("No data returned from get_transactions_totals");
         }
       } catch (error) {
+        if (cancelled) {return;}
         logger.error("Error fetching aggregated totals:", error);
         
         // ⚠️ FALLBACK: Cálculo local quando RPC falha
@@ -416,6 +423,7 @@ export function useTransactionsPageLogic({
     };
 
     void fetchAggregatedTotals();
+    return () => { cancelled = true; };
   }, [
     filterType,
     filterStatus,

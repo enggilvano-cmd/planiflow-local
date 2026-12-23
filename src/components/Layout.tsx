@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useOfflineAuth } from "@/hooks/useOfflineAuth";
+import { useSafeSignOut } from "@/components/auth/useSafeSignOut";
 import { NotificationBell } from "@/components/NotificationBell";
 import { InstallPWA } from "@/components/InstallPWA";
 import { useExpirationNotifications } from "@/hooks/useExpirationNotifications";
@@ -57,6 +58,7 @@ const menuItems = [
 
 function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPageChange: (page: string) => void }) {
   const { profile, isAdmin, signOut, getSubscriptionTimeRemaining } = useOfflineAuth();
+  const { requestSignOut, signOutDialog } = useSafeSignOut(signOut);
   const { state: sidebarState, setOpenMobile } = useSidebar();
   const isMobile = useIsMobile();
   const isCollapsed = sidebarState === "collapsed";
@@ -72,6 +74,8 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
   };
 
   return (
+    <>
+    {signOutDialog}
     <Sidebar 
       className={cn(
         "transition-all duration-300 ease-out",
@@ -281,7 +285,7 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
                   </>
                 )}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={signOut} className="text-destructive">
+                <DropdownMenuItem onClick={() => void requestSignOut()} className="text-destructive">
                   <LogOut className="mr-2 h-4 w-4" />
                   Sair
                 </DropdownMenuItem>
@@ -291,12 +295,14 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
         </div>
       </SidebarContent>
     </Sidebar>
+    </>
   );
 }
 
 function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashboardHeaderCallbacks, pageHeaderButtons }: LayoutProps) {
   const isMobile = useIsMobile();
   const { profile, isAdmin, signOut } = useOfflineAuth();
+  const { requestSignOut, signOutDialog } = useSafeSignOut(signOut);
   const { open } = useSidebar();
   const mainRef = React.useRef<HTMLElement>(null);
   const { isVisible } = useScrollDirection(mainRef.current);
@@ -306,6 +312,7 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
 
   return (
     <>
+      {signOutDialog}
       {/* Mobile Header - Fixed with safe area */}
       {isMobile && (
         <header className={cn(
@@ -369,7 +376,7 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
                       </>
                     )}
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={signOut} className="text-destructive">
+                    <DropdownMenuItem onClick={() => void requestSignOut()} className="text-destructive">
                       <LogOut className="mr-2 h-4 w-4" />
                       Sair
                     </DropdownMenuItem>

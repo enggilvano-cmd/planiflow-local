@@ -272,10 +272,10 @@ describe('contas e categorias', () => {
     await expect(run('edit_category', { category_id: 'c', updates: {} })).rejects.toThrow('Editar categoria: em uso');
   });
 
-  it('logout: sai e limpa o banco local', async () => {
+  it('logout antigo da fila: só descarta (não desloga a sessão atual nem apaga a fila)', async () => {
     await run('logout');
-    expect(signOut).toHaveBeenCalled();
-    expect(db.clearAll).toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(db.clearAll).not.toHaveBeenCalled();
   });
 });
 

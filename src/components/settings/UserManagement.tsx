@@ -149,42 +149,14 @@ export function UserManagement() {
     try {
       logger.debug('Updating user role:', { userId, newRole });
       
-      // Update role in user_roles table (security best practice)
-      // First, delete existing role(s)
-      const { error: deleteError } = await supabase
-        .from('user_roles')
-        .delete()
-        .eq('user_id', userId);
+      // Uma transação no servidor (antes: apagar e depois inserir, em 2 chamadas —
+      // falha no meio deixava o usuário sem papel; admin rebaixando a si mesmo
+      // ficava trancado fora). A função também registra a auditoria.
+      const { error } = await supabase.rpc('admin_set_user_role', { p_user_id: userId, p_role: newRole });
 
-      if (deleteError) {
-        logger.error('Error deleting old role:', deleteError);
-        throw deleteError;
-      }
-
-      // Then, insert new role
-      const { error: insertError } = await supabase
-        .from('user_roles')
-        .insert({ user_id: userId, role: newRole });
-
-      if (insertError) {
-        logger.error('Error inserting new role:', insertError);
-        throw insertError;
-      }
-
-      logger.success('User role updated successfully in user_roles table');
-
-      // Log the activity
-      try {
-        await supabase.rpc('log_user_activity', {
-          p_user_id: profile?.user_id || '',
-          p_action: 'user_role_updated',
-          p_resource_type: 'user_roles',
-          p_resource_id: userId,
-          p_new_values: { role: newRole }
-        });
-        logger.success('Activity logged successfully');
-      } catch (logError) {
-        logger.error('Error logging activity:', logError);
+      if (error) {
+        logger.error('Error updating role:', error);
+        throw error;
       }
 
       setUsers(prev => prev.map(user => 
