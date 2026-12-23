@@ -14,6 +14,8 @@ const KNOWN: Record<string, string> = {
   'Invalid accounts': 'Conta inválida ou que não pertence a você.',
   'Unauthorized': 'Sua sessão expirou. Entre novamente.',
   'Transaction not found': 'Lançamento não encontrado (talvez já tenha sido excluído).',
+  'Account inactive or subscription expired':
+    'Sua conta está inativa ou o período de acesso terminou. Fale com o administrador.',
 };
 
 export async function edgeFunctionErrorMessage(error: unknown, fallback = 'Erro desconhecido'): Promise<string> {

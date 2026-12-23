@@ -16,6 +16,8 @@ describe('edgeFunctionErrorMessage', () => {
   it('traduz as mensagens de regra conhecidas', async () => {
     expect(await edgeFunctionErrorMessage(httpError({ error: 'Period is locked' })))
       .toMatch(/período está fechado/);
+    expect(await edgeFunctionErrorMessage(httpError({ error: 'Account inactive or subscription expired' })))
+      .toMatch(/conta está inativa/);
   });
 
   it('corpo ilegível: cai no texto padrão em vez do genérico', async () => {
