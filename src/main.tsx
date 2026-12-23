@@ -1,3 +1,5 @@
+// Antes de tudo: lê o link de recuperação de senha antes de o supabase-js limpar o endereço
+import './lib/auth/passwordRecovery'
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
 import App from './App.tsx'
