@@ -124,7 +124,7 @@ export function useAccountHandlers() {
         for (let i = 0; i < accountsData.length; i++) {
           const result = importAccountSchema.safeParse(accountsData[i]);
           if (!result.success) {
-            const errorMessages = result.error.errors.map((e: z.ZodIssue) => e.message).join(', ');
+            const errorMessages = result.error.issues.map((e) => e.message).join(', ');
             validationErrors.push(`Linha ${i + 1}: ${errorMessages}`);
           } else {
             validatedAccounts.push(result.data);

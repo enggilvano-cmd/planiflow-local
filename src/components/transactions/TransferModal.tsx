@@ -68,10 +68,10 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
       const error = validationResult.error;
       toast({
         title: "Erro de Validação",
-        description: error.errors.map(e => e.message).join(", "),
+        description: error.issues.map(e => e.message).join(", "),
         variant: "destructive",
       });
-      logger.error("Validation errors:", error.errors);
+      logger.error("Validation errors:", error.issues);
       return;
     }
 

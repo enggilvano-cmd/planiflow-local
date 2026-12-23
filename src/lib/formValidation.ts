@@ -33,7 +33,7 @@ export const transactionFormSchema = z.object({
     }, 'Data inválida'),
   
   type: z.enum(['income', 'expense', 'transfer'], {
-    errorMap: () => ({ message: 'Tipo inválido' }),
+    error: 'Tipo inválido',
   }),
   
   category_id: z
@@ -46,7 +46,7 @@ export const transactionFormSchema = z.object({
     .uuid('ID de conta inválido'),
   
   status: z.enum(['pending', 'completed'], {
-    errorMap: () => ({ message: 'Status inválido' }),
+    error: 'Status inválido',
   }),
   
   to_account_id: z
@@ -108,7 +108,7 @@ export const accountFormSchema = z.object({
     .trim(),
   
   type: z.enum(['checking', 'savings', 'credit', 'investment', 'meal_voucher'], {
-    errorMap: () => ({ message: 'Tipo de conta inválido' }),
+    error: 'Tipo de conta inválido',
   }),
   
   balance: z
@@ -189,7 +189,7 @@ export const categoryFormSchema = z.object({
     .trim(),
   
   type: z.enum(['income', 'expense', 'both'], {
-    errorMap: () => ({ message: 'Tipo de categoria inválido' }),
+    error: 'Tipo de categoria inválido',
   }),
   
   color: z
@@ -305,7 +305,7 @@ export function validateFormData<T>(
  * Format Zod errors for user-friendly display
  */
 export function formatZodErrors(error: z.ZodError): string[] {
-  return error.errors.map((err) => {
+  return error.issues.map((err) => {
     const path = err.path.join('.');
     return path ? `${path}: ${err.message}` : err.message;
   });

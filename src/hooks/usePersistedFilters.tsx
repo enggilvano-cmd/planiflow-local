@@ -29,7 +29,7 @@ export function usePersistedFilters<T>(
         const validationResult = schema.safeParse(stored);
         if (!validationResult.success) {
           logger.warn(`Invalid persisted filters for "${storageKey}", using defaults`, {
-            errors: validationResult.error.errors
+            errors: validationResult.error.issues
           });
           return initialState;
         }
@@ -55,7 +55,7 @@ export function usePersistedFilters<T>(
           const validationResult = schema.safeParse(nextState);
           if (!validationResult.success) {
             logger.error(`Invalid filters for "${storageKey}"`, {
-              errors: validationResult.error.errors
+              errors: validationResult.error.issues
             });
             return prevState; // Manter estado anterior se validação falhar
           }
