@@ -13,6 +13,43 @@ import { getErrorMessage } from '@/lib/errorUtils';
 import { generateUUID } from '@/lib/utils';
 import { toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
 import { edgeFunctionErrorMessage } from '@/lib/edgeFunctionErrors';
+import { isTransferLike } from '@/lib/transferFilterUtils';
+
+type BalanceFields = Pick<Transaction, 'amount' | 'type' | 'status' | 'account_id'>;
+
+/** Efeito no saldo (REAIS, com sinal): só lançamento concluído conta. */
+function balanceEffect(t: Pick<Transaction, 'amount' | 'type' | 'status'>): number {
+  if (t.status !== 'completed') {return 0;}
+  if (t.type === 'expense') {return -Math.abs(t.amount);}
+  if (t.type === 'income') {return Math.abs(t.amount);}
+  return 0;
+}
+
+/**
+ * Variação de saldo por conta ao editar um lançamento (atualização otimista).
+ * O banco grava despesa com valor NEGATIVO; antes o cálculo tratava o valor
+ * como positivo e o saldo na tela andava para o lado errado até recarregar.
+ */
+export function optimisticBalanceDelta(
+  original: BalanceFields,
+  updates: Partial<BalanceFields>,
+): Map<string, number> {
+  const next: BalanceFields = {
+    amount: updates.amount ?? original.amount,
+    type: updates.type ?? original.type,
+    status: updates.status ?? original.status,
+    account_id: updates.account_id ?? original.account_id,
+  };
+  const delta = new Map<string, number>();
+  const add = (id: string, v: number) => { if (v !== 0) {delta.set(id, (delta.get(id) ?? 0) + v);} };
+  add(original.account_id, -balanceEffect(original));
+  add(next.account_id, balanceEffect(next));
+  for (const [id, v] of delta) {
+    const rounded = Math.round(v * 100) / 100;
+    if (rounded === 0) {delta.delete(id);} else {delta.set(id, rounded);}
+  }
+  return delta;
+}
 
 export function useTransactionMutations() {
   const { user } = useAuth();
@@ -215,42 +252,14 @@ export function useTransactionMutations() {
       if (!editScope || editScope === 'current') {
         if (originalTransaction) {
           // 1. Update Accounts
-          if (previousAccounts) {
+          // Transferência / pagamento de fatura mexe em DUAS contas: o saldo
+          // certo vem do servidor logo depois (invalidateTransactions).
+          if (previousAccounts && !isTransferLike(originalTransaction)) {
+            const delta = optimisticBalanceDelta(originalTransaction, updatedTransaction);
             queryClient.setQueryData<Account[]>(queryKeys.accounts, (old) => {
               if (!old) {return [];}
-              return old.map(acc => {
-                // If account changed
-                if (updatedTransaction.account_id && updatedTransaction.account_id !== originalTransaction!.account_id) {
-                   // Remove from old account
-                   if (acc.id === originalTransaction!.account_id) {
-                     // Revert old transaction effect
-                     if (originalTransaction!.type === 'expense') {acc.balance += originalTransaction!.amount;}
-                     else if (originalTransaction!.type === 'income') {acc.balance -= originalTransaction!.amount;}
-                   }
-                   // Add to new account
-                   if (acc.id === updatedTransaction.account_id) {
-                     const amount = updatedTransaction.amount ?? originalTransaction!.amount;
-                     const type = updatedTransaction.type ?? originalTransaction!.type;
-                     if (type === 'expense') {acc.balance -= amount;}
-                     else if (type === 'income') {acc.balance += amount;}
-                   }
-                } else if (acc.id === originalTransaction!.account_id) {
-                  // Same account, maybe amount/type changed
-                  const oldAmount = originalTransaction!.amount;
-                  const newAmount = updatedTransaction.amount ?? oldAmount;
-                  const oldType = originalTransaction!.type;
-                  const newType = updatedTransaction.type ?? oldType;
-
-                  // Revert old
-                  if (oldType === 'expense') {acc.balance += oldAmount;}
-                  else if (oldType === 'income') {acc.balance -= oldAmount;}
-
-                  // Apply new
-                  if (newType === 'expense') {acc.balance -= newAmount;}
-                  else if (newType === 'income') {acc.balance += newAmount;}
-                }
-                return acc;
-              });
+              // Objetos novos: o snapshot (previousAccounts) é usado no rollback
+              return old.map((acc) => (delta.has(acc.id) ? { ...acc, balance: acc.balance + (delta.get(acc.id) ?? 0) } : acc));
             });
           }
 
