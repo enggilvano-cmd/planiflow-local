@@ -360,7 +360,7 @@ export const importAccountSchema = z.object({
   
   color: z.string().regex(/^#[0-9A-F]{6}$/i, { message: "Cor inválida" }).optional(),
   
-  limit_amount: z
+  credit_limit: z
     .number({ error: "O limite deve ser um número" })
     .nonnegative({ message: "O limite deve ser zero ou maior" })
     .optional(),
@@ -381,7 +381,7 @@ export const importAccountSchema = z.object({
 }).refine((data) => {
   // Validação: se é cartão de crédito, limite e datas são obrigatórios
   if (data.type === "credit") {
-    return data.limit_amount !== undefined && 
+    return data.credit_limit !== undefined && 
            data.due_date !== undefined && 
            data.closing_date !== undefined;
   }

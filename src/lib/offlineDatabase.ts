@@ -7,6 +7,18 @@ const DB_NAME = 'planiflow-offline';
 // MUDANÇA CRÍTICA: Incrementado para 3 para forçar atualização da estrutura no navegador do usuário
 const DB_VERSION = 3;
 
+/**
+ * Conta guardada no aparelho antes da troca do limite para reais: tinha só
+ * limit_amount (CENTAVOS). Converte na leitura para credit_limit (REAIS).
+ */
+export function withCreditLimit(account: Account): Account {
+  const legacy = account as Account & { limit_amount?: number | null };
+  if (legacy.credit_limit === undefined && legacy.limit_amount !== undefined && legacy.limit_amount !== null) {
+    return { ...account, credit_limit: Math.round(legacy.limit_amount) / 100 };
+  }
+  return account;
+}
+
 const STORES = {
   TRANSACTIONS: 'transactions',
   ACCOUNTS: 'accounts',
@@ -694,7 +706,7 @@ class OfflineDatabase {
       const store = tx.objectStore(STORES.ACCOUNTS);
       const index = store.index('user_id');
       const request = index.getAll(userId);
-      request.onsuccess = () => resolve(request.result || []);
+      request.onsuccess = () => resolve((request.result || []).map(withCreditLimit));
       request.onerror = () => reject(request.error);
     });
   }

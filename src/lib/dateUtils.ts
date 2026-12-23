@@ -410,8 +410,8 @@ export function calculateBillDetails(
 
   // 4. Usa os novos valores calculados
   const totalBalance = newTotalBalance; // Saldo devedor total (correto)
-  // Fix: limit_amount is in cents, totalBalance is in units. Convert totalBalance to cents.
-  const availableLimit = (account.limit_amount || 0) - Math.round(totalBalance * 100); // Limite disponível (correto)
+  // Limite disponível em CENTAVOS (credit_limit e totalBalance em reais)
+  const availableLimit = Math.round(((account.credit_limit ?? 0) - totalBalance) * 100);
   // --- FIM DA CORREÇÃO ---
 
   return {

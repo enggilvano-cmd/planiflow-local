@@ -60,7 +60,8 @@ export function CreditCardBillCard({
     return null
   }
 
-  const { limit_amount = 0, closing_date, due_date } = account;
+  const { closing_date, due_date } = account;
+  const limitCents = Math.round((account.credit_limit ?? 0) * 100);
   const { 
     currentBillAmount, 
     nextBillAmount, 
@@ -71,8 +72,8 @@ export function CreditCardBillCard({
   } = billDetails;
 
   // Calcula o percentual de limite usado
-  // FIX: totalBalance está em reais e limit_amount em centavos. Multiplicamos totalBalance por 100.
-  const limitUsedPercentage = (limit_amount ?? 0) > 0 ? ((totalBalance * 100) / (limit_amount ?? 1)) * 100 : 0;
+  // totalBalance em reais; limitCents em centavos
+  const limitUsedPercentage = limitCents > 0 ? ((totalBalance * 100) / limitCents) * 100 : 0;
   
   // ✅ LÓGICA CORRIGIDA: Cálculo de fechamento e vencimento
   // O currentInvoiceMonth representa o mês de VENCIMENTO da fatura
@@ -222,7 +223,7 @@ export function CreditCardBillCard({
         <div className="space-y-2">
           <div className="flex justify-between text-xs text-muted-foreground">
             <span>Usado</span>
-            <span>{formatCents(totalBalance * 100)} / {formatCents(limit_amount ?? 0)}</span>
+            <span>{formatCents(totalBalance * 100)} / {formatCents(limitCents)}</span>
           </div>
           <Progress value={limitUsedPercentage} className="h-2" />
           <div className="flex justify-between text-xs">

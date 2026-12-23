@@ -322,11 +322,11 @@ export function CreditBillsPage({ onPayCreditCard, onReversePayment }: CreditBil
 
         // Normalize everything to Visual Reais
         // currentBillAmount/nextBillAmount are in Reais (float) from calculateBillDetails
-        // limit_amount/availableLimit are in Cents (integer) from DB/calculation
+        // credit_limit is in Reais (DB); availableLimit is in Cents (calculation)
         // totalBalance (Used Limit) is in Reais (float) from calculateBillDetails
         const currentBill = details.currentBillAmount;
         const nextBill = details.nextBillAmount;
-        const limitVal = (details.account.limit_amount ?? 0) / 100;
+        const limitVal = details.account.credit_limit ?? 0;
         const available = details.availableLimit / 100;
         const usedLimit = details.totalBalance;
 
@@ -411,8 +411,8 @@ export function CreditBillsPage({ onPayCreditCard, onReversePayment }: CreditBil
         acc.currentBill += details.currentBillAmount;
         acc.nextBill += details.nextBillAmount;
         acc.availableLimit += details.availableLimit;
-        // ✅ P0-2 FIX: Tratamento correto quando limit_amount é null
-        const limitAmount = details.account.limit_amount ?? 0;
+        // Limite em CENTAVOS, como availableLimit (credit_limit nulo = sem limite)
+        const limitAmount = Math.round((details.account.credit_limit ?? 0) * 100);
         // Se availableLimit for negativo, o limite usado é o valor absoluto
         // Se availableLimit for positivo, o limite usado é a diferença
         const usedLimit = limitAmount > 0 

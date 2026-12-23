@@ -129,7 +129,7 @@ export const accountFormSchema = z.object({
     .regex(/^#[0-9A-Fa-f]{6}$/, 'Cor inválida (formato #RRGGBB)')
     .default('#6b7280'),
   
-  limit_amount: z
+  credit_limit: z
     .number()
     .positive('Limite deve ser positivo')
     .max(999999999, 'Limite muito alto')
@@ -153,13 +153,13 @@ export const accountFormSchema = z.object({
   (data) => {
     // Cartão de crédito deve ter limite
     if (data.type === 'credit') {
-      return data.limit_amount !== undefined && data.limit_amount > 0;
+      return data.credit_limit !== undefined && data.credit_limit > 0;
     }
     return true;
   },
   {
     message: 'Cartão de crédito deve ter limite definido',
-    path: ['limit_amount'],
+    path: ['credit_limit'],
   }
 ).refine(
   (data) => {

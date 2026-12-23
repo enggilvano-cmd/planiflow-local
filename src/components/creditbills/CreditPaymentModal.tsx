@@ -145,8 +145,8 @@ export function CreditPaymentModal({
 
     // ✅ BUGFIX P0: Usar validação já calculada no top level
     if (selectedBankAccount && !balanceValidation.isValid) {
-      const limitText = selectedBankAccount.limit_amount
-        ? ` (incluindo limite de ${formatCurrency(selectedBankAccount.limit_amount)})`
+      const limitText = (selectedBankAccount.credit_limit ?? 0) > 0
+        ? ` (incluindo limite de ${formatCurrency((selectedBankAccount.credit_limit ?? 0) * 100)})`
         : "";
       toast({
         title: "Saldo Insuficiente",
@@ -268,7 +268,7 @@ export function CreditPaymentModal({
                   {formData.bankAccountId && (() => {
                     const selectedAccount = bankAccounts.find((acc) => acc.id === formData.bankAccountId);
                     if (!selectedAccount) {return null;}
-                    const hasLimit = (selectedAccount.limit_amount ?? 0) > 0;
+                    const hasLimit = (selectedAccount.credit_limit ?? 0) > 0;
                     return (
                       <div className="flex flex-col gap-1 w-full py-1">
                         <div className="flex items-center gap-2">
@@ -283,7 +283,7 @@ export function CreditPaymentModal({
                         <div className="text-caption text-muted-foreground pl-5">
                           {formatCurrency(selectedAccount.balance * 100)}
                           {hasLimit && (
-                            <span className="text-primary font-semibold"> + {formatCurrency(selectedAccount.limit_amount || 0)} limite</span>
+                            <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
                           )}
                         </div>
                       </div>
@@ -298,7 +298,7 @@ export function CreditPaymentModal({
                   </div>
                 ) : (
                   bankAccounts.map((account) => {
-                    const hasLimit = (account.limit_amount ?? 0) > 0;
+                    const hasLimit = (account.credit_limit ?? 0) > 0;
                     return (
                       <SelectItem key={account.id} value={account.id}>
                         <div className="flex items-center gap-2 w-full">
@@ -312,7 +312,7 @@ export function CreditPaymentModal({
                               {formatCurrency(account.balance * 100)}
                               {hasLimit && (
                                 <span className="text-primary ml-1">
-                                  + {formatCurrency(account.limit_amount || 0)} limite
+                                  + {formatCurrency((account.credit_limit ?? 0) * 100)} limite
                                 </span>
                               )}
                             </span>

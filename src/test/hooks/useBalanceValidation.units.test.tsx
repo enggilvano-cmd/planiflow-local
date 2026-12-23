@@ -1,6 +1,6 @@
 /**
  * Regressão (item 5a): unidades misturadas na validação de saldo/limite.
- * Banco: accounts.balance em REAIS; accounts.limit_amount em CENTAVOS.
+ * Banco: accounts.balance em REAIS; accounts.credit_limit em REAIS.
  * Antes o saldo (reais) era somado ao limite (centavos): com cheque especial ou
  * cartão, o "disponível" saía ~100x maior e valores acima do limite passavam.
  */
@@ -32,7 +32,7 @@ const run = (account: Account, amountInCents: number) =>
 
 describe('useBalanceValidation — conta corrente com cheque especial', () => {
   // Saldo R$ 100,00 + limite R$ 500,00 = R$ 600,00 disponíveis
-  const checking = acc({ balance: 100, limit_amount: 50000 });
+  const checking = acc({ balance: 100, credit_limit: 500 });
 
   it('bloqueia valor acima do disponível (R$ 700 > R$ 600) — antes era aceito', () => {
     const r = run(checking, 70000);
@@ -60,7 +60,7 @@ describe('useBalanceValidation — conta corrente com cheque especial', () => {
 
 describe('useBalanceValidation — cartão de crédito', () => {
   // Limite R$ 1.000, dívida R$ 900 => R$ 100 disponíveis (antes calculava R$ 991)
-  const card = acc({ type: 'credit', balance: -900, limit_amount: 100000 });
+  const card = acc({ type: 'credit', balance: -900, credit_limit: 1000 });
 
   it('bloqueia R$ 200 com R$ 100 disponíveis', () => {
     const r = run(card, 20000);
@@ -76,7 +76,7 @@ describe('useBalanceValidation — cartão de crédito', () => {
 describe('validateCreditLimitForAdd — considera pendentes (amount em REAIS no banco)', () => {
   it('limite R$ 1.000, dívida R$ 500, pendentes R$ 300 => R$ 200 disponíveis', async () => {
     pending.splice(0, pending.length, { amount: -300 });
-    const card = acc({ type: 'credit', balance: -500, limit_amount: 100000 });
+    const card = acc({ type: 'credit', balance: -500, credit_limit: 1000 });
     const blocked = await validateCreditLimitForAdd(card, 25000, 'expense');
     expect(blocked.isValid).toBe(false);
     expect(blocked.details.available).toBe(20000);
@@ -86,9 +86,9 @@ describe('validateCreditLimitForAdd — considera pendentes (amount em REAIS no 
 
 describe('getAvailableBalance', () => {
   it('conta comum: saldo (reais) + limite (centavos) em CENTAVOS', () => {
-    expect(getAvailableBalance(acc({ balance: 100, limit_amount: 50000 }))).toBe(60000);
+    expect(getAvailableBalance(acc({ balance: 100, credit_limit: 500 }))).toBe(60000);
   });
   it('cartão: limite - dívida em CENTAVOS', () => {
-    expect(getAvailableBalance(acc({ type: 'credit', balance: -900, limit_amount: 100000 }))).toBe(10000);
+    expect(getAvailableBalance(acc({ type: 'credit', balance: -900, credit_limit: 1000 }))).toBe(10000);
   });
 });

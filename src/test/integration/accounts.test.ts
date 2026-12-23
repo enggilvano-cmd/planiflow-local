@@ -90,7 +90,7 @@ describe('Account Integration Tests', () => {
         name: 'Credit Card',
         type: 'credit',
         balance: 0,
-        limit_amount: 500000, // $5,000.00 limit
+        credit_limit: 5000, // $5,000.00 limit
         closing_date: 15,
         due_date: 25,
         color: '#ef4444',
@@ -117,7 +117,7 @@ describe('Account Integration Tests', () => {
 
       const account = result.current.accounts[0];
       expect(account.type).toBe('credit');
-      expect(account.limit_amount).toBe(500000);
+      expect(account.credit_limit).toBe(5000);
       expect(account.closing_date).toBe(15);
       expect(account.due_date).toBe(25);
     });

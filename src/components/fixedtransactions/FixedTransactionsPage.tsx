@@ -219,7 +219,7 @@ export function FixedTransactionsPage({
 
       const { data, error } = await supabase
         .from("accounts")
-        .select("id, name, type, balance, color, limit_amount, due_date, closing_date")
+        .select("id, name, type, balance, color, credit_limit, due_date, closing_date")
         .eq("user_id", user.id)
         .order("name", { ascending: true });
 

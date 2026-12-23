@@ -45,8 +45,8 @@ export function EditAccountModal({
 
     // Converter balance de reais (DECIMAL no banco) para centavos (CurrencyInput espera centavos)
     const balanceInCents = Math.round((account.balance || 0) * 100);
-    // Limite já está no formato correto - não precisa conversão
-    const limitInCents = account.limit_amount || 0;
+    // Limite: banco em REAIS, CurrencyInput em centavos
+    const limitInCents = Math.round((account.credit_limit ?? 0) * 100);
 
     setFormData({
       name: account.name,
@@ -121,9 +121,9 @@ export function EditAccountModal({
       hasChanges = true;
     }
     
-    // Verifica se houve mudança no limite (não precisa conversão)
-    if (formData.limitInCents !== (account.limit_amount || 0)) {
-        updates.limit_amount = formData.limitInCents || 0;
+    // Mudança no limite (formulário em centavos -> banco em reais)
+    if (formData.limitInCents !== Math.round((account.credit_limit ?? 0) * 100)) {
+        updates.credit_limit = (formData.limitInCents || 0) / 100;
         hasChanges = true;
     }
 

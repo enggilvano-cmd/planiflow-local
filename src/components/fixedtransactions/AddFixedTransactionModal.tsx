@@ -25,7 +25,7 @@ interface Account {
   type: "checking" | "savings" | "credit" | "investment" | "meal_voucher";
   balance: number;
   color: string;
-  limit_amount?: number | null;
+  credit_limit?: number | null;
 }
 
 interface FixedTransactionInput {
@@ -302,8 +302,8 @@ export function AddFixedTransactionModal({
                         </div>
                         <div className="text-caption text-muted-foreground pl-5">
                           {formatCurrency(selectedAccount.balance * 100)}
-                          {selectedAccount.limit_amount && selectedAccount.limit_amount > 0 && (
-                            <span className="text-primary font-semibold"> + {formatCurrency(selectedAccount.limit_amount)} limite</span>
+                          {(selectedAccount.credit_limit ?? 0) > 0 && (
+                            <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
                           )}
                         </div>
                       </div>
@@ -325,9 +325,9 @@ export function AddFixedTransactionModal({
                         <span className="font-medium truncate text-body">{account.name}</span>
                         <span className="text-caption text-muted-foreground">
                           {formatCurrency(account.balance * 100)}
-                          {account.limit_amount && account.limit_amount > 0 && (
+                          {(account.credit_limit ?? 0) > 0 && (
                             <span className="text-primary ml-1">
-                              + {formatCurrency(account.limit_amount)} limite
+                              + {formatCurrency((account.credit_limit ?? 0) * 100)} limite
                             </span>
                           )}
                         </span>

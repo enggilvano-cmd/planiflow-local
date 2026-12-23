@@ -181,15 +181,13 @@ export function AccountsPage({
              return false;
         }
 
-        const limit = account.limit_amount ?? 0;
+        const limit = account.credit_limit ?? 0; // REAIS
         
         // Match calculation logic exactly as rendered in the card
         let available = 0;
         if (account.type === 'credit') {
-             // Mesmo cálculo exibido no card: limite (centavos) - dívida (reais -> centavos).
-             // Antes subtraía reais de centavos e a busca procurava um valor que não aparece na tela.
-             const debtInCents = Math.abs(Math.min(account.balance, 0)) * 100;
-             available = limit - debtInCents;
+             // Mesmo cálculo exibido no card: limite - dívida (tudo em reais)
+             available = limit - Math.abs(Math.min(account.balance, 0));
         }
 
         const epsilon = 0.005;
@@ -220,10 +218,10 @@ export function AccountsPage({
         // Normaliza para reais (o que a tela mostra):
         // - balance: REAIS em TODOS os tipos de conta (antes dividia por 100 nas não-cartão
         //   e a busca por saldo nunca encontrava contas correntes/poupança)
-        // - limit_amount e available: CENTAVOS
+        // - credit_limit e available: REAIS
         const balanceToCheck = account.balance;
-        const limitToCheck = limit / 100;
-        const availableToCheck = available / 100;
+        const limitToCheck = limit;
+        const availableToCheck = available;
 
         const matchesBalance = matchesVal(balanceToCheck) || 
                                matchesVal(limitToCheck) || 
@@ -289,7 +287,7 @@ export function AccountsPage({
       if (acc.type === "credit") {
         // Cartões de crédito: saldo negativo é dívida
         return sum + Math.abs(Math.min(acc.balance, 0));
-      } else if (acc.limit_amount && acc.limit_amount > 0 && acc.balance < 0) {
+      } else if ((acc.credit_limit ?? 0) > 0 && acc.balance < 0) {
         // Outras contas com limite: saldo negativo é uso de cheque especial
         return sum + Math.abs(acc.balance);
       }
@@ -297,19 +295,17 @@ export function AccountsPage({
     }, 0);
 
   const creditAvailable = filteredAccounts
-    .filter((acc) => !acc.ignored && acc.limit_amount && acc.limit_amount > 0)
+    .filter((acc) => !acc.ignored && (acc.credit_limit ?? 0) > 0)
     .reduce((sum, acc) => {
       if (acc.type === "credit") {
         // Para cartões de crédito: limite - usado
-        // Note: balance is in Reais, limit_amount is in Cents
         const used = Math.abs(Math.min(acc.balance, 0));
-        const available = (acc.limit_amount || 0) - (used * 100);
-        return sum + available;
+        return sum + (acc.credit_limit ?? 0) - used;
       } else {
         // Para outras contas com limite (cheque especial): limite completo
-        return sum + (acc.limit_amount || 0);
+        return sum + (acc.credit_limit ?? 0);
       }
-    }, 0);
+    }, 0); // REAIS
 
   const exportToExcel = async () => {
     try {
@@ -383,7 +379,7 @@ export function AccountsPage({
               <div className="w-full text-center">
                 <p className="text-caption font-medium mb-1">Crédito Disponível</p>
                 <div className="balance-text text-primary">
-                  {formatCurrency(creditAvailable)}
+                  {formatCurrency(creditAvailable * 100)}
                 </div>
               </div>
             </div>
@@ -559,14 +555,14 @@ export function AccountsPage({
                               {formatCurrency(Math.abs(account.balance) * 100)}
                             </span>
                           </div>
-                          {(account.limit_amount || 0) > 0 && (
+                          {(account.credit_limit ?? 0) > 0 && (
                             <>
                               <div className="flex items-center justify-between">
                                 <span className="text-caption text-muted-foreground">
                                   Disponível
                                 </span>
                                 <span className="text-caption font-medium text-primary">
-                                  {formatCurrency((account.limit_amount || 0) - (Math.abs(Math.min(account.balance, 0)) * 100))}
+                                  {formatCurrency(((account.credit_limit ?? 0) - Math.abs(Math.min(account.balance, 0))) * 100)}
                                 </span>
                               </div>
                               {/* Barra de Progresso */}
@@ -574,7 +570,7 @@ export function AccountsPage({
                                 <div className="flex items-center justify-between">
                                   <span className="text-caption text-muted-foreground">Limite</span>
                                   <span className="text-caption font-medium">
-                                    {formatCurrency(account.limit_amount ?? 0)}
+                                    {formatCurrency((account.credit_limit ?? 0) * 100)}
                                   </span>
                                 </div>
                               <div className="flex items-center gap-2">
@@ -584,7 +580,7 @@ export function AccountsPage({
                                     style={{
                                       width: `${Math.min(
                                         account.balance < 0 
-                                          ? (Math.abs(account.balance) * 100 / (account.limit_amount || 1)) * 100
+                                          ? (Math.abs(account.balance) / (account.credit_limit || 1)) * 100
                                           : 0,
                                         100
                                       )}%`,
@@ -593,7 +589,7 @@ export function AccountsPage({
                                 </div>
                                 <span className="text-xs font-medium w-10 text-right">
                                   {account.balance < 0 
-                                    ? Math.round((Math.abs(account.balance) * 100 / (account.limit_amount || 1)) * 100)
+                                    ? Math.round((Math.abs(account.balance) / (account.credit_limit || 1)) * 100)
                                     : 0}%
                                 </span>
                               </div>
@@ -613,12 +609,12 @@ export function AccountsPage({
                             {formatCurrency(account.balance * 100)}
                           </span>
                         </div>
-                        {(account.limit_amount || 0) > 0 && (
+                        {(account.credit_limit ?? 0) > 0 && (
                           <div className="space-y-1">
                             <div className="flex items-center justify-between">
                               <span className="text-xs text-muted-foreground">Limite</span>
                               <span className="text-xs font-medium">
-                                {formatCurrency(account.limit_amount ?? 0)}
+                                {formatCurrency((account.credit_limit ?? 0) * 100)}
                               </span>
                             </div>
                             <div className="flex items-center gap-2">
@@ -628,7 +624,7 @@ export function AccountsPage({
                                   style={{
                                     width: `${Math.min(
                                       account.balance < 0 
-                                        ? (Math.abs(account.balance) * 100 / (account.limit_amount || 1)) * 100
+                                        ? (Math.abs(account.balance) / (account.credit_limit || 1)) * 100
                                         : 0,
                                       100
                                     )}%`,
@@ -637,7 +633,7 @@ export function AccountsPage({
                               </div>
                               <span className="text-xs font-medium w-10 text-right">
                                 {account.balance < 0 
-                                  ? Math.round((Math.abs(account.balance) * 100 / (account.limit_amount || 1)) * 100)
+                                  ? Math.round((Math.abs(account.balance) / (account.credit_limit || 1)) * 100)
                                   : 0}%
                               </span>
                             </div>

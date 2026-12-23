@@ -121,7 +121,8 @@ export function AddAccountModal({ open, onOpenChange }: AddAccountModalProps) {
         name: formData.name,
         type: formData.type as any,
         balance: balanceInReais,
-        limit_amount: limitInCents,
+        // formulário em centavos, banco em reais
+        credit_limit: limitInCents === undefined ? undefined : limitInCents / 100,
         due_date: dueDate,
         closing_date: closingDate,
         color: formData.color,

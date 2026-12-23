@@ -125,12 +125,12 @@ export function useDashboardCalculations(
     [accounts]
   );
 
-  // acc.balance vem em REAIS, mas acc.limit_amount vem em CENTAVOS do banco
+  // acc.balance e acc.credit_limit vêm em REAIS; a soma é feita em CENTAVOS
   const creditAvailable = useMemo(() => 
     accounts
       .filter((acc) => !acc.ignored && acc.type === 'credit')
       .reduce((sum, acc) => {
-        const limit = acc.limit_amount || 0; // Já está em CENTAVOS
+        const limit = Math.round((acc.credit_limit ?? 0) * 100); // CENTAVOS
         const balance = acc.balance; // Está em REAIS
         
         // Converter balance para centavos para fazer a conta

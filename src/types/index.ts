@@ -15,7 +15,8 @@ export interface Account {
   type: "checking" | "savings" | "credit" | "investment" | "meal_voucher";
   balance: number;
   initial_balance?: number | null;
-  limit_amount?: number | null;
+  /** Limite (cartão ou cheque especial) em REAIS */
+  credit_limit?: number | null;
   due_date?: number | null;
   closing_date?: number | null;
   color: string;
@@ -186,7 +187,7 @@ export interface ImportAccountData {
   type: "checking" | "savings" | "credit" | "investment" | "meal_voucher";
   balance?: number;
   color?: string;
-  limit_amount?: number;
+  credit_limit?: number;
   due_date?: number;
   closing_date?: number;
 }

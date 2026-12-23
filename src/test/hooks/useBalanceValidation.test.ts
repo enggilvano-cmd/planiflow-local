@@ -1,4 +1,4 @@
-// UNIDADES (iguais ao banco): balance e transactions.amount em REAIS; limit_amount e valores validados em CENTAVOS.
+// UNIDADES (iguais ao banco): balance e transactions.amount em REAIS; credit_limit em REAIS; valores validados em CENTAVOS.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { validateBalanceForEdit } from '@/hooks/useBalanceValidation';
 import { supabase } from '@/integrations/supabase/client';
@@ -22,7 +22,7 @@ describe('useBalanceValidation', () => {
       name: 'Checking Account',
       type: 'checking',
       balance: 1000, // R$ 1000.00 (accounts.balance é guardado em REAIS)
-      limit_amount: undefined,
+      credit_limit: undefined,
       color: '#000000',
       created_at: '2025-01-01',
       updated_at: '2025-01-01',
@@ -98,7 +98,7 @@ describe('useBalanceValidation', () => {
       name: 'Credit Card',
       type: 'credit',
       balance: -500, // R$ 500.00 used (negative, em REAIS)
-      limit_amount: 200000, // R$ 2000.00 limit (limit_amount é guardado em CENTAVOS)
+      credit_limit: 2000, // R$ 2000.00 limit
       color: '#FF0000',
       created_at: '2025-01-01',
       updated_at: '2025-01-01',
@@ -216,7 +216,7 @@ describe('useBalanceValidation', () => {
       name: 'Test Account',
       type: 'checking',
       balance: 1000, // REAIS
-      limit_amount: undefined,
+      credit_limit: undefined,
       color: '#000000',
       created_at: '2025-01-01',
       updated_at: '2025-01-01',
@@ -267,7 +267,7 @@ describe('useBalanceValidation', () => {
       name: 'Test Account',
       type: 'checking',
       balance: 1000, // REAIS
-      limit_amount: undefined,
+      credit_limit: undefined,
       color: '#000000',
       created_at: '2025-01-01',
       updated_at: '2025-01-01',

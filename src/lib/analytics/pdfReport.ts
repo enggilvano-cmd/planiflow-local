@@ -7,7 +7,7 @@
  *   com cartões pretos e, no celular, os cartões invadiam o rodapé);
  * - tabelas quebram de página linha a linha, repetindo o cabeçalho.
  *
- * Valores de entrada em REAIS (limit_amount das contas em centavos).
+ * Valores de entrada em REAIS (inclusive o limite das contas, credit_limit).
  */
 import type { jsPDF } from 'jspdf';
 import { format } from 'date-fns';
@@ -464,12 +464,12 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
   };
 
   limitTable('Cartões de crédito', visible.filter((a) => a.type === 'credit').map((a) => {
-    const limit = (a.limit_amount || 0) / 100;
+    const limit = a.credit_limit ?? 0;
     const surplus = a.balance > 0 ? a.balance : 0;
     return { name: a.name, color: a.color, limit, used: used(a), available: limit - used(a) + surplus };
   }));
-  limitTable('Cheque especial', visible.filter((a) => a.type === 'checking' && (a.limit_amount || 0) > 0).map((a) => {
-    const limit = (a.limit_amount || 0) / 100;
+  limitTable('Cheque especial', visible.filter((a) => a.type === 'checking' && (a.credit_limit ?? 0) > 0).map((a) => {
+    const limit = a.credit_limit ?? 0;
     return { name: a.name, color: a.color, limit, used: used(a), available: limit - used(a) };
   }));
 

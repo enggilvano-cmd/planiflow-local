@@ -20,7 +20,7 @@ interface Account {
   name: string;
   type: "checking" | "savings" | "credit" | "investment" | "meal_voucher";
   balance: number;
-  limit_amount?: number | null;
+  credit_limit?: number | null;
   due_date?: number | null;
   closing_date?: number | null;
   color: string;
@@ -309,16 +309,16 @@ export function ImportAccountsModal({
         // A planilha traz Saldo e Limite em REAIS (como a exportação gera).
         // - balance é gravado em REAIS: manter os centavos (antes Math.round apagava
         //   os centavos: R$ 1.234,56 virava 1.235)
-        // - limit_amount é gravado em CENTAVOS: converter (antes "1000" virava R$ 10,00)
+        // - credit_limit é gravado em REAIS, como na planilha
         const balance = Math.round(a.saldo * 100) / 100;
         // Aceitar limite 0 como valor válido
-        const limit = (a.limite !== undefined && a.limite !== null) ? Math.round(a.limite * 100) : undefined;
+        const limit = (a.limite !== undefined && a.limite !== null) ? Math.round(a.limite * 100) / 100 : undefined;
 
         return {
           name: a.nome.trim(),
           type: a.parsedType as 'checking' | 'savings' | 'credit' | 'investment' | 'meal_voucher',
           balance: balance,
-          limit_amount: limit,
+          credit_limit: limit,
           closing_date: a.parsedType === 'credit' && a.fechamento > 0 ? a.fechamento : undefined,
           due_date: a.parsedType === 'credit' && a.vencimento > 0 ? a.vencimento : undefined,
           color: a.cor.toUpperCase(),

@@ -69,7 +69,8 @@ interface Account {
   type: "checking" | "savings" | "credit" | "investment" | "meal_voucher";
   balance: number;
   color: string;
-  limit_amount?: number | null;
+  /** REAIS */
+  credit_limit?: number | null;
   due_date?: number | null;
   closing_date?: number | null;
   ignored?: boolean;

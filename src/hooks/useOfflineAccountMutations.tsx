@@ -18,7 +18,7 @@ interface AccountCreateData {
   type: 'checking' | 'savings' | 'credit' | 'investment' | 'meal_voucher';
   balance?: number;
   color?: string;
-  limit_amount?: number;
+  credit_limit?: number;
   due_date?: number;
   closing_date?: number;
 }
@@ -41,7 +41,7 @@ export function useOfflineAccountMutations() {
         balance: accountData.balance || 0,
         initial_balance: accountData.balance ? Math.round((accountData.balance) * 100) : 0,
         color: accountData.color || '#6b7280',
-        limit_amount: accountData.limit_amount,
+        credit_limit: accountData.credit_limit,
         due_date: accountData.due_date,
         closing_date: accountData.closing_date,
         created_at: new Date().toISOString(),
@@ -89,7 +89,7 @@ export function useOfflineAccountMutations() {
     type: 'checking' | 'savings' | 'credit' | 'investment';
     balance?: number;
     color?: string;
-    limit_amount?: number;
+    credit_limit?: number;
     due_date?: number;
     closing_date?: number;
   }) => {
@@ -108,7 +108,7 @@ export function useOfflineAccountMutations() {
               balance: accountData.balance || 0,
               initial_balance: accountData.balance ? Math.round((accountData.balance) * 100) : 0,
               color: accountData.color || '#6b7280',
-              limit_amount: accountData.limit_amount,
+              credit_limit: accountData.credit_limit,
               due_date: accountData.due_date,
               closing_date: accountData.closing_date,
               user_id: user.id,
@@ -129,7 +129,7 @@ export function useOfflineAccountMutations() {
                 type: accountData.type,
                 balance: accountData.balance || 0,
                 color: accountData.color || '#6b7280',
-                limit_amount: accountData.limit_amount,
+                credit_limit: accountData.credit_limit,
                 due_date: accountData.due_date,
                 closing_date: accountData.closing_date,
                 user_id: user.id,
@@ -315,7 +315,7 @@ export function useOfflineAccountMutations() {
     balance?: number;
     initial_balance?: number;
     color?: string;
-    limit_amount?: number;
+    credit_limit?: number;
     due_date?: number;
     closing_date?: number;
   }) => {
@@ -543,7 +543,7 @@ export function useOfflineAccountMutations() {
           type: acc.type,
           balance: acc.balance || 0,
           color: acc.color || '#6b7280',
-          limit_amount: acc.limit_amount,
+          credit_limit: acc.credit_limit,
           due_date: acc.due_date,
           closing_date: acc.closing_date,
           user_id: user.id,

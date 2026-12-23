@@ -97,7 +97,7 @@ export interface AccountOperationData {
   balance?: number;
   initial_balance?: number;
   color?: string;
-  limit_amount?: number;
+  credit_limit?: number;
   due_date?: number;
   closing_date?: number;
   id?: string; // Temporary ID for add operations

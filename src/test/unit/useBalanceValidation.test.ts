@@ -1,4 +1,4 @@
-// UNIDADES (iguais ao banco): balance em REAIS; limit_amount, amountInCents e details.* em CENTAVOS.
+// UNIDADES (iguais ao banco): balance e credit_limit em REAIS; amountInCents e details.* em CENTAVOS.
 import { describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useBalanceValidation } from '@/hooks/useBalanceValidation';
@@ -35,7 +35,7 @@ describe('useBalanceValidation', () => {
       const account = createMockAccount({
         type: 'credit',
         balance: -500, // -R$ 500.00 debt
-        limit_amount: 200000, // R$ 2,000.00 limit
+        credit_limit: 2000, // R$ 2,000.00 limit
       });
 
       const { result } = renderHook(() =>
@@ -88,7 +88,7 @@ describe('useBalanceValidation', () => {
       const account = createMockAccount({
         type: 'credit',
         balance: -500, // -R$ 500.00 debt
-        limit_amount: 200000, // R$ 2,000.00 limit
+        credit_limit: 2000, // R$ 2,000.00 limit
       });
 
       const { result } = renderHook(() =>
@@ -108,7 +108,7 @@ describe('useBalanceValidation', () => {
       const account = createMockAccount({
         type: 'credit',
         balance: -1800, // -R$ 1,800.00 debt
-        limit_amount: 200000, // R$ 2,000.00 limit
+        credit_limit: 2000, // R$ 2,000.00 limit
       });
 
       const { result } = renderHook(() =>
@@ -128,7 +128,7 @@ describe('useBalanceValidation', () => {
       const account = createMockAccount({
         type: 'credit',
         balance: -1500, // -R$ 1,500.00 debt
-        limit_amount: 200000, // R$ 2,000.00 limit
+        credit_limit: 2000, // R$ 2,000.00 limit
       });
 
       const { result } = renderHook(() =>
@@ -150,7 +150,7 @@ describe('useBalanceValidation', () => {
       const account = createMockAccount({
         type: 'credit',
         balance: -1500,
-        limit_amount: 200000,
+        credit_limit: 2000,
       });
 
       const { result } = renderHook(() =>
