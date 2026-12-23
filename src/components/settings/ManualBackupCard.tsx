@@ -31,7 +31,7 @@ const readFileText = (file: File): Promise<string> => new Promise((resolve, reje
 
 /** Backups gerados antes da correção paravam em 1.000 transações (limite por consulta do servidor). */
 export const looksTruncated = (inBackup: number, current: number | null | undefined): boolean =>
-  inBackup > 0 && inBackup % 1000 === 0 && current != null && current > inBackup;
+  inBackup > 0 && inBackup % 1000 === 0 && typeof current === "number" && current > inBackup;
 
 const describeSummary = (s: BackupSummary): string =>
   `${s.accounts} contas, ${s.categories} categorias e ${s.transactions} transações`;
@@ -159,7 +159,7 @@ export function ManualBackupCard(): JSX.Element {
                   Seus dados atuais (contas, categorias e transações) serão <strong>substituídos</strong> pelos
                   do arquivo <strong>{pending?.fileName}</strong>: {pending ? describeSummary(pending.summary) : ''}.
                 </p>
-                {pending?.currentTransactions != null && (
+                {typeof pending?.currentTransactions === "number" && (
                   <p>Hoje você tem <strong>{pending.currentTransactions} transações</strong>.</p>
                 )}
                 {pending && looksTruncated(pending.summary.transactions, pending.currentTransactions) && (
