@@ -311,8 +311,9 @@ export function useTransactionsPageLogic({
           p_date_to: dateTo || null,
           p_search: search || null,
           p_invoice_month: filterInvoiceMonth === 'all' ? 'all' : filterInvoiceMonth, // ✅ CORRIGIDO
-          // Excluir transferências dos totais quando filtrando por Receita ou Despesa
-          p_include_transfers: filterType === 'all' || filterType === 'transfer', 
+          // Transferências e pagamentos de fatura ficam fora dos cards (como no
+          // Dashboard); só entram ao filtrar explicitamente por Transferência
+          p_include_transfers: filterType === 'transfer',
         };
 
         logger.info("Fetching aggregated totals with params:", params);
