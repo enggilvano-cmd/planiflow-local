@@ -25,7 +25,7 @@ import {
 import { useTransactions } from "@/hooks/queries/useTransactions";
 import { useAccounts } from "@/hooks/queries/useAccounts";
 import type { AppTransaction, Account } from "@/types";
-import { calculateBillDetails, calculateInvoiceMonthByDue, parseLocalDate } from "@/lib/dateUtils";
+import { calculateBillDetails, effectiveInvoiceMonth, parseLocalDate } from "@/lib/dateUtils";
 import { CreditCardBillCard } from "@/components/creditbills/CreditCardBillCard";
 import { CreditBillDetailsModal } from "@/components/creditbills/CreditBillDetailsModal";
 import { cn as _cn } from "@/lib/utils";
@@ -657,16 +657,7 @@ export function CreditBillsPage({ onPayCreditCard, onReversePayment }: CreditBil
                     
                     const tDate = typeof t.date === 'string' ? parseLocalDate(t.date) : t.date;
                     if (!tDate || isNaN(tDate.getTime())) {return false;}
-                    const eff = (t.invoice_month_overridden && t.invoice_month)
-                      ? t.invoice_month
-                      : (details.account.closing_date
-                          ? calculateInvoiceMonthByDue(
-                              tDate,
-                              details.account.closing_date,
-                              details.account.due_date || 1
-                            )
-                          : format(tDate, 'yyyy-MM'));
-                    return t.type === 'expense' && eff === currentMonth;
+                    return t.type === 'expense' && effectiveInvoiceMonth(t, tDate, details.account) === currentMonth;
                   });
 
                   setSelectedBillForDetails({
