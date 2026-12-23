@@ -3,7 +3,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import type { TablesInsert } from '@/integrations/supabase/types';
-import { offlineDatabase } from '../../offlineDatabase';
+import { logger } from '@/lib/logger';
 import { assertDbOk, recordTempId, timed, type SyncHandler } from '../syncShared';
 
 export const syncAddAccount: SyncHandler = async ({ payload, userId, ctx, originalTempId }) => {
@@ -64,9 +64,13 @@ export const syncDeleteCategory: SyncHandler = async ({ payload }) => {
   );
 };
 
+/**
+ * 'logout' enfileirado por versões antigas no logout offline. O logout local já
+ * aconteceu; reprocessá-lo deslogava a sessão ATUAL e apagava a fila (inclusive
+ * operações feitas depois). Agora só sai da fila.
+ */
 export const syncLogout: SyncHandler = async () => {
-  await supabase.auth.signOut();
-  await offlineDatabase.clearAll();
+  logger.info('Operação logout antiga descartada (o logout local já foi feito)');
 };
 
 /**
