@@ -12,6 +12,8 @@ import { logger } from '@/lib/logger';
 import { Lock, User, Mail, Eye, EyeOff, BarChart3, Phone } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { TwoFactorVerify } from '@/components/TwoFactorVerify';
+import { ResetPasswordCard } from '@/components/auth/ResetPasswordCard';
+import { initialRecoveryLink } from '@/lib/auth/passwordRecovery';
 
 export default function Auth() {
   const { signIn, signUp, resetPassword, user, loading } = useAuth();
@@ -32,6 +34,21 @@ export default function Auth() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [trialDays, setTrialDays] = useState<string | null>(null);
+  // Aberta pelo link de "esqueci minha senha": mostra "Definir nova senha"
+  // em vez de entrar direto no app com a sessão de recuperação
+  const [recovery, setRecovery] = useState(() => initialRecoveryLink());
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {setRecovery((r) => ({ ...r, isRecovery: true }));}
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const leaveRecovery = () => {
+    setRecovery({ isRecovery: false, error: null });
+    window.history.replaceState(null, '', '/auth');
+  };
 
   useEffect(() => {
     const fetchTrialDays = async () => {
@@ -64,10 +81,10 @@ export default function Auth() {
   }, []);
 
   useEffect(() => {
-    if (user && !loading && !isCheckingMfa && !needsMfaVerification) {
+    if (user && !loading && !isCheckingMfa && !needsMfaVerification && !recovery.isRecovery) {
       navigate('/');
     }
-  }, [user, loading, navigate, isCheckingMfa, needsMfaVerification]);
+  }, [user, loading, navigate, isCheckingMfa, needsMfaVerification, recovery.isRecovery]);
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -193,6 +210,27 @@ export default function Auth() {
     return (
       <div className="min-h-screen bg-gradient-surface flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  if (recovery.isRecovery) {
+    return (
+      <div className="h-screen overflow-y-auto bg-[#1469B6] dark:bg-background flex items-start justify-center p-4 pt-8 pb-12">
+        <div className="w-full max-w-md">
+          <div className="text-center mb-8">
+            <div className="flex justify-center mb-6">
+              <img src="/logo.svg" alt="PlaniFlow Logo" className="h-24 w-24 object-contain drop-shadow-2xl" />
+            </div>
+            <h1 className="text-3xl font-bold text-white">PlaniFlow</h1>
+          </div>
+          <ResetPasswordCard
+            hasSession={Boolean(user) && !recovery.error}
+            linkError={recovery.error}
+            onDone={() => { leaveRecovery(); navigate('/'); }}
+            onBackToLogin={() => { leaveRecovery(); void supabase.auth.signOut(); }}
+          />
+        </div>
       </div>
     );
   }

@@ -1,8 +1,36 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import fs from "fs";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from 'vite-plugin-pwa';
+
+/**
+ * Grava dist/version.json com a hora real do build, em QUALQUER forma de
+ * build (npm run build, vite build...). O app compara o buildTime para avisar
+ * que há versão nova; antes o arquivo vinha fixo do repositório e a versão
+ * publicada continuava dizendo 22/12 mesmo depois de republicar.
+ */
+function versionJson(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "planiflow-version-json",
+    apply: "build",
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, "package.json"), "utf-8"));
+      const data = {
+        version: pkg.version || "1.0.0",
+        buildTime: new Date().toISOString(),
+        appName: "Planiflow",
+        buildNumber: process.env.BUILD_NUMBER || "local",
+      };
+      fs.writeFileSync(path.join(outDir, "version.json"), JSON.stringify(data, null, 2));
+    },
+  };
+}
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -114,6 +142,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    versionJson(),
     // Só no desenvolvimento (padrão do template Lovable). Na versão instalada o
     // plugin já não faz nada fora do sandbox da Lovable (LOVABLE_DEV_SERVER),
     // mas fica explícito que ele não participa do build de produção.
