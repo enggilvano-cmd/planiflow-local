@@ -162,6 +162,17 @@ async function waitForActivation(registration: ServiceWorkerRegistration): Promi
   });
 }
 
+/** Endpoint push deste aparelho (para limpar o antigo quando ele mudar). */
+const ENDPOINT_KEY = 'planiflow:push-endpoint';
+function readSavedEndpoint(): string | null {
+  try { return localStorage.getItem(ENDPOINT_KEY); } catch { return null; }
+}
+function saveEndpoint(endpoint: string | null): void {
+  try {
+    if (endpoint) {localStorage.setItem(ENDPOINT_KEY, endpoint);} else {localStorage.removeItem(ENDPOINT_KEY);}
+  } catch { /* sem localStorage */ }
+}
+
 /**
  * Subscribe to push notifications
  */
@@ -218,22 +229,11 @@ export async function subscribeToPushNotifications(userId: string): Promise<Push
       try {
         await waitForActivation(registration);
       } catch (e) {
-        logger.warn('SW activation timed out. Unregistering and retrying...', e);
-        // Force unregister to clear any bad state
-        await registration.unregister();
-        
-        // Try fresh register with specific scope
-        try {
-          registration = await navigator.serviceWorker.register('/push-sw.js', { 
-            scope: '/push/',
-            type: 'classic'
-          });
-          logger.info('Re-registered Push Service Worker');
-          await waitForActivation(registration);
-        } catch (e2) {
-           logger.error('Critical failure in SW activation retry:', e2);
-           throw new Error('Falha crítica na ativação do Service Worker. Tente limpar o cache do navegador e recarregar.');
-        }
+        // NÃO desregistrar: isso cancela a inscrição push e a próxima tentativa
+        // cria outro endpoint, deixando o antigo órfão no banco (chegaram a 178
+        // inscrições para um único usuário).
+        logger.warn('SW activation timed out', e);
+        throw new Error('O serviço de notificações ainda está ativando. Tente novamente em alguns segundos.');
       }
     }
 
@@ -313,6 +313,19 @@ export async function subscribeToPushNotifications(userId: string): Promise<Push
       throw new Error(`Database error: ${error.message}`);
     }
 
+    // Este aparelho trocou de endpoint (inscrição perdida e recriada): remove o
+    // anterior, senão ele fica no banco para sempre
+    const previousEndpoint = readSavedEndpoint();
+    if (previousEndpoint && previousEndpoint !== pushData.endpoint) {
+      const { error: oldError } = await supabase
+        .from('push_subscriptions')
+        .delete()
+        .eq('user_id', userId)
+        .eq('endpoint', previousEndpoint);
+      if (oldError) {logger.warn('Não foi possível remover a inscrição anterior:', oldError);}
+    }
+    saveEndpoint(pushData.endpoint);
+
     logger.info('Push notification subscription successful');
     return pushData;
   } catch (error) {
@@ -353,6 +366,7 @@ export async function unsubscribeFromPushNotifications(userId: string): Promise<
         logger.info('Browser push subscription cancelled');
       }
 
+      saveEndpoint(null);
       // Remove from database
       const { error } = await supabase
         .from('push_subscriptions')
