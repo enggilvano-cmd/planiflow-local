@@ -1,6 +1,7 @@
 // Push notification utilities for service worker integration
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
+import { canShowNotifications, getNotificationPermission } from '@/lib/notifications';
 
 // VAPID public key for push notifications
 // This will be generated and stored as a secret
@@ -74,14 +75,16 @@ function cleanupResources(contextId: string): void {
  * Check if push notifications are supported
  */
 export function isPushNotificationSupported(): boolean {
-  return 'serviceWorker' in navigator && 'PushManager' in window;
+  // Sem a API Notification (Safari do iPhone fora do app instalado) não há push
+  return 'serviceWorker' in navigator && 'PushManager' in window && canShowNotifications();
 }
 
 /**
  * Check current push notification permission
  */
 export function getPushNotificationPermission(): NotificationPermission {
-  return Notification.permission;
+  const permission = getNotificationPermission();
+  return permission === 'unsupported' ? 'denied' : permission;
 }
 
 /**

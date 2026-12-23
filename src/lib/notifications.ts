@@ -23,36 +23,81 @@ export interface Notification {
   actionData?: Record<string, unknown>;
 }
 
-// Check if browser supports notifications
+/**
+ * A API de notificações NÃO existe em vários navegadores: Safari do iPhone fora
+ * do app instalado, navegadores embutidos (WhatsApp, Instagram), alguns webviews.
+ * Ler `Notification.permission` direto nesses casos lança ReferenceError — e,
+ * dentro de um efeito do layout, derrubava a tela inteira. Use sempre estes helpers.
+ */
 export function canShowNotifications(): boolean {
-  return "Notification" in window;
+  return typeof window !== "undefined" && typeof window.Notification === "function";
+}
+
+/** Permissão atual, ou 'unsupported' quando o navegador não tem a API. */
+export function getNotificationPermission(): NotificationPermission | "unsupported" {
+  if (!canShowNotifications()) {return "unsupported";}
+  try {
+    return window.Notification.permission;
+  } catch {
+    return "unsupported";
+  }
 }
 
 // Request notification permission
 export async function requestNotificationPermission(): Promise<boolean> {
-  if (!canShowNotifications()) {return false;}
-  
-  if (Notification.permission === "granted") {
-    return true;
-  }
-  
-  if (Notification.permission !== "denied") {
-    const permission = await Notification.requestPermission();
+  const current = getNotificationPermission();
+  if (current === "granted") {return true;}
+  if (current !== "default") {return false;}
+  try {
+    const permission = await window.Notification.requestPermission();
     return permission === "granted";
+  } catch (error) {
+    logger.warn("Falha ao pedir permissão de notificação:", error);
+    return false;
   }
-  
-  return false;
 }
 
-// Show system notification
-export function showSystemNotification(title: string, options?: NotificationOptions) {
-  if (Notification.permission === "granted") {
-    return new Notification(title, {
-      icon: "/favicon.ico",
-      badge: "/favicon.ico",
-      ...options
-    });
+/**
+ * Notificação do sistema. No Chrome do Android `new Notification()` lança
+ * TypeError ("Illegal constructor"): lá só funciona via service worker.
+ */
+export function showSystemNotification(title: string, options?: NotificationOptions): void {
+  if (getNotificationPermission() !== "granted") {return;}
+  const fullOptions: NotificationOptions = { icon: "/favicon.ico", badge: "/favicon.ico", ...options };
+  try {
+    new window.Notification(title, fullOptions);
+  } catch {
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.ready
+        .then((registration) => registration.showNotification(title, fullOptions))
+        .catch((error: unknown) => logger.warn("Falha ao exibir notificação:", error));
+    }
   }
+}
+
+/**
+ * Evita repetir a mesma notificação do sistema a cada verificação periódica
+ * (antes: até 3 notificações reapareciam a cada 5 minutos com o app aberto).
+ * Guarda os IDs já exibidos na sessão do navegador.
+ */
+const SHOWN_KEY = "planiflow:notificacoes-exibidas";
+export function takeUnshownNotificationIds(ids: string[]): string[] {
+  let shown: string[] = [];
+  try {
+    shown = JSON.parse(sessionStorage.getItem(SHOWN_KEY) ?? "[]") as string[];
+    if (!Array.isArray(shown)) {shown = [];}
+  } catch {
+    shown = [];
+  }
+  const fresh = ids.filter((id) => !shown.includes(id));
+  if (fresh.length > 0) {
+    try {
+      sessionStorage.setItem(SHOWN_KEY, JSON.stringify([...shown, ...fresh].slice(-200)));
+    } catch {
+      // sem sessionStorage: segue sem memória (pode repetir)
+    }
+  }
+  return fresh;
 }
 
 // Get due date reminders for credit cards
