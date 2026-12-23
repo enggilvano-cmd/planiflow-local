@@ -53,16 +53,16 @@ describe('categoria e transferências', () => {
     expect(transactionCategoryName(tx({ category_id: null, category: '0b6f8a52-3c1e-4d5a-9f7e-2a1b3c4d5e6f' }), categories)).toBe('Sem categoria');
   });
 
-  it('isTransferLike: saída com destino ou entrada vinculada', () => {
+  it('isTransferLike: tipo transfer, saída com destino ou qualquer vinculado', () => {
     expect(isTransferLike(tx({ to_account_id: 'b' }))).toBe(true);
     expect(isTransferLike(tx({ type: 'transfer', linked_transaction_id: 'l' }))).toBe(true);
-    expect(isTransferLike(tx({ type: 'transfer' }))).toBe(false);
+    expect(isTransferLike(tx({ type: 'transfer' }))).toBe(true);
     expect(isTransferLike(tx({}))).toBe(false);
   });
 
-  it('isExcludedFromIncomeExpense: também a receita vinculada do pagamento de fatura (regra do Dashboard)', () => {
+  it('isExcludedFromIncomeExpense: os dois lados do pagamento de fatura, como transferência', () => {
     expect(isExcludedFromIncomeExpense(tx({ type: 'income', linked_transaction_id: 'l' }))).toBe(true);
-    expect(isExcludedFromIncomeExpense(tx({ type: 'expense', linked_transaction_id: 'l' }))).toBe(false);
+    expect(isExcludedFromIncomeExpense(tx({ type: 'expense', linked_transaction_id: 'l' }))).toBe(true);
     expect(isExcludedFromIncomeExpense(tx({ to_account_id: 'b' }))).toBe(true);
     expect(isExcludedFromIncomeExpense(tx({ type: 'income' }))).toBe(false);
   });

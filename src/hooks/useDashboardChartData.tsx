@@ -3,6 +3,7 @@ import type { Account, Transaction, DateFilterType } from '@/types';
 import { format, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { createDateFromString } from '@/lib/dateUtils';
+import { isTransferLike as isMovementBetweenAccounts } from "@/lib/transferFilterUtils";
 
 export type ChartScaleType = 'daily' | 'monthly';
 
@@ -17,16 +18,8 @@ export function useDashboardChartData(
   customEndDate: Date | undefined
 ) {
   return useMemo(() => {
-    const isTransferLike = (t: Transaction) => {
-      // ✅ USAR A MESMA LÓGICA DOS CARDS:
-      // Excluir apenas:
-      // 1. Transferências de saída (to_account_id)
-      // 2. Transferências de entrada (type='transfer' + linked_transaction_id)
-      // ❌ NÃO excluir transações normais
-      if ((t as any).to_account_id) {return true;}
-      if (t.type === 'transfer' && (t as any).linked_transaction_id) {return true;}
-      return false;
-    };
+    // Transferências e pagamento de fatura (os dois lados) ficam fora, como nos cards
+    const isTransferLike = (t: Transaction): boolean => isMovementBetweenAccounts(t as never);
 
     // Provisões estouradas: apenas despesas com saldo positivo (indicam estouro)
     // Provisões de receita são naturalmente positivas e devem ser incluídas

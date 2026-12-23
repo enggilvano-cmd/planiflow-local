@@ -301,7 +301,7 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
 
   // ---- 4. Categorias (barras horizontais + tabela) --------------------------
   /**
-   * O gráfico da tela deixa de fora "Sem categoria" e "Pagamento de Fatura"; o
+   * O gráfico da tela deixa de fora "Sem categoria"; o
    * indicador não. A diferença vira uma linha própria, para a tabela fechar com
    * o indicador, e os percentuais são sobre esse total.
    */
@@ -361,7 +361,7 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
     right('100,0%', pctX, y);
     y += 12;
   };
-  categorySection('Despesas por categoria', m.expenses, expenses, 'Sem categoria / pagamentos de fatura');
+  categorySection('Despesas por categoria', m.expenses, expenses, 'Sem categoria');
   categorySection('Receitas por categoria', m.income, income, 'Sem categoria');
 
   // ---- 5. Contas ---------------------------------------------------------------
@@ -459,7 +459,7 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
 
   // ---- 6. Notas ------------------------------------------------------------------
   const notes = [
-    'Transferências entre contas não entram em receitas e despesas. O pagamento de fatura conta como despesa da conta que pagou; o crédito no cartão não conta como receita.',
+    'Transferências entre contas e pagamentos de fatura de cartão não entram em receitas e despesas: a compra já é contada no cartão.',
     'O saldo no fim do mês considera todas as transações, independentemente dos filtros.',
     'Saldos e limites das contas refletem a posição na data de emissão.',
   ];

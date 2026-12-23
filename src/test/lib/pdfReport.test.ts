@@ -91,7 +91,7 @@ describe('renderAnalyticsReport', () => {
   it('tabela fecha com o indicador: diferença vira linha própria', () => {
     const { texts } = draw({ ...base, totals: { income: 5000, expenses: 1800 } });
     const all = texts.map((t) => t.text);
-    expect(all).toContain('Sem categoria / pagamentos de fatura');
+    expect(all).toContain('Sem categoria');
     expect(all.some((t) => /R\$\s*300,00/.test(t))).toBe(true);
     expect(all.some((t) => /R\$\s*1\.800,00/.test(t))).toBe(true);
   });

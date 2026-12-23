@@ -8,6 +8,7 @@ import type { EditScope } from "./TransactionScopeDialog";
 import type { Transaction, Account, Category } from "@/types";
 import { memo, useMemo } from "react";
 import { useEntityMap } from "@/lib/performanceOptimizations";
+import { isBillPayment } from "@/lib/transferFilterUtils";
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -48,12 +49,16 @@ export const TransactionList = memo(({
   );
 
   const getTypeIcon = (transaction: Transaction) => {
-    // Transferência de saída (tem to_account_id)
-    if (transaction.to_account_id) {
+    // Transferência de saída (tem to_account_id) ou pagamento de fatura (lado da conta que paga)
+    if (transaction.to_account_id || (isBillPayment(transaction) && transaction.type === "expense")) {
       return <ArrowUpRight className="h-5 w-5 text-red-500" />;
     }
     // Transferência de entrada (type='transfer' com linked_transaction_id)
     if (transaction.type === "transfer" && transaction.linked_transaction_id) {
+      return <ArrowDownLeft className="h-5 w-5 text-green-500" />;
+    }
+    // Pagamento de fatura: lado do cartão
+    if (isBillPayment(transaction)) {
       return <ArrowDownLeft className="h-5 w-5 text-green-500" />;
     }
     // Receita normal
@@ -112,7 +117,7 @@ export const TransactionList = memo(({
               
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 <span className="truncate">{format(transaction.date, "dd/MM/yyyy", { locale: ptBR })}</span>
-                <span className="truncate">{getCategoryName(transaction.category_id)}</span>
+                <span className="truncate">{isBillPayment(transaction) ? "Transferência" : getCategoryName(transaction.category_id)}</span>
                 {transaction.to_account_id ? (
                   <span className="truncate flex items-center gap-1">
                     {getAccountName(transaction.account_id)}
@@ -124,6 +129,17 @@ export const TransactionList = memo(({
                     {transaction.linked_transactions?.accounts?.name || 'Conta Desconhecida'}
                     <ArrowRight className="h-3 w-3" />
                     {getAccountName(transaction.account_id)}
+                  </span>
+                ) : isBillPayment(transaction) ? (
+                  // Pagamento de fatura: conta que paga -> cartão
+                  <span className="truncate flex items-center gap-1">
+                    {transaction.type === "expense"
+                      ? getAccountName(transaction.account_id)
+                      : transaction.linked_transactions?.accounts?.name || "Conta Desconhecida"}
+                    <ArrowRight className="h-3 w-3" />
+                    {transaction.type === "expense"
+                      ? transaction.linked_transactions?.accounts?.name || "Conta Desconhecida"
+                      : getAccountName(transaction.account_id)}
                   </span>
                 ) : (
                   <span className="truncate">{getAccountName(transaction.account_id)}</span>
