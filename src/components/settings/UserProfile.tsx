@@ -12,6 +12,7 @@ import { User, Shield, Key, Activity, ShieldCheck, ShieldOff } from 'lucide-reac
 import { TwoFactorSetup } from "@/components/TwoFactorSetup";
 import { AvatarUpload } from "@/components/settings/AvatarUpload";
 import { logger } from '@/lib/logger';
+import { resetEmailErrorMessage } from '@/lib/auth/passwordRecovery';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -190,7 +191,7 @@ export function UserProfile() {
       logger.error('Error sending reset email:', error);
       toast({
         title: 'Erro',
-        description: 'Erro ao enviar email de redefinição',
+        description: resetEmailErrorMessage(error),
         variant: 'destructive',
       });
     }

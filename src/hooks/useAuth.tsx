@@ -6,6 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { logger } from '@/lib/logger';
 import { setSentryUser, trackUserAction, setSentryContext } from '@/lib/sentry';
 import { getErrorMessage } from '@/types/errors';
+import { resetEmailErrorMessage } from '@/lib/auth/passwordRecovery';
 import { getTabSynchronizer } from '@/lib/tabSync';
 import { globalResourceManager } from '@/lib/globalResourceManager';
 import { saveCachedProfile, loadCachedProfile, clearCachedProfiles, isNetworkError } from '@/lib/profileCache';
@@ -592,7 +593,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logger.error('Reset password error:', error);
         toast({
           title: "Erro na recuperação",
-          description: error.message,
+          description: resetEmailErrorMessage(error),
           variant: "destructive",
         });
       } else {
@@ -605,11 +606,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       return { error };
     } catch (error: unknown) {
-      const errorMessage = getErrorMessage(error) || 'Erro desconhecido na recuperação';
       logger.error('Reset password error:', error);
       toast({
         title: "Erro na recuperação",
-        description: errorMessage,
+        description: resetEmailErrorMessage(error),
         variant: "destructive",
       });
       return { error: error as SupabaseAuthError };

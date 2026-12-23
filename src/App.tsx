@@ -11,6 +11,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { ReloadPrompt } from "@/components/ReloadPrompt";
 import { OfflineSyncIndicator } from "@/components/OfflineSyncIndicator";
+import { RecoveryRedirect } from "@/components/auth/RecoveryRedirect";
 import { queryClient } from './lib/queryClient';
 import { bundleAnalyzer } from './lib/bundleAnalyzer';
 
@@ -41,6 +42,7 @@ const App = () => {
               <ReloadPrompt />
               <OfflineSyncIndicator />
               <BrowserRouter>
+                <RecoveryRedirect />
                 <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route 
