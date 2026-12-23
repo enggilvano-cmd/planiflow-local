@@ -37,3 +37,6 @@ supabase/.temp/
 
 # Backups locais de dados (nunca versionar)
 backups/
+
+# Gerado no build (plugin planiflow-version-json / scripts/generate-version.js)
+public/version.json
