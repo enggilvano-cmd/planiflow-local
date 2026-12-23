@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
+import { TwoFactorVerify } from '@/components/TwoFactorVerify';
 
 const MIN_LENGTH = 6;
 
@@ -27,6 +28,9 @@ export function ResetPasswordCard({ hasSession, linkError, onDone, onBackToLogin
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Conta com verificação em duas etapas: o servidor só troca a senha depois
+  // do código do autenticador (sessão AAL2); o link do e-mail dá só AAL1
+  const [needsMfa, setNeedsMfa] = useState(false);
 
   if (!hasSession) {
     return (
@@ -61,9 +65,27 @@ export function ResetPasswordCard({ hasSession, linkError, onDone, onBackToLogin
     setError(null);
     setSaving(true);
     try {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+        setNeedsMfa(true);
+        return;
+      }
+      await save();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) {
         logger.error('Erro ao definir nova senha:', updateError);
+        if (updateError.code === 'insufficient_aal' || /aal2/i.test(updateError.message)) {
+          setNeedsMfa(true);
+          return;
+        }
         setError(/same|different/i.test(updateError.message)
           ? 'A nova senha precisa ser diferente da atual.'
           : `Não foi possível salvar a senha: ${updateError.message}`);
@@ -75,6 +97,15 @@ export function ResetPasswordCard({ hasSession, linkError, onDone, onBackToLogin
       setSaving(false);
     }
   };
+
+  if (needsMfa) {
+    return (
+      <TwoFactorVerify
+        onVerified={() => { setNeedsMfa(false); void save(); }}
+        onCancel={() => setNeedsMfa(false)}
+      />
+    );
+  }
 
   return (
     <Card className="financial-card">
