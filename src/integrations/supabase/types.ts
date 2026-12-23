@@ -991,6 +991,15 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      // Migração 20261223000000_profile_and_role_rpcs
+      update_own_profile: {
+        Args: { p_full_name: string }
+        Returns: undefined
+      }
+      admin_set_user_role: {
+        Args: { p_user_id: string; p_role: Database["public"]["Enums"]["user_role"] }
+        Returns: undefined
+      }
       update_own_avatar: {
         Args: { p_avatar_url: string | null }
         Returns: undefined
