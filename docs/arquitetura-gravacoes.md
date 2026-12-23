@@ -7,7 +7,7 @@ fonte da lógica de saldo, idempotência (`*_idem` + `idempotency_keys`) e checa
 (`assert_user_access`). Não existe trigger de saldo em `transactions`: quem grava direto
 na tabela deixa `accounts.balance` desatualizado.
 
-Unidades: `accounts.balance` e `transactions.amount` em **reais**; `limit_amount` em **centavos**.
+Unidades: `accounts.balance` e `transactions.amount` em **reais**; `credit_limit` (limite) também em **reais**.
 
 ## Os dois caminhos permitidos
 

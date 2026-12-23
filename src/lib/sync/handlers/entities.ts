@@ -6,9 +6,24 @@ import type { TablesInsert } from '@/integrations/supabase/types';
 import { logger } from '@/lib/logger';
 import { assertDbOk, recordTempId, timed, type SyncHandler } from '../syncShared';
 
+/**
+ * Operações enfileiradas por versões antigas do app gravavam o limite em
+ * limit_amount (CENTAVOS), coluna que não existe mais. Converte para
+ * credit_limit (REAIS); sem isso a operação falharia para sempre na fila.
+ */
+export function withoutLegacyLimit<T extends Record<string, unknown>>(data: T): T {
+  if (!data || !('limit_amount' in data)) {return data;}
+  const { limit_amount, ...rest } = data as T & { limit_amount?: number | null };
+  if (rest.credit_limit === undefined) {
+    (rest as Record<string, unknown>).credit_limit =
+      limit_amount === null || limit_amount === undefined ? null : Math.round(Number(limit_amount)) / 100;
+  }
+  return rest as unknown as T;
+}
+
 export const syncAddAccount: SyncHandler = async ({ payload, userId, ctx, originalTempId }) => {
   const { data, error } = await timed(
-    supabase.from('accounts').insert({ ...payload, user_id: userId } as TablesInsert<'accounts'>).select().single(),
+    supabase.from('accounts').insert({ ...withoutLegacyLimit(payload), user_id: userId } as TablesInsert<'accounts'>).select().single(),
     'Add account query timed out after 30s'
   );
   if (error) {throw error;}
@@ -18,7 +33,7 @@ export const syncAddAccount: SyncHandler = async ({ payload, userId, ctx, origin
 export const syncEditAccount: SyncHandler = async ({ payload }) => {
   assertDbOk(
     await timed(
-      supabase.from('accounts').update(payload.updates).eq('id', payload.account_id),
+      supabase.from('accounts').update(withoutLegacyLimit(payload.updates)).eq('id', payload.account_id),
       'Edit account query timed out after 30s'
     ),
     'Editar conta'

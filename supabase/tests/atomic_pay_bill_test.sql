@@ -6,9 +6,9 @@
 INSERT INTO auth.users(id,email) VALUES
   ('aaaaaaaa-0000-0000-0000-0000000000a1','a@x'),
   ('bbbbbbbb-0000-0000-0000-0000000000b2','b@x') ON CONFLICT DO NOTHING;
-INSERT INTO accounts(id,user_id,name,type,balance,limit_amount,closing_date,due_date) VALUES
+INSERT INTO accounts(id,user_id,name,type,balance,credit_limit,closing_date,due_date) VALUES
   ('a1000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-0000000000a1','Corrente','checking',0,NULL,NULL,NULL),
-  ('a2000000-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-0000000000a1','Cartão','credit',0,500000,25,5),
+  ('a2000000-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-0000000000a1','Cartão','credit',0,5000,25,5),
   ('b1000000-0000-0000-0000-000000000001','bbbbbbbb-0000-0000-0000-0000000000b2','Conta B','checking',0,NULL,NULL,NULL);
 INSERT INTO chart_of_accounts(user_id, code, name, category, nature)
 SELECT 'aaaaaaaa-0000-0000-0000-0000000000a1', c, n, k::account_category, 'debit'::account_nature

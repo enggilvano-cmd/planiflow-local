@@ -73,7 +73,7 @@ Deno.test('atomic-transfer: should handle transfer to credit card', async () => 
   const creditAccount = await createTestAccount(user.id, {
     type: 'credit',
     balance: -5000,
-    limit_amount: 10000,
+    credit_limit: 100,
   });
 
   try {
