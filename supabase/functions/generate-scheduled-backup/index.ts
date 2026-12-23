@@ -17,6 +17,32 @@ interface BackupSchedule {
   next_backup_at: string | null;
 }
 
+/**
+ * Todas as transações do usuário. O PostgREST devolve no máximo 1.000 linhas por
+ * consulta, sem erro: antes o backup saía cortado. E o join tem de dizer a coluna
+ * (accounts:account_id) — há duas FKs para accounts/categories (simples e
+ * "same_user") e `accounts(name)` falhava com PGRST201 (ambíguo).
+ */
+const PAGE_SIZE = 1000;
+// deno-lint-ignore no-explicit-any
+async function fetchAllTransactions(supabase: any, userId: string): Promise<{ data: any[]; error: unknown }> {
+  // deno-lint-ignore no-explicit-any
+  const all: any[] = [];
+  for (let page = 0; ; page++) {
+    const from = page * PAGE_SIZE;
+    const { data, error } = await withRetry(() => supabase
+      .from('transactions')
+      .select('*, accounts:account_id(name), categories:category_id(name)')
+      .eq('user_id', userId)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1));
+    if (error) {return { data: [], error };}
+    all.push(...(data ?? []));
+    if ((data ?? []).length < PAGE_SIZE) {break;}
+  }
+  return { data: all, error: null };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -67,7 +93,7 @@ Deno.serve(async (req) => {
         const [accountsRes, categoriesRes, transactionsRes] = await Promise.all([
           withRetry(() => supabase.from('accounts').select('*').eq('user_id', schedule.user_id)),
           withRetry(() => supabase.from('categories').select('*').eq('user_id', schedule.user_id)),
-          withRetry(() => supabase.from('transactions').select('*, accounts(name), categories(name)').eq('user_id', schedule.user_id)),
+          fetchAllTransactions(supabase, schedule.user_id),
         ]);
 
         if (accountsRes.error || categoriesRes.error || transactionsRes.error) {
