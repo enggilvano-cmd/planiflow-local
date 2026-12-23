@@ -1,7 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import * as XLSX from 'https://esm.sh/xlsx@0.18.5';
 import { withRetry } from '../_shared/retry.ts';
-import { getNowInUserTimezone, formatInUserTimezone, addDays, addMonths, setTimeInUserTimezone } from '../_shared/timezone.ts';
+import { formatInUserTimezone, getTodayInUserTimezone, getUserTimezone } from '../_shared/timezone.ts';
+import { fromZonedTime } from 'https://esm.sh/date-fns-tz@3.2.0';
 import { requireCronSecret } from '../_shared/cron-auth.ts';
 
 const corsHeaders = {
@@ -67,7 +68,9 @@ Deno.serve(async (req) => {
     logger.info('Starting scheduled backup generation...');
 
     // Buscar agendamentos ativos que precisam de backup com retry
-    const now = getNowInUserTimezone();
+    // Instante real (UTC). O fuso de Brasília só entra na formatação e no
+    // horário da próxima execução; um Date "deslocado" atrasava tudo em 3h.
+    const now = new Date();
     const { data: schedules, error: schedulesError } = await withRetry(
       () => supabase
         .from('backup_schedules')
@@ -228,23 +231,13 @@ Deno.serve(async (req) => {
   }
 });
 
-function calculateNextBackup(frequency: 'daily' | 'weekly' | 'monthly'): Date {
-  let next = getNowInUserTimezone();
-  
-  switch (frequency) {
-    case 'daily':
-      next = addDays(next, 1);
-      break;
-    case 'weekly':
-      next = addDays(next, 7);
-      break;
-    case 'monthly':
-      next = addMonths(next, 1);
-      break;
-  }
-  
-  // Definir para 3:00 AM no timezone do usuário
-  next = setTimeInUserTimezone(next, 3, 0, 0, 0);
-  
-  return next;
+/** Próxima execução: 03:00 no fuso do usuário, 1 dia/semana/mês depois de hoje */
+export function calculateNextBackup(frequency: 'daily' | 'weekly' | 'monthly', now = new Date()): Date {
+  const tz = getUserTimezone();
+  const [y, m, d] = getTodayInUserTimezone(tz, now).split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d));
+  if (frequency === 'daily') day.setUTCDate(day.getUTCDate() + 1);
+  else if (frequency === 'weekly') day.setUTCDate(day.getUTCDate() + 7);
+  else day.setUTCMonth(day.getUTCMonth() + 1);
+  return fromZonedTime(`${day.toISOString().slice(0, 10)}T03:00:00`, tz);
 }
