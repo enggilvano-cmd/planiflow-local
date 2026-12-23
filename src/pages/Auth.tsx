@@ -13,7 +13,7 @@ import { Lock, User, Mail, Eye, EyeOff, BarChart3, Phone } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { TwoFactorVerify } from '@/components/TwoFactorVerify';
 import { ResetPasswordCard } from '@/components/auth/ResetPasswordCard';
-import { initialRecoveryLink } from '@/lib/auth/passwordRecovery';
+import { clearRecoveryLink, initialRecoveryLink, parseRecoveryUrl } from '@/lib/auth/passwordRecovery';
 
 export default function Auth() {
   const { signIn, signUp, resetPassword, user, loading } = useAuth();
@@ -36,7 +36,11 @@ export default function Auth() {
   const [trialDays, setTrialDays] = useState<string | null>(null);
   // Aberta pelo link de "esqueci minha senha": mostra "Definir nova senha"
   // em vez de entrar direto no app com a sessão de recuperação
-  const [recovery, setRecovery] = useState(() => initialRecoveryLink());
+  // Também quando o app foi levado para cá depois de abrir o link em outra página
+  const [recovery, setRecovery] = useState(() => {
+    const initial = initialRecoveryLink();
+    return initial.isRecovery ? initial : parseRecoveryUrl(window.location.search, '');
+  });
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
@@ -46,6 +50,7 @@ export default function Auth() {
   }, []);
 
   const leaveRecovery = () => {
+    clearRecoveryLink();
     setRecovery({ isRecovery: false, error: null });
     window.history.replaceState(null, '', '/auth');
   };
