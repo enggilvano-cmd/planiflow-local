@@ -44,9 +44,9 @@ const { default: AnalyticsPage } = await import('@/components/analytics/Analytic
 const { ANALYTICS_EXPORT_PDF_EVENT } = await import('@/lib/analytics/exportEvent');
 
 const accounts = [
-  { id: 'cc', name: 'Inter - PJ', type: 'checking' as const, balance: -200, color: '#a00', limit_amount: 100000 },
+  { id: 'cc', name: 'Inter - PJ', type: 'checking' as const, balance: -200, color: '#a00', credit_limit: 1000 },
   { id: 'po', name: 'Poupança', type: 'savings' as const, balance: 300, color: '#0a0' },
-  { id: 'ca', name: 'Nubank', type: 'credit' as const, balance: -400, color: '#00a', limit_amount: 500000 },
+  { id: 'ca', name: 'Nubank', type: 'credit' as const, balance: -400, color: '#00a', credit_limit: 5000 },
 ];
 
 const transactions = [

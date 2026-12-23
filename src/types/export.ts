@@ -7,7 +7,7 @@ export interface ExportAccount {
   name: string;
   type: 'checking' | 'savings' | 'credit' | 'investment' | 'meal_voucher';
   balance: number;
-  limit_amount?: number | null;
+  credit_limit?: number | null;
   closing_date?: number | null;
   due_date?: number | null;
   color: string;
@@ -47,7 +47,7 @@ export interface NotificationAccount {
   name: string;
   type: 'checking' | 'savings' | 'credit' | 'investment' | 'meal_voucher';
   balance: number;
-  limit_amount?: number | null;
+  credit_limit?: number | null;
   due_date?: number | null;
   closing_date?: number | null;
 }

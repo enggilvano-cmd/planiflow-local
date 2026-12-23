@@ -69,7 +69,7 @@ export function useNotifications() {
       // Fetch accounts with specific columns only
       const { data: accounts } = await supabase
         .from('accounts')
-        .select('id, name, type, balance, due_date, closing_date, limit_amount')
+        .select('id, name, type, balance, due_date, closing_date, credit_limit')
         .eq('user_id', user.id);
 
       if (!accounts) {return;}
@@ -99,7 +99,7 @@ export function useNotifications() {
              creditAccounts.forEach(account => {
                  const accountTransactions = appTransactions.filter(t => t.account_id === account.id);
                  // calculateBillDetails expects Account type, but we only have partial account.
-                 // It needs closing_date, due_date, limit_amount. We have those.
+                 // It needs closing_date, due_date, credit_limit. We have those.
                  const details = calculateBillDetails(accountTransactions, account as any, 0);
                  billAmounts[account.id] = details.currentBillAmount;
              });

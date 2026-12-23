@@ -159,11 +159,11 @@ describe('totais e saldo mensal', () => {
 
 describe('gráficos de contas (em reais)', () => {
   const accounts = [
-    acc({ id: 'cc', name: 'Inter - PJ', type: 'checking', balance: -200, limit_amount: 100000 }), // limite R$ 1.000
+    acc({ id: 'cc', name: 'Inter - PJ', type: 'checking', balance: -200, credit_limit: 1000 }), // limite R$ 1.000
     acc({ id: 'po', name: 'Poupança', type: 'savings', balance: 300 }),
-    acc({ id: 'ca', name: 'Nubank', type: 'credit', balance: -400, limit_amount: 500000 }),       // limite R$ 5.000
-    acc({ id: 'cb', name: 'Visa', type: 'credit', balance: 50, limit_amount: 100000 }),           // saldo a favor
-    acc({ id: 'ig', name: 'Ignorada', type: 'checking', balance: -10, limit_amount: 0, ignored: true }),
+    acc({ id: 'ca', name: 'Nubank', type: 'credit', balance: -400, credit_limit: 5000 }),       // limite R$ 5.000
+    acc({ id: 'cb', name: 'Visa', type: 'credit', balance: 50, credit_limit: 1000 }),           // saldo a favor
+    acc({ id: 'ig', name: 'Ignorada', type: 'checking', balance: -10, credit_limit: 0, ignored: true }),
   ];
 
   it('saldos por conta: nome curto, sinal e cartão só com saldo a favor', () => {

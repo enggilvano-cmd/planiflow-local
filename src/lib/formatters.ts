@@ -90,14 +90,13 @@ export function getAvailableBalance(account: Account | undefined): number {
   if (account.type === 'credit') {
     // Cartão de crédito: saldo negativo = dívida
     // Disponível = limite - dívida
-    // Note: balance is in Reais, limit_amount is in Cents
+    // balance e credit_limit em REAIS; resultado em CENTAVOS
     const debt = Math.abs(Math.min(account.balance, 0));
-    return (account.limit_amount || 0) - (debt * 100);
+    return Math.round(((account.credit_limit ?? 0) - debt) * 100);
   }
   
-  // Outras contas: saldo + limite (overdraft), ambos em CENTAVOS.
-  // Antes somava o saldo em reais com o limite em centavos.
-  return Math.round(account.balance * 100) + (account.limit_amount || 0);
+  // Outras contas: saldo + limite (cheque especial); resultado em CENTAVOS
+  return Math.round((account.balance + (account.credit_limit ?? 0)) * 100);
 }
 
 /**

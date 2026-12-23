@@ -459,12 +459,7 @@ class OfflineSyncManager {
       );
 
       if (accounts) {
-        // Conversão de tipos se necessário (limit_amount vs limit)
-        const mappedAccounts = accounts.map(acc => ({
-          ...acc,
-          limit: acc.limit_amount || 0,
-        })) as unknown as Account[];
-        await offlineDatabase.syncAccounts(mappedAccounts, user.id);
+        await offlineDatabase.syncAccounts(accounts as unknown as Account[], user.id);
       }
 
       // Categories

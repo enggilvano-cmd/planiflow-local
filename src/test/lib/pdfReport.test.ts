@@ -37,8 +37,8 @@ const base: AnalyticsReportModel = {
   expenses: [slice('Mercado', 1000), slice('Aluguel', 500)],
   income: [slice('Salário', 5000)],
   accounts: [
-    { id: 'a', name: 'Conta', type: 'checking', balance: 1000, color: '#0f0', limit_amount: 0 },
-    { id: 'c', name: 'Cartão', type: 'credit', balance: -400, color: '#00f', limit_amount: 500000 },
+    { id: 'a', name: 'Conta', type: 'checking', balance: 1000, color: '#0f0', credit_limit: 0 },
+    { id: 'c', name: 'Cartão', type: 'credit', balance: -400, color: '#00f', credit_limit: 5000 },
   ],
 };
 
@@ -107,8 +107,8 @@ describe('renderAnalyticsReport', () => {
     const { texts } = draw({
       ...base,
       accounts: [
-        { id: 'c1', name: 'Cartão A', type: 'credit', balance: -400, color: '#00f', limit_amount: 500000 },
-        { id: 'c2', name: 'Cartão B', type: 'credit', balance: -1600, color: '#f00', limit_amount: 1500000 },
+        { id: 'c1', name: 'Cartão A', type: 'credit', balance: -400, color: '#00f', credit_limit: 5000 },
+        { id: 'c2', name: 'Cartão B', type: 'credit', balance: -1600, color: '#f00', credit_limit: 15000 },
       ],
     });
     const all = texts.map((t) => t.text);

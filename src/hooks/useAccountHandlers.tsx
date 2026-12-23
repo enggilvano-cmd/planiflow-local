@@ -138,7 +138,7 @@ export function useAccountHandlers() {
           const { error: deleteError } = await supabase.from('accounts').delete().in('id', accountsToReplace).eq('user_id', user.id);
           if (deleteError) {throw deleteError;}
         }
-        const accountsToAdd = validatedAccounts.map(acc => ({ name: acc.name, type: acc.type, balance: acc.balance || 0, color: acc.color || '#6b7280', limit_amount: acc.limit_amount, due_date: acc.due_date, closing_date: acc.closing_date, user_id: user.id }));
+        const accountsToAdd = validatedAccounts.map(acc => ({ name: acc.name, type: acc.type, balance: acc.balance || 0, color: acc.color || '#6b7280', credit_limit: acc.credit_limit, due_date: acc.due_date, closing_date: acc.closing_date, user_id: user.id }));
         const { data: createdAccounts, error } = await supabase.from('accounts').insert(accountsToAdd).select();
         if (error) {throw error;}
         if (createdAccounts && createdAccounts.length > 0) {

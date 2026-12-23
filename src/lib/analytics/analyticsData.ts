@@ -26,7 +26,8 @@ export interface AnalyticsAccount {
   balance: number;
   color: string;
   /** CENTAVOS */
-  limit_amount?: number | null;
+  /** Limite em REAIS */
+  credit_limit?: number | null;
   ignored?: boolean;
 }
 
@@ -78,7 +79,6 @@ export const CHART_COLORS = [
 /** Cor de categoria sem cor definida. */
 export const FALLBACK_COLOR = '#8884d8';
 const DEFAULT_ACCOUNT_COLOR = 'hsl(var(--primary))';
-const CENTS = 100;
 const UUID_LIKE = /^[0-9a-f-]{36}$/i;
 
 const txDate = (t: AnalyticsTransaction): Date => (typeof t.date === 'string' ? createDateFromString(t.date) : t.date);
@@ -301,12 +301,12 @@ export const balanceBarsOfType = (accounts: AnalyticsAccount[], type: AnalyticsA
 export const creditAvailableBars = (accounts: AnalyticsAccount[]): AccountBar[] =>
   visible(accounts).filter((a) => a.type === 'credit').map((a) => {
     const surplus = a.balance > 0 ? a.balance : 0;
-    return bar(a, (a.limit_amount || 0) / CENTS - usedOf(a) + surplus);
+    return bar(a, (a.credit_limit ?? 0) - usedOf(a) + surplus);
   });
 
 /** Cheque especial disponível na conta corrente: limite − usado. */
 export const overdraftAvailableBars = (accounts: AnalyticsAccount[]): AccountBar[] =>
-  visible(accounts).filter((a) => a.type === 'checking').map((a) => bar(a, (a.limit_amount || 0) / CENTS - usedOf(a)));
+  visible(accounts).filter((a) => a.type === 'checking').map((a) => bar(a, (a.credit_limit ?? 0) - usedOf(a)));
 
 /**
  * Limite usado (saldo negativo) por conta de um tipo. Inclui contas ignoradas

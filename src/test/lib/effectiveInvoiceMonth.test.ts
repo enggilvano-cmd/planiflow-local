@@ -45,7 +45,7 @@ describe('calculateBillDetails com mês gravado', () => {
   it('soma fatura atual e próxima pelo mês gravado', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2027, 0, 3, 12)); // 03/01/2027: fatura atual 2027-01, próxima 2027-02
-    const account = { id: 'c', name: 'Cartão', type: 'credit', balance: 0, limit_amount: 100000, closing_date: 5, due_date: 12 };
+    const account = { id: 'c', name: 'Cartão', type: 'credit', balance: 0, credit_limit: 1000, closing_date: 5, due_date: 12 };
     const tx = (id: string, amount: number, date: string, invoice_month: string | null) =>
       ({ id, amount, type: 'expense', status: 'completed', date: d(date), invoice_month, account_id: 'c' });
     const details = calculateBillDetails([

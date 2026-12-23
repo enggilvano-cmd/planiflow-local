@@ -29,16 +29,13 @@ export function useAccounts() {
 
       const { data, error } = await supabase
         .from('accounts')
-        .select('id, name, type, balance, limit_amount, due_date, closing_date, color, created_at, updated_at, ignored')
+        .select('id, name, type, balance, credit_limit, due_date, closing_date, color, created_at, updated_at, ignored')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
 
       if (error) {throw error;}
 
-      const accounts = (data || []).map((acc) => ({
-        ...acc,
-        limit: acc.limit_amount,
-      })) as Account[];
+      const accounts = (data || []) as Account[];
 
       // Atualizar cache local em background
       offlineDatabase.saveAccounts(accounts).catch(err => 
@@ -145,7 +142,7 @@ export function useAccounts() {
         type: acc.type,
         balance: acc.balance || 0,
         color: acc.color,
-        limit_amount: acc.limit_amount,
+        credit_limit: acc.credit_limit,
         due_date: acc.due_date,
         closing_date: acc.closing_date,
         user_id: user.id,

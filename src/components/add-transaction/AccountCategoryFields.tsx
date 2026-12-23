@@ -80,8 +80,8 @@ export function AccountCategoryFields({
                         </div>
                         <div className="text-caption text-muted-foreground pl-5">
                           {formatCurrency(Math.round((selectedAccount.balance ?? 0) * 100))}
-                        {(selectedAccount.limit_amount && selectedAccount.limit_amount > 0) ? (
-                          <span className="text-primary font-semibold"> + {formatCurrency(selectedAccount.limit_amount)} limite</span>
+                        {((selectedAccount.credit_limit ?? 0) > 0) ? (
+                          <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
                         ) : null}
                       </div>
                     </div>
@@ -103,9 +103,9 @@ export function AccountCategoryFields({
                       <span className="font-medium truncate text-body">{account.name}</span>
                       <span className="text-caption text-muted-foreground">
                         {formatCurrency(Math.round((account.balance ?? 0) * 100))}
-                        {(account.limit_amount && account.limit_amount > 0) ? (
+                        {((account.credit_limit ?? 0) > 0) ? (
                           <span className="text-primary ml-1">
-                            {' '}+ {formatCurrency(account.limit_amount)} limite
+                            {' '}+ {formatCurrency((account.credit_limit ?? 0) * 100)} limite
                           </span>
                         ) : null}
                       </span>

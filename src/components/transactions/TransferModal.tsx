@@ -95,8 +95,8 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
         }
       } else if (!balanceValidation.isValid) {
         // Para outras contas, usar validação síncrona
-        const limitText = fromAccount.limit_amount 
-          ? ` (incluindo limite de ${formatCurrency(fromAccount.limit_amount)})`
+        const limitText = (fromAccount.credit_limit ?? 0) > 0
+          ? ` (incluindo limite de ${formatCurrency((fromAccount.credit_limit ?? 0) * 100)})`
           : '';
         toast({
           title: "Saldo Insuficiente",
@@ -168,7 +168,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                     {formData.fromAccountId && (() => {
                       const selectedAccount = sourceAccounts.find((acc) => acc.id === formData.fromAccountId);
                       if (!selectedAccount) {return null;}
-                      const hasLimit = (selectedAccount.limit_amount ?? 0) > 0;
+                      const hasLimit = (selectedAccount.credit_limit ?? 0) > 0;
                       return (
                         <div className="flex flex-col gap-1 w-full py-1">
                           <div className="flex items-center gap-2">
@@ -183,7 +183,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                           <div className="text-caption text-muted-foreground pl-5">
                             {formatCurrency(selectedAccount.balance * 100)}
                             {hasLimit && (
-                              <span className="text-primary font-semibold"> + {formatCurrency(selectedAccount.limit_amount || 0)} limite</span>
+                              <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
                             )}
                           </div>
                         </div>
@@ -193,7 +193,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                 </SelectTrigger>
                 <SelectContent>
                   {[...sourceAccounts].sort((a, b) => a.name.localeCompare(b.name)).map((account) => {
-                    const hasLimit = (account.limit_amount ?? 0) > 0;
+                    const hasLimit = (account.credit_limit ?? 0) > 0;
                     
                     return (
                       <SelectItem key={account.id} value={account.id}>
@@ -208,7 +208,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                                 {formatCurrency(account.balance * 100)}
                                 {hasLimit && (
                                   <span className="text-primary ml-1">
-                                    + {formatCurrency(account.limit_amount || 0)} limite
+                                    + {formatCurrency((account.credit_limit ?? 0) * 100)} limite
                                   </span>
                                 )}
                               </span>
@@ -235,7 +235,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                     {formData.toAccountId && (() => {
                       const selectedAccount = destinationAccounts.find((acc) => acc.id === formData.toAccountId);
                       if (!selectedAccount) {return null;}
-                      const hasLimit = (selectedAccount.limit_amount ?? 0) > 0;
+                      const hasLimit = (selectedAccount.credit_limit ?? 0) > 0;
                       return (
                         <div className="flex flex-col gap-1 w-full py-1">
                           <div className="flex items-center gap-2">
@@ -250,7 +250,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                           <div className="text-caption text-muted-foreground pl-5">
                             {formatCurrency(selectedAccount.balance * 100)}
                             {hasLimit && (
-                              <span className="text-primary font-semibold"> + {formatCurrency(selectedAccount.limit_amount || 0)} limite</span>
+                              <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
                             )}
                           </div>
                         </div>
@@ -262,7 +262,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                   {[...destinationAccounts]
                     .sort((a, b) => a.name.localeCompare(b.name))
                     .map((account) => {
-                      const hasLimit = (account.limit_amount ?? 0) > 0;
+                      const hasLimit = (account.credit_limit ?? 0) > 0;
                       
                       return (
                         <SelectItem key={account.id} value={account.id}>
@@ -277,7 +277,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                                 {formatCurrency(account.balance * 100)}
                                 {hasLimit && (
                                   <span className="text-primary ml-1">
-                                    + {formatCurrency(account.limit_amount || 0)} limite
+                                    + {formatCurrency((account.credit_limit ?? 0) * 100)} limite
                                   </span>
                                 )}
                               </span>

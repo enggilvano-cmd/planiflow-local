@@ -46,7 +46,7 @@ vi.mock('@/integrations/supabase/client', () => {
             
             if (account && transaction.status === 'completed') {
               if (account.type === 'credit') {
-                 const limit = account.limit_amount || 0;
+                 const limit = Math.round((account.credit_limit ?? 0) * 100);
                  const currentDebt = Math.abs(Math.min(account.balance, 0));
                  if (transaction.amount > (limit - currentDebt)) {
                    return { error: { message: 'Credit limit exceeded' } };
@@ -138,7 +138,7 @@ describe('Financial Scenarios Integration Tests', () => {
         name: 'Test Credit Card',
         type: 'credit',
         balance: 0,
-        limit_amount: 200000, // R$ 2000.00
+        credit_limit: 2000, // R$ 2000.00
         user_id: testUserId,
       })
       .select()

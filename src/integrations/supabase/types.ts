@@ -47,6 +47,7 @@ export type Database = {
           due_date: number | null
           id: string
           ignored: boolean
+          credit_limit: number | null
           limit_amount: number | null
           name: string
           type: Database["public"]["Enums"]["account_type"]
@@ -61,6 +62,7 @@ export type Database = {
           due_date?: number | null
           id?: string
           ignored?: boolean
+          credit_limit?: number | null
           limit_amount?: number | null
           name: string
           type: Database["public"]["Enums"]["account_type"]
@@ -75,6 +77,7 @@ export type Database = {
           due_date?: number | null
           id?: string
           ignored?: boolean
+          credit_limit?: number | null
           limit_amount?: number | null
           name?: string
           type?: Database["public"]["Enums"]["account_type"]

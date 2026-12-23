@@ -7,7 +7,7 @@ import { logger } from '@/lib/logger';
 /**
  * UNIDADES — este módulo trabalha inteiro em CENTAVOS:
  * - accounts.balance vem do banco em REAIS  -> convertido na entrada (withBalanceInCents)
- * - accounts.limit_amount é guardado em CENTAVOS
+ * - accounts.credit_limit vem do banco em REAIS -> convertido em limitInCents()
  * - transactions.amount vem do banco em REAIS -> convertido na soma dos pendentes
  * - amountInCents e os valores de edição (newAmount/oldAmount): CENTAVOS
  * - details.* devolvidos: CENTAVOS (prontos para formatCurrency)
@@ -20,6 +20,8 @@ function withBalanceInCents(account: Account): Account {
   return { ...account, balance: Math.round((account.balance ?? 0) * 100) };
 }
 const reaisToCents = (value: number): number => Math.round(value * 100);
+/** Limite da conta (credit_limit, em reais) em CENTAVOS */
+const limitInCents = (account: Account): number => reaisToCents(account.credit_limit ?? 0);
 
 export type ValidationStatus = 'success' | 'warning' | 'danger';
 
@@ -77,7 +79,7 @@ export function useBalanceValidation({
     }
 
     const currentBalance = account.balance;
-    const limit = account.limit_amount || 0;
+    const limit = limitInCents(account);
 
     // VALIDAÇÃO PARA RECEITAS (sempre válidas, apenas calculam saldo após)
     if (transactionType === 'income') {
@@ -259,8 +261,8 @@ export async function validateCreditLimitForAdd(
         message: 'Pagamento',
         details: {
           currentBalance: account.balance,
-          limit: account.limit_amount || 0,
-          available: account.balance + (account.limit_amount || 0),
+          limit: limitInCents(account),
+          available: account.balance + limitInCents(account),
           balanceAfter: account.balance + amountInCents,
         },
       };
@@ -269,7 +271,7 @@ export async function validateCreditLimitForAdd(
     // Para contas não-crédito, usar validação síncrona simples
     if (account.type !== 'credit') {
       const currentBalance = account.balance;
-      const limit = account.limit_amount || 0;
+      const limit = limitInCents(account);
       const available = currentBalance + limit;
       const balanceAfter = currentBalance - amountInCents;
 
@@ -313,7 +315,7 @@ export async function validateCreditLimitForAdd(
     if (pendingError) {throw pendingError;}
 
     // Calcular valores
-    const limit = account.limit_amount || 0;
+    const limit = limitInCents(account);
     const currentDebt = Math.abs(Math.min(account.balance, 0)); // Dívida atual (completed)
     const pendingExpenses = pendingTransactions?.reduce((sum, t) => sum + reaisToCents(Math.abs(t.amount)), 0) || 0; // amount vem em REAIS
     const totalUsed = currentDebt + pendingExpenses; // Agora sem duplicação
@@ -377,8 +379,8 @@ export async function validateCreditLimitForAdd(
       message: 'Erro ao validar limite',
       details: {
         currentBalance: account.balance,
-        limit: account.limit_amount || 0,
-        available: (account.limit_amount || 0) - Math.abs(Math.min(account.balance, 0)),
+        limit: limitInCents(account),
+        available: limitInCents(account) - Math.abs(Math.min(account.balance, 0)),
         balanceAfter: account.balance - amountInCents,
       },
       errorMessage: 'Erro ao verificar limite disponível. Por favor, tente novamente.',
@@ -434,15 +436,15 @@ export async function validateBalanceForEdit(
         message: 'Saldo suficiente',
         details: {
           currentBalance: account.balance,
-          limit: account.limit_amount || 0,
-          available: account.balance + (account.limit_amount || 0),
+          limit: limitInCents(account),
+          available: account.balance + limitInCents(account),
           balanceAfter: account.balance - amountDifference,
         },
       };
     }
 
     const currentBalance = account.balance;
-    const limit = account.limit_amount || 0;
+    const limit = limitInCents(account);
     
     // Adicionar o valor antigo de volta se era completed expense
     let adjustedBalance = currentBalance;
@@ -489,8 +491,8 @@ export async function validateBalanceForEdit(
       message: 'Erro ao validar saldo',
       details: {
         currentBalance: account.balance,
-        limit: account.limit_amount || 0,
-        available: account.balance + (account.limit_amount || 0),
+        limit: limitInCents(account),
+        available: account.balance + limitInCents(account),
         balanceAfter: account.balance,
       },
       errorMessage: 'Erro ao verificar saldo disponível. Por favor, tente novamente.',
@@ -532,8 +534,8 @@ export async function validateCreditLimitForEdit(
         message: 'Limite disponível',
         details: {
           currentBalance: account.balance,
-          limit: account.limit_amount || 0,
-          available: (account.limit_amount || 0) - Math.abs(Math.min(account.balance, 0)),
+          limit: limitInCents(account),
+          available: limitInCents(account) - Math.abs(Math.min(account.balance, 0)),
           balanceAfter: account.balance - amountDifference,
         },
       };
@@ -552,7 +554,7 @@ export async function validateCreditLimitForEdit(
     if (error) {throw error;}
 
     // Calcular valores
-    const limit = account.limit_amount || 0;
+    const limit = limitInCents(account);
     const currentDebt = Math.abs(Math.min(account.balance, 0));
     const pendingExpenses = pendingTransactions?.reduce((sum, t) => sum + reaisToCents(Math.abs(t.amount)), 0) || 0; // amount vem em REAIS
     
@@ -606,8 +608,8 @@ export async function validateCreditLimitForEdit(
       message: 'Erro ao validar limite',
       details: {
         currentBalance: account.balance,
-        limit: account.limit_amount || 0,
-        available: (account.limit_amount || 0) - Math.abs(Math.min(account.balance, 0)),
+        limit: limitInCents(account),
+        available: limitInCents(account) - Math.abs(Math.min(account.balance, 0)),
         balanceAfter: account.balance,
       },
       errorMessage: 'Erro ao verificar limite disponível. Por favor, tente novamente.',

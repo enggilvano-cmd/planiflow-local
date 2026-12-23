@@ -49,7 +49,7 @@ export async function collectBackupData(): Promise<BackupData> {
   const [accounts, transactions, categories, settings, profile, notificationSettings, pushSubscriptions, backupSchedules] = await Promise.all([
     supabase
       .from('accounts')
-      .select('id, name, type, balance, limit_amount, due_date, closing_date, color, ignored, user_id, created_at, updated_at')
+      .select('id, name, type, balance, credit_limit, limit_amount, due_date, closing_date, color, ignored, user_id, created_at, updated_at')
       .eq('user_id', user.id),
     fetchAllTransactions(user.id),
     supabase.from('categories').select('id, name, type, color, user_id, created_at, updated_at').eq('user_id', user.id),

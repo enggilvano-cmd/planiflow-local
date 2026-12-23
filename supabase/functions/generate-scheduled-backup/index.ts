@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
           Nome: acc.name,
           Tipo: acc.type,
           Saldo: acc.balance,
-          Limite: acc.limit_amount || '',
+          Limite: acc.credit_limit ?? '', // REAIS
           'Data Fechamento': acc.closing_date || '',
           'Data Vencimento': acc.due_date || '',
           Cor: acc.color,
