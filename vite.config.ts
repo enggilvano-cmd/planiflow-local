@@ -24,7 +24,7 @@ function versionJson(): Plugin {
       const data = {
         version: pkg.version || "1.0.0",
         buildTime: new Date().toISOString(),
-        appName: "Planiflow",
+        appName: "PlaniFlow",
         buildNumber: process.env.BUILD_NUMBER || "local",
       };
       fs.writeFileSync(path.join(outDir, "version.json"), JSON.stringify(data, null, 2));

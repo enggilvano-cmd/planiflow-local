@@ -31,7 +31,7 @@ function generateVersion() {
   const versionData = {
     version: version,
     buildTime: new Date().toISOString(),
-    appName: 'Planiflow',
+    appName: 'PlaniFlow',
     buildNumber: process.env.BUILD_NUMBER || 'local',
   };
 
