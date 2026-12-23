@@ -126,7 +126,7 @@ export const AccountsSummary = memo(({
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-xs truncate">{account.name}</p>
                     <Badge
-                      className={`gap-1 text-[10px] h-4 px-1.5 inline-flex items-center font-medium mt-0.5 border-0 max-w-full ${getAccountTypeBadgeColor(account.type)}`}
+                      className={`gap-1 text-xs h-5 px-1.5 inline-flex items-center font-medium mt-0.5 border-0 max-w-full ${getAccountTypeBadgeColor(account.type)}`}
                     >
                       <span className="w-2.5 h-2.5 flex-shrink-0 flex items-center justify-center">
                         {getAccountIcon(account.type, "h-2.5 w-2.5")}

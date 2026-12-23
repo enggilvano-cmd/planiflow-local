@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
               title: notification.title,
               body: notification.body,
               icon: '/icon-192.png',
-              badge: '/favicon.png',
+              badge: '/badge-96.png',
               url: '/profile' // Action URL
             })
           )

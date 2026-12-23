@@ -34,7 +34,9 @@ export default {
 				mono: ['SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', 'Consolas', 'monospace'],
 			},
 			fontSize: {
-				'caption': ['0.75rem', { lineHeight: '1rem', letterSpacing: '0.025em', fontWeight: '500' }],
+				// Manual da marca: 14 px é o menor tamanho de texto (também para text-xs)
+				'xs': ['0.875rem', { lineHeight: '1.25rem' }],
+				'caption': ['0.875rem', { lineHeight: '1.25rem', fontWeight: '500' }],
 				'body': ['0.875rem', { lineHeight: '1.5rem', fontWeight: '400' }],
 				'body-large': ['1rem', { lineHeight: '1.5rem', fontWeight: '400' }],
 				'headline': ['1.125rem', { lineHeight: '1.75rem', letterSpacing: '-0.01em', fontWeight: '600' }],

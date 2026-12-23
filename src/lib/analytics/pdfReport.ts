@@ -46,6 +46,34 @@ const PALETTE: RGB[] = [
   [8, 145, 178], [202, 138, 4], [219, 39, 119], [71, 85, 105], [101, 163, 13],
 ];
 
+const WHITE: RGB = [255, 255, 255];
+const GOLD: RGB = [255, 194, 75];         // #FFC24B dourado (só no símbolo)
+const ON_NIGHT_MUTED: RGB = [195, 211, 224]; // #C3D3E0 apoio sobre azul-noite
+const BAND_H = 25;                        // faixa azul-noite da capa (mm)
+
+/**
+ * Símbolo PlaniFlow (grade 100×100 do manual) com `size` mm de altura,
+ * topo-esquerda em (x, y): eixo em L e barras brancas, a última dourada.
+ */
+function drawBrandSymbol(pdf: jsPDF, x: number, y: number, size: number): void {
+  const s = size / 63; // a caixa do símbolo mede 63 unidades com o traço
+  const px = (u: number) => x + (u - 19.5) * s;
+  const py = (u: number) => y + (u - 18.5) * s;
+  pdf.setLineCap('round');
+  pdf.setLineJoin('round');
+  pdf.setLineWidth(9 * s);
+  pdf.setDrawColor(WHITE[0], WHITE[1], WHITE[2]);
+  // L: desce, curva de raio 8 e segue para a direita
+  const k = 8 * 0.5523;
+  pdf.lines([[0, 46], [0, k, 8 - k, 8, 8, 8], [46, 0]], px(24), py(23), [s, s], 'S', false);
+  pdf.line(px(41), py(52), px(41), py(61));
+  pdf.line(px(57.5), py(28), px(57.5), py(61));
+  pdf.setDrawColor(GOLD[0], GOLD[1], GOLD[2]);
+  pdf.line(px(74), py(41), px(74), py(61));
+  pdf.setLineCap('butt');
+  pdf.setLineJoin('miter');
+}
+
 const PAGE_W = 210;
 const PAGE_H = 297;
 const MX = 16;                         // margem lateral
@@ -169,17 +197,22 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
   };
 
   // ---- 1. Capa (topo da página 1) ------------------------------------------
-  font(8, 'bold', BRAND);
-  pdf.text('PlaniFlow', MX, 18);
+  // Faixa azul-noite com o logotipo, como no manual da marca (página 15)
+  fill(BRAND);
+  pdf.rect(0, 0, PAGE_W, BAND_H, 'F');
+  drawBrandSymbol(pdf, MX, 8.5, 9);
+  font(17, 'bold', WHITE);
+  pdf.text('PlaniFlow', MX + 9 + 3.2, 15.9);
+  font(8, 'normal', ON_NIGHT_MUTED);
+  right('Emitido em', RIGHT, 11.5);
+  font(8, 'bold', WHITE);
+  right(format(m.generatedAt, "dd/MM/yyyy 'às' HH:mm"), RIGHT, 15.5);
+
   font(22, 'bold');
-  pdf.text('Relatório Financeiro', MX, 28);
+  pdf.text('Relatório Financeiro', MX, BAND_H + 14);
   font(12, 'normal', MUTED);
-  pdf.text(m.periodLabel, MX, 35);
-  font(8, 'normal', MUTED);
-  right('Emitido em', RIGHT, 18);
-  font(8, 'bold', INK);
-  right(format(m.generatedAt, "dd/MM/yyyy 'às' HH:mm"), RIGHT, 22);
-  y = 41;
+  pdf.text(m.periodLabel, MX, BAND_H + 21);
+  y = BAND_H + 27;
   if (m.filters.length > 0) {
     font(8, 'normal', MUTED);
     const lines: string[] = pdf.splitTextToSize(`Filtros aplicados: ${m.filters.join('  ·  ')}`, CONTENT_W);

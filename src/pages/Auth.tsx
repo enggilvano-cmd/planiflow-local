@@ -515,8 +515,7 @@ export default function Auth() {
               <h4 className="font-medium text-sm mb-2">🔐 Recursos de Segurança:</h4>
               <ul className="text-xs text-muted-foreground space-y-1">
                 <li>• Conexão criptografada e verificação em duas etapas</li>
-                <li>• Proteção contra ataques de força bruta</li>
-                <li>• Auditoria completa de atividades</li>
+                <li>• Registro de alterações nos lançamentos</li>
               </ul>
             </div>
           </CardContent>

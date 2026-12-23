@@ -79,7 +79,8 @@ export function BalanceCards({
               <div className="w-2 h-2 bg-primary rounded-full animate-pulse" />
             </div>
           )}
-          <p className="text-caption text-muted-foreground mb-1">
+          {/* 13 px só abaixo de 390 px, para o título caber em uma linha */}
+          <p className="text-[13px] leading-5 font-medium min-[390px]:text-caption text-muted-foreground mb-1">
             Saldo Total Atual
           </p>
           <div
@@ -119,7 +120,8 @@ export function BalanceCards({
               <TrendingUp className="h-3.5 w-3.5 text-success" />
             </div>
           </div>
-          <p className="text-caption text-muted-foreground mb-1">
+          {/* 13 px só abaixo de 390 px, para o título caber em uma linha */}
+          <p className="text-[13px] leading-5 font-medium min-[390px]:text-caption text-muted-foreground mb-1">
             Receitas
           </p>
           <div className="balance-text balance-positive">
@@ -155,7 +157,8 @@ export function BalanceCards({
               <TrendingDown className="h-3.5 w-3.5 text-destructive" />
             </div>
           </div>
-          <p className="text-caption text-muted-foreground mb-1">
+          {/* 13 px só abaixo de 390 px, para o título caber em uma linha */}
+          <p className="text-[13px] leading-5 font-medium min-[390px]:text-caption text-muted-foreground mb-1">
             Despesas
           </p>
           <div className="balance-text balance-negative">
@@ -180,7 +183,8 @@ export function BalanceCards({
               <Wallet className="h-3.5 w-3.5 text-primary" />
             </div>
           </div>
-          <p className="text-caption text-muted-foreground mb-1">
+          {/* 13 px só abaixo de 390 px, para o título caber em uma linha */}
+          <p className="text-[13px] leading-5 font-medium min-[390px]:text-caption text-muted-foreground mb-1">
             Crédito Disponível
           </p>
           <div className="balance-text text-primary">
@@ -205,7 +209,8 @@ export function BalanceCards({
               <CreditCard className="h-3.5 w-3.5 text-warning" />
             </div>
           </div>
-          <p className="text-caption text-muted-foreground mb-1">
+          {/* 13 px só abaixo de 390 px, para o título caber em uma linha */}
+          <p className="text-[13px] leading-5 font-medium min-[390px]:text-caption text-muted-foreground mb-1">
             Limite Utilizado
           </p>
           <div className="balance-text text-warning">
@@ -246,7 +251,8 @@ export function BalanceCards({
               </div>
             )}
           </div>
-          <p className="text-caption text-muted-foreground mb-1">
+          {/* 13 px só abaixo de 390 px, para o título caber em uma linha */}
+          <p className="text-[13px] leading-5 font-medium min-[390px]:text-caption text-muted-foreground mb-1">
             Receitas Pendentes
           </p>
           <div className="balance-text text-success">
@@ -287,7 +293,8 @@ export function BalanceCards({
               </div>
             )}
           </div>
-          <p className="text-caption text-muted-foreground mb-1">
+          {/* 13 px só abaixo de 390 px, para o título caber em uma linha */}
+          <p className="text-[13px] leading-5 font-medium min-[390px]:text-caption text-muted-foreground mb-1">
             Despesas Pendentes
           </p>
           <div className="balance-text text-destructive">
