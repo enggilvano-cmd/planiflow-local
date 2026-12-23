@@ -8,7 +8,7 @@ import type { EditScope } from "./TransactionScopeDialog";
 import type { Transaction, Account, Category } from "@/types";
 import { memo, useMemo } from "react";
 import { useEntityMap } from "@/lib/performanceOptimizations";
-import { isBillPayment } from "@/lib/transferFilterUtils";
+import { isBillPayment, isTransferLike } from "@/lib/transferFilterUtils";
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -117,7 +117,7 @@ export const TransactionList = memo(({
               
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 <span className="truncate">{format(transaction.date, "dd/MM/yyyy", { locale: ptBR })}</span>
-                <span className="truncate">{isBillPayment(transaction) ? "Transferência" : getCategoryName(transaction.category_id)}</span>
+                <span className="truncate">{isTransferLike(transaction) ? "Transferência" : getCategoryName(transaction.category_id)}</span>
                 {transaction.to_account_id ? (
                   <span className="truncate flex items-center gap-1">
                     {getAccountName(transaction.account_id)}

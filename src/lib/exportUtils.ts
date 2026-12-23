@@ -3,6 +3,20 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import type { ExportAccount, ExportCategory, ExportTransaction } from '@/types/export';
 import { parseLocalDate } from '@/lib/dateUtils';
+import { isBillPayment, isTransferLike } from '@/lib/transferFilterUtils';
+
+/**
+ * Conta destino na planilha. Transferência: to_account_id. Pagamento de fatura
+ * (despesa na conta que paga, vinculada à receita no cartão): o cartão, para a
+ * linha sair igual a uma transferência (como na lista de transações).
+ */
+function destinationAccountId(transaction: ExportTransaction, transactions: ExportTransaction[]): string | null {
+  if (transaction.to_account_id) {return transaction.to_account_id;}
+  if (isBillPayment(transaction) && transaction.type === 'expense') {
+    return transactions.find((t) => t.id === transaction.linked_transaction_id)?.account_id ?? null;
+  }
+  return null;
+}
 
 /**
  * Formata números para padrão brasileiro (vírgula como decimal, ponto como milhar)
@@ -92,10 +106,11 @@ export async function exportTransactionsToExcel(
   const exportData = transactions.map(transaction => {
     const account = accounts.find(a => a.id === transaction.account_id);
     const category = categories.find(c => c.id === transaction.category_id);
-    const toAccount = transaction.to_account_id ? accounts.find(a => a.id === transaction.to_account_id) : null;
+    const toAccountId = destinationAccountId(transaction, transactions);
+    const toAccount = toAccountId ? accounts.find(a => a.id === toAccountId) : null;
     
-    // Identificar se é transferência (saída com to_account_id OU entrada com linked_transaction_id)
-    const isTransfer = transaction.type === 'transfer' || transaction.to_account_id;
+    // Transferência entre contas ou pagamento de fatura (mesma regra do app)
+    const isTransfer = isTransferLike(transaction);
 
     return {
       'Data': format(parseLocalDate(transaction.date), 'dd/MM/yyyy', { locale: ptBR }),
@@ -181,10 +196,11 @@ export async function exportAllDataToExcel(
   const transactionsData = transactions.map(transaction => {
     const account = accounts.find(a => a.id === transaction.account_id);
     const category = categories.find(c => c.id === transaction.category_id);
-    const toAccount = transaction.to_account_id ? accounts.find(a => a.id === transaction.to_account_id) : null;
+    const toAccountId = destinationAccountId(transaction, transactions);
+    const toAccount = toAccountId ? accounts.find(a => a.id === toAccountId) : null;
     
-    // Identificar se é transferência (saída com to_account_id OU entrada com linked_transaction_id)
-    const isTransfer = transaction.type === 'transfer' || transaction.to_account_id;
+    // Transferência entre contas ou pagamento de fatura (mesma regra do app)
+    const isTransfer = isTransferLike(transaction);
 
     return {
       'Data': format(parseLocalDate(transaction.date), 'dd/MM/yyyy', { locale: ptBR }),
