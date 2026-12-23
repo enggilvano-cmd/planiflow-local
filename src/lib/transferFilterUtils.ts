@@ -32,18 +32,22 @@ export const isTransferOutgoing = (transaction: Transaction): boolean => {
 };
 
 /**
- * Verifica se a transação deve ser excluída de agregações de receita/despesa
- * cobrindo TODAS as formas de transferência:
+ * Pagamento de fatura: par vinculado de despesa (conta que paga) e receita
+ * (cartão), sem ser do tipo 'transfer'. É movimentação entre contas.
+ */
+export const isBillPayment = (transaction: Pick<Transaction, 'type' | 'linked_transaction_id' | 'to_account_id'>): boolean =>
+  transaction.type !== 'transfer' && !!transaction.linked_transaction_id && !transaction.to_account_id;
+
+/**
+ * Movimentação entre contas, fora de receitas/despesas em cards e gráficos
+ * (mesma regra do servidor: get_dashboard_metrics / get_transactions_totals):
  *  - tipo 'transfer'
  *  - saída com to_account_id
- *  - receita espelho com linked_transaction_id
+ *  - qualquer lançamento vinculado: entrada de transferência e os dois lados
+ *    do pagamento de fatura
  */
-export const isTransferLike = (transaction: Transaction): boolean => {
-  if (transaction.type === 'transfer') {return true;}
-  if (isTransferOutgoing(transaction)) {return true;}
-  if (isTransferMirror(transaction)) {return true;}
-  return false;
-};
+export const isTransferLike = (transaction: Pick<Transaction, 'type' | 'linked_transaction_id' | 'to_account_id'>): boolean =>
+  transaction.type === 'transfer' || !!transaction.to_account_id || !!transaction.linked_transaction_id;
 
 /**
  * Filtra transações para contar apenas aquelas que devem aparecer

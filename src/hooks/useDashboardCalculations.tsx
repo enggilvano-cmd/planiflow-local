@@ -61,10 +61,11 @@ export function useDashboardCalculations(
       // Excluir transações de Saldo Inicial
       if (t.description === 'Saldo Inicial') {return false;}
       
-      // Excluir transferências (RPC exclui type='transfer' sempre)
+      // Excluir transferências (mesma regra da RPC get_dashboard_metrics)
+      // Transferências e pagamento de fatura (os dois lados): movimentação entre contas
       if (t.type === 'transfer') {return false;}
       if (t.to_account_id) {return false;}
-      if (t.type === 'income' && t.linked_transaction_id) {return false;}
+      if (t.linked_transaction_id) {return false;}
 
       // EXCLUIR apenas o PAI de transações fixas (templates)
       // Se for fixa (is_fixed=true) e NÃO tiver parent_transaction_id, é um template

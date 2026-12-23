@@ -160,8 +160,8 @@ export function useTransactions(params: UseTransactionsParams = {}) {
       // Type
       if (type !== 'all') {
         if (type === 'transfer') {
-          // Incluir todas as transações de transferência
-          if (t.type !== 'transfer') {return false;}
+          // Transferências e pagamentos de fatura (lançamentos vinculados)
+          if (t.type !== 'transfer' && !t.linked_transaction_id) {return false;}
         } else {
           // Excluir transferências
           if (t.type !== type) {return false;} // (transferências já ficam de fora aqui)
@@ -285,8 +285,8 @@ export function useTransactions(params: UseTransactionsParams = {}) {
 
       if (type !== 'all') {
         if (type === 'transfer') {
-          // Incluir todas as transações de transferência
-          query = query.eq('type', 'transfer');
+          // Transferências e pagamentos de fatura (lançamentos vinculados)
+          query = query.or('type.eq.transfer,linked_transaction_id.not.is.null');
         } else {
           // Excluir transferências
           query = query.eq('type', type)
@@ -498,8 +498,8 @@ export function useTransactions(params: UseTransactionsParams = {}) {
 
         if (type !== 'all') {
           if (type === 'transfer') {
-            // Incluir todas as transações de transferência
-            query = query.eq('type', 'transfer');
+            // Transferências e pagamentos de fatura (lançamentos vinculados)
+            query = query.or('type.eq.transfer,linked_transaction_id.not.is.null');
           } else {
             // Excluir transferências
             query = query.eq('type', type)

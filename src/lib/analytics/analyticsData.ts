@@ -17,6 +17,7 @@ import {
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { createDateFromString } from '@/lib/dateUtils';
+import { isTransferLike as isMovementBetweenAccounts } from '@/lib/transferFilterUtils';
 
 export interface AnalyticsAccount {
   id: string;
@@ -85,7 +86,7 @@ const txAccountId = (t: AnalyticsTransaction): string => t.account_id || t.accou
 
 /** Nome da categoria para busca e exclusões: transferência, categoria cadastrada ou texto livre. */
 export function transactionCategoryName(t: AnalyticsTransaction, categories: AnalyticsCategory[]): string {
-  if (t.type === 'transfer' || t.to_account_id) {return 'Transferência';}
+  if (isMovementBetweenAccounts(t)) {return 'Transferência';} // inclui pagamento de fatura
   if (t.category_id) {
     return categories.find((c) => c.id === t.category_id)?.name || 'Sem categoria';
   }
@@ -125,10 +126,18 @@ export function filterTransactions(
   );
 }
 
-/** Os dois lados de uma transferência (saída com to_account_id; entrada vinculada). */
+/**
+ * Movimentação entre contas: transferências e os dois lados do pagamento de
+ * fatura. Fica fora de receitas/despesas (mesma regra do Dashboard). No saldo
+ * acumulado também: os dois lados de cada par se anulam.
+ */
 export function isTransferLike(t: AnalyticsTransaction): boolean {
-  if (t.to_account_id) {return true;}
-  return t.type === 'transfer' && Boolean(t.linked_transaction_id);
+  return isMovementBetweenAccounts(t);
+}
+
+/** Fica fora de receitas/despesas: o mesmo que isTransferLike. */
+export function isExcludedFromIncomeExpense(t: AnalyticsTransaction): boolean {
+  return isTransferLike(t);
 }
 
 export interface CategorySlice {

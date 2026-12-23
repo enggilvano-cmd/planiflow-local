@@ -22,6 +22,24 @@ vi.mock('@/hooks/useCategories', () => ({
   }),
 }));
 
+// PDF: registra o que foi desenhado e o nome salvo, sem baixar nada
+const pdfCalls = { texts: [] as string[], saved: [] as string[] };
+vi.mock('@/lib/lazyImports', async () => {
+  const { jsPDF } = await import('jspdf');
+  class RecordingPDF extends jsPDF {
+    constructor(...args: ConstructorParameters<typeof jsPDF>) {
+      super(...args);
+      const text = this.text.bind(this) as (...a: unknown[]) => unknown;
+      this.text = ((t: string | string[], ...rest: unknown[]) => {
+        pdfCalls.texts.push(...(Array.isArray(t) ? t : [t]));
+        return text(t, ...rest);
+      }) as unknown as typeof this.text;
+      this.save = ((name: string) => { pdfCalls.saved.push(name); return this; }) as unknown as typeof this.save;
+    }
+  }
+  return { loadJsPDF: async () => ({ jsPDF: RecordingPDF }) };
+});
+
 const { default: AnalyticsPage } = await import('@/components/analytics/AnalyticsPage');
 const { ANALYTICS_EXPORT_PDF_EVENT } = await import('@/lib/analytics/exportEvent');
 
@@ -74,12 +92,12 @@ describe('AnalyticsPage (renderização)', () => {
     expect(within(card('Detalhes por Categoria - Receitas')).getAllByText(/R\$\s*5\.000,00/).length).toBeGreaterThan(0);
   });
 
-  it('o evento do botão "Exportar PDF" chega à página', async () => {
-    const spy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  it('o botão "Exportar PDF" gera o relatório com o período e os números da tela', async () => {
     render(<AnalyticsPage transactions={transactions} accounts={accounts} initialDateFilter="all" />);
     window.dispatchEvent(new Event(ANALYTICS_EXPORT_PDF_EVENT));
-    // a exportação começa rolando a página para o topo antes de capturar
-    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(0, 0));
-    spy.mockRestore();
+    await vi.waitFor(() => expect(pdfCalls.saved).toEqual(['Relatorio_Planiflow_completo.pdf']));
+    const drawn = pdfCalls.texts;
+    expect(drawn).toContain('Todo o período');
+    expect(drawn.some((t) => /R\$\s*5\.000,00/.test(t))).toBe(true);
   });
 });
