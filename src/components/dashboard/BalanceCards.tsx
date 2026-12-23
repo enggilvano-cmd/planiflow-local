@@ -113,7 +113,7 @@ export function BalanceCards({
         tabIndex={0}
         aria-label={`Receitas do Mês: ${formatCurrency(periodIncome)}. Clique para ver todas as receitas`}
       >
-        <CardContent className="p-3 text-center">
+        <CardContent className="px-0 py-3 sm:p-3 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
             <div className="w-7 h-7 rounded-full bg-success/10 flex items-center justify-center">
               <TrendingUp className="h-3.5 w-3.5 text-success" />
@@ -149,7 +149,7 @@ export function BalanceCards({
         tabIndex={0}
         aria-label={`Despesas do Mês: ${formatCurrency(periodExpenses)}. Clique para ver todas as despesas`}
       >
-        <CardContent className="p-3 text-center">
+        <CardContent className="px-0 py-3 sm:p-3 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
             <div className="w-7 h-7 rounded-full bg-destructive/10 flex items-center justify-center">
               <TrendingDown className="h-3.5 w-3.5 text-destructive" />
@@ -174,7 +174,7 @@ export function BalanceCards({
         tabIndex={0}
         aria-label={`Crédito Disponível: ${formatCurrency(creditAvailable)}. Clique para ver cartões`}
       >
-        <CardContent className="p-3 text-center">
+        <CardContent className="px-0 py-3 sm:p-3 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
             <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center">
               <Wallet className="h-3.5 w-3.5 text-primary" />
@@ -199,7 +199,7 @@ export function BalanceCards({
         tabIndex={0}
         aria-label={`Limite Utilizado: ${formatCurrency(creditLimitUsed)}. Clique para ver cartões`}
       >
-        <CardContent className="p-3 text-center">
+        <CardContent className="px-0 py-3 sm:p-3 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
             <div className="w-7 h-7 rounded-full bg-warning/10 flex items-center justify-center">
               <CreditCard className="h-3.5 w-3.5 text-warning" />
@@ -235,7 +235,7 @@ export function BalanceCards({
         tabIndex={0}
         aria-label={`Receitas Pendentes: ${formatCurrency(pendingIncome)}. Clique para ver detalhes`}
       >
-        <CardContent className="p-3 text-center">
+        <CardContent className="px-0 py-3 sm:p-3 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
             <div className="w-7 h-7 rounded-full bg-success/10 flex items-center justify-center">
               <Clock className="h-3.5 w-3.5 text-success" />
@@ -276,7 +276,7 @@ export function BalanceCards({
         tabIndex={0}
         aria-label={`Despesas Pendentes: ${formatCurrency(pendingExpenses)}. Clique para ver detalhes`}
       >
-        <CardContent className="p-3 text-center">
+        <CardContent className="px-0 py-3 sm:p-3 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
             <div className="w-7 h-7 rounded-full bg-destructive/10 flex items-center justify-center">
               <Clock className="h-3.5 w-3.5 text-destructive" />
