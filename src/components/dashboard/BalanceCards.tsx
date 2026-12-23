@@ -241,7 +241,7 @@ export function BalanceCards({
               <Clock className="h-3.5 w-3.5 text-success" />
             </div>
             {pendingIncomeCount > 0 && (
-              <div className="flex items-center justify-center min-w-[30px] h-[30px] px-2 rounded-full bg-success text-white">
+              <div className="flex items-center justify-center min-w-[30px] h-[30px] px-2 rounded-full bg-success text-success-foreground">
                 <span className="text-base font-bold">{pendingIncomeCount}</span>
               </div>
             )}
@@ -282,7 +282,7 @@ export function BalanceCards({
               <Clock className="h-3.5 w-3.5 text-destructive" />
             </div>
             {pendingExpensesCount > 0 && (
-              <div className="flex items-center justify-center min-w-[30px] h-[30px] px-2 rounded-full bg-destructive text-white">
+              <div className="flex items-center justify-center min-w-[30px] h-[30px] px-2 rounded-full bg-destructive text-destructive-foreground">
                 <span className="text-base font-bold">{pendingExpensesCount}</span>
               </div>
             )}

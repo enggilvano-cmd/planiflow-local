@@ -32,14 +32,14 @@ export interface AnalyticsReportModel {
 // Sistema visual (mm / pt)
 // ---------------------------------------------------------------------------
 type RGB = [number, number, number];
-const INK: RGB = [15, 23, 42];        // texto principal
-const MUTED: RGB = [100, 116, 139];   // rótulos e texto secundário
+const INK: RGB = [18, 38, 58];        // #12263A texto (manual da marca)        // texto principal
+const MUTED: RGB = [74, 91, 105];     // #4A5B69 texto de apoio   // rótulos e texto secundário
 const HAIRLINE: RGB = [226, 232, 240];
 const SURFACE: RGB = [248, 250, 252];
-const BRAND: RGB = [29, 78, 216];
+const BRAND: RGB = [15, 61, 102];     // #0F3D66 azul-noite
 const INCOME: RGB = [21, 128, 61];    // tons escuros: legíveis impressos
-const EXPENSE: RGB = [185, 28, 28];
-const WARNING: RGB = [180, 83, 9];
+const EXPENSE: RGB = [198, 40, 40];   // #C62828
+const WARNING: RGB = [138, 83, 0];    // #8A5300
 /** Para categorias cuja cor é uma variável CSS (não existe no PDF) */
 const PALETTE: RGB[] = [
   [37, 99, 235], [22, 163, 74], [234, 88, 12], [220, 38, 38], [147, 51, 234],
@@ -135,7 +135,7 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
   // Cabeçalho das páginas seguintes: discreto, só para situar
   const runningHeader = () => {
     font(8, 'bold', BRAND);
-    pdf.text('PLANIFLOW', MX, 12, { charSpace: 0.4 });
+    pdf.text('PlaniFlow', MX, 12);
     font(8, 'normal', MUTED);
     pdf.text('Relatório Financeiro', MX + 21, 12);
     right(m.periodLabel, RIGHT, 12);
@@ -170,7 +170,7 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
 
   // ---- 1. Capa (topo da página 1) ------------------------------------------
   font(8, 'bold', BRAND);
-  pdf.text('PLANIFLOW', MX, 18, { charSpace: 0.6 });
+  pdf.text('PlaniFlow', MX, 18);
   font(22, 'bold');
   pdf.text('Relatório Financeiro', MX, 28);
   font(12, 'normal', MUTED);
@@ -492,7 +492,7 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
     pdf.setPage(p);
     hline(MX, RIGHT, PAGE_H - 13);
     font(7, 'normal', MUTED);
-    pdf.text(`Gerado pelo Planiflow em ${format(m.generatedAt, "dd/MM/yyyy 'às' HH:mm")}`, MX, PAGE_H - 8.5);
+    pdf.text(`Gerado pelo PlaniFlow em ${format(m.generatedAt, "dd/MM/yyyy 'às' HH:mm")}`, MX, PAGE_H - 8.5);
     right(`Página ${p} de ${pages}`, RIGHT, PAGE_H - 8.5);
   }
 }
@@ -530,4 +530,4 @@ export function reportPeriod(p: ReportPeriodInput): { label: string; slug: strin
   }
 }
 
-export const reportFileName = (slug: string): string => `Relatorio_Planiflow_${slug}.pdf`;
+export const reportFileName = (slug: string): string => `Relatorio_PlaniFlow_${slug}.pdf`;

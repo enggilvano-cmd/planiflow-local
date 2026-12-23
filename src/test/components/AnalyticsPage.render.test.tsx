@@ -95,7 +95,7 @@ describe('AnalyticsPage (renderização)', () => {
   it('o botão "Exportar PDF" gera o relatório com o período e os números da tela', async () => {
     render(<AnalyticsPage transactions={transactions} accounts={accounts} initialDateFilter="all" />);
     window.dispatchEvent(new Event(ANALYTICS_EXPORT_PDF_EVENT));
-    await vi.waitFor(() => expect(pdfCalls.saved).toEqual(['Relatorio_Planiflow_completo.pdf']));
+    await vi.waitFor(() => expect(pdfCalls.saved).toEqual(['Relatorio_PlaniFlow_completo.pdf']));
     const drawn = pdfCalls.texts;
     expect(drawn).toContain('Todo o período');
     expect(drawn.some((t) => /R\$\s*5\.000,00/.test(t))).toBe(true);

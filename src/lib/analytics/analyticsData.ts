@@ -69,12 +69,13 @@ export const CHART_COLORS = [
   'hsl(var(--success))',
   'hsl(var(--warning))',
   'hsl(var(--destructive))',
-  'hsl(var(--accent))',
-  'hsl(var(--muted))',
-  '#8884d8',
-  '#82ca9d',
-  '#ffc658',
-  '#ff7300',
+  // Sem dourado (reservado ao previsto) e sem tons claros que somem no fundo
+  '#0E7490',
+  '#6D28D9',
+  '#BE185D',
+  '#4D7C0F',
+  '#475569',
+  '#C2410C',
 ];
 /** Cor de categoria sem cor definida. */
 export const FALLBACK_COLOR = '#8884d8';

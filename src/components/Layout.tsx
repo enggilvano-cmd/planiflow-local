@@ -139,10 +139,10 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
                             : "h-12 rounded-2xl",
                         isActive
                           ? isMobile
-                            ? "bg-gradient-to-r from-primary to-primary-glow text-primary-foreground shadow-lg scale-[1.01]"
+                            ? "bg-primary text-primary-foreground shadow-sm"
                             : isCollapsed
-                              ? "bg-gradient-to-br from-primary to-primary-glow text-primary-foreground shadow-xl scale-105 ring-2 ring-primary/20"
-                              : "bg-gradient-to-r from-primary to-primary-glow text-primary-foreground shadow-lg scale-[1.02]"
+                              ? "bg-primary text-primary-foreground shadow-sm"
+                              : "bg-primary text-primary-foreground shadow-sm"
                           : isMobile
                             ? "text-muted-foreground hover:bg-accent hover:text-accent-foreground hover:scale-[1.01] hover:shadow-md"
                             : isCollapsed
