@@ -50,7 +50,7 @@ describe('reportPeriod / reportFileName', () => {
     expect(reportPeriod({ dateFilter: 'all', selectedMonth: now, now })).toEqual({ label: 'Todo o período', slug: 'completo' });
     expect(reportPeriod({ dateFilter: 'custom', selectedMonth: now, customStartDate: new Date(2026, 0, 1), customEndDate: new Date(2026, 2, 31), now }))
       .toEqual({ label: '01/01/2026 a 31/03/2026', slug: '2026-01-01_a_2026-03-31' });
-    expect(reportFileName('completo')).toBe('Relatorio_Planiflow_completo.pdf');
+    expect(reportFileName('completo')).toBe('Relatorio_PlaniFlow_completo.pdf');
   });
 });
 

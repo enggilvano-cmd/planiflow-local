@@ -2,162 +2,195 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Apple-Inspired Clean Design System */
+/* Algarismos de mesma largura (manual da marca): os dígitos 0-9 da própria DM Sans,
+   todos com a largura do mais largo. É a primeira fonte da lista (tailwind fontFamily.sans):
+   como só cobre 0-9, letras e sinais continuam vindo da DM Sans.
+   Gerados por scripts/gerar-algarismos-tabulares.py; licença OFL em src/assets/fonts. */
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 100 450;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-400.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 451 550;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-500.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 551 650;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-600.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 651 750;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-700.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 751 1000;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-800.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+
+/* Cores da marca PlaniFlow (manual da marca v1.0, dez/2026).
+   Cada cor tem uma função só:
+   azul-noite = símbolo, abertura e topo; azul Plani = botões, links e item ativo;
+   dourado = somente o que está previsto; névoa = fundo das telas.
+   Receita, despesa e atenção nunca aparecem só pela cor. */
 
 @layer base {
   :root {
-    /* Financial App Color System - Tema Claro */
-    /* Cores baseadas na paleta especificada para finanças pessoais */
-    
-    /* Backgrounds - Clean & Bright */
-    --background: 210 20% 98%; /* Fundo principal muito claro, quase branco */
-    --foreground: 210 28% 13%; /* Texto principal escuro para contraste */
+    /* Marca */
+    --brand-night: 208 74% 23%; /* #0F3D66 azul-noite */
+    --brand-night-foreground: 0 0% 100%;
+    --forecast: 40 100% 65%; /* #FFC24B dourado: previsto */
+    --forecast-foreground: 210 53% 15%; /* #12263A */
 
-    /* Card system - Branco puro com sombras sutis */
-    --card: 0 0% 100%; /* Cards brancos */
-    --card-foreground: 210 28% 13%; /* Texto escuro */
+    /* Fundo névoa e texto */
+    --background: 206 41% 97%; /* #F3F7FA névoa */
+    --foreground: 210 53% 15%; /* #12263A texto */
 
-    /* Popover system */
-    --popover: 0 0% 100%; /* Popovers brancos */
-    --popover-foreground: 210 28% 13%; /* Texto escuro */
+    --card: 0 0% 100%;
+    --card-foreground: 210 53% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 53% 15%;
 
-    /* Primary - Azul confiável */
-    --primary: 207 77% 40%; /* Azul sólido e profissional */
-    --primary-foreground: 0 0% 100%; /* Texto branco */
+    /* Azul Plani: botões, links e item ativo */
+    --primary: 207 77% 40%; /* #176EB5 */
+    --primary-foreground: 0 0% 100%;
     --primary-glow: 207 77% 50%;
-    --primary-deep: 207 77% 30%;
+    --primary-deep: 208 74% 23%; /* azul-noite */
 
-    /* Secondary - Neutro e funcional */
-    --secondary: 210 20% 96%; /* Cinza muito claro */
-    --secondary-foreground: 210 28% 13%; /* Texto escuro */
+    --secondary: 208 42% 94%; /* #E9F0F6 */
+    --secondary-foreground: 210 53% 15%;
 
-    /* Muted tones */
-    --muted: 210 20% 96%; /* Fundo muted claro */
-    --muted-foreground: 210 10% 40%; /* Texto muted cinza */
+    --muted: 208 42% 94%;
+    --muted-foreground: 207 17% 35%; /* #4A5B69 texto de apoio */
 
-    /* Accent/Alert - Laranja para destaques e alertas */
-    --accent: 27 74% 56%; /* #E68F36 */
-    --accent-foreground: 0 0% 100%;
-    --accent-glow: 27 74% 66%;
+    /* Realce de passagem do mouse/foco (sem cor de marca própria) */
+    --accent: 209 60% 93%; /* #E3EEF8 */
+    --accent-foreground: 208 74% 23%;
+    --accent-glow: 209 60% 88%;
 
-    /* Status colors para finanças */
-    --success: 142 76% 36%; /* Verde */
+    /* Receita, atenção, despesa e erro */
+    --success: 142 72% 29%; /* #15803D */
     --success-foreground: 0 0% 100%;
-    --success-glow: 142 76% 46%;
-    --warning: 27 74% 56%; /* Laranja */
+    --success-glow: 142 72% 39%;
+    --warning: 36 100% 27%; /* #8A5300 */
     --warning-foreground: 0 0% 100%;
-    --warning-glow: 27 74% 66%;
-    --destructive: 0 84% 60%; /* Vermelho */
+    --warning-glow: 36 100% 37%;
+    --destructive: 0 66% 47%; /* #C62828 */
     --destructive-foreground: 0 0% 100%;
-    --destructive-glow: 0 84% 70%;
+    --destructive-glow: 0 66% 57%;
 
-    /* Interactive elements */
-    --border: 214 32% 91%; /* Bordas sutis */
-    --input: 214 32% 91%; /* Inputs claros */
-    --ring: 207 77% 40%; /* Anel de foco azul */
+    --border: 210 34% 89%; /* #D8E2EC */
+    --input: 208 18% 54%; /* borda de campos: 3,3:1 na névoa e 3,5:1 no branco */
+    --ring: 207 77% 40%;
 
-    /* Financial App gradients para tema claro */
-    --gradient-primary: linear-gradient(135deg, hsl(207 77% 40%) 0%, hsl(207 77% 50%) 100%);
-    --gradient-success: linear-gradient(135deg, hsl(142 76% 36%) 0%, hsl(142 76% 46%) 100%);
-    --gradient-warning: linear-gradient(135deg, hsl(27 74% 56%) 0%, hsl(27 74% 66%) 100%);
-    --gradient-destructive: linear-gradient(135deg, hsl(0 84% 60%) 0%, hsl(0 84% 70%) 100%);
-    --gradient-card: linear-gradient(135deg, hsl(0 0% 100%) 0%, hsl(210 20% 98%) 100%);
+    --gradient-primary: linear-gradient(135deg, hsl(207 77% 40%) 0%, hsl(207 77% 48%) 100%);
+    --gradient-success: linear-gradient(135deg, hsl(142 72% 29%) 0%, hsl(142 72% 36%) 100%);
+    --gradient-warning: linear-gradient(135deg, hsl(36 100% 27%) 0%, hsl(36 100% 34%) 100%);
+    --gradient-destructive: linear-gradient(135deg, hsl(0 66% 47%) 0%, hsl(0 66% 55%) 100%);
+    --gradient-card: linear-gradient(135deg, hsl(0 0% 100%) 0%, hsl(206 41% 99%) 100%);
     --gradient-glass: linear-gradient(135deg, hsl(0 0% 100% / 0.8) 0%, hsl(0 0% 100% / 0.6) 100%);
-    --gradient-surface: linear-gradient(135deg, hsl(210 20% 98%) 0%, hsl(210 20% 95%) 100%);
-    --gradient-hero: linear-gradient(135deg, hsl(210 30% 96%) 0%, hsl(210 25% 93%) 100%);
-    
-    /* Apple-style shadows */
-    --shadow-sm: 0 1px 2px 0 hsl(210 20% 10% / 0.05);
-    --shadow-md: 0 4px 6px -1px hsl(210 20% 10% / 0.1), 0 2px 4px -2px hsl(210 20% 10% / 0.06);
-    --shadow-lg: 0 10px 15px -3px hsl(210 20% 10% / 0.1), 0 4px 6px -4px hsl(210 20% 10% / 0.05);
-    --shadow-xl: 0 20px 25px -5px hsl(210 20% 10% / 0.1), 0 8px 10px -6px hsl(210 20% 10% / 0.05);
-    --shadow-card: 0 1px 3px 0 hsl(210 20% 10% / 0.1), 0 1px 2px -1px hsl(210 20% 10% / 0.06);
-    --shadow-floating: 0 4px 12px 0 hsl(210 20% 10% / 0.08);
-    --shadow-glass: 0 8px 32px 0 hsl(210 20% 10% / 0.1);
-    --shadow-inner: inset 0 1px 2px 0 hsl(210 20% 10% / 0.06);
+    --gradient-surface: linear-gradient(135deg, hsl(206 41% 97%) 0%, hsl(208 42% 95%) 100%);
+    --gradient-hero: linear-gradient(135deg, hsl(206 41% 96%) 0%, hsl(208 42% 93%) 100%);
+
+    /* Sombras discretas: a marca não usa relevo nem brilho */
+    --shadow-sm: 0 1px 2px 0 hsl(210 53% 15% / 0.05);
+    --shadow-md: 0 4px 6px -1px hsl(210 53% 15% / 0.08), 0 2px 4px -2px hsl(210 53% 15% / 0.05);
+    --shadow-lg: 0 10px 15px -3px hsl(210 53% 15% / 0.08), 0 4px 6px -4px hsl(210 53% 15% / 0.04);
+    --shadow-xl: 0 20px 25px -5px hsl(210 53% 15% / 0.08), 0 8px 10px -6px hsl(210 53% 15% / 0.04);
+    --shadow-card: 0 1px 3px 0 hsl(210 53% 15% / 0.08), 0 1px 2px -1px hsl(210 53% 15% / 0.05);
+    --shadow-floating: 0 4px 12px 0 hsl(210 53% 15% / 0.07);
+    --shadow-glass: 0 8px 32px 0 hsl(210 53% 15% / 0.08);
+    --shadow-inner: inset 0 1px 2px 0 hsl(210 53% 15% / 0.05);
 
     --radius: 0.75rem;
 
-    /* Sidebar using financial palette */
-    --sidebar-background: 0 0% 100%; /* Branco */
-    --sidebar-foreground: 210 28% 13%; /* Texto escuro */
-    --sidebar-primary: 207 77% 40%; /* Azul */
-    --sidebar-primary-foreground: 0 0% 100%; /* Texto branco */
-    --sidebar-accent: 210 20% 96%; /* Hover cinza claro */
-    --sidebar-accent-foreground: 210 28% 13%;
-    --sidebar-border: 214 32% 91%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 210 53% 15%;
+    --sidebar-primary: 207 77% 40%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 209 60% 93%;
+    --sidebar-accent-foreground: 208 74% 23%;
+    --sidebar-border: 210 34% 89%;
     --sidebar-ring: 207 77% 40%;
   }
 
+  /* Modo escuro: o azul dos botões fica mais claro, com texto escuro */
   .dark {
-    /* Financial App Color System - Tema Escuro Completo */
-    /* Todas as áreas convertidas para tons escuros */
-    
-    /* Backgrounds - Totalmente escuro */
-    --background: 210 30% 6%; /* Fundo principal muito escuro */
-    --foreground: 210 10% 92%; /* Texto principal claro */
+    --brand-night: 208 74% 23%;
+    --brand-night-foreground: 0 0% 100%;
+    --forecast: 40 100% 65%; /* o dourado continua significando previsto */
+    --forecast-foreground: 210 65% 12%;
 
-    /* Card system - Escuro com contraste sutil */
-    --card: 210 25% 10%; /* Cards escuros */
-    --card-foreground: 210 10% 92%; /* Texto claro nos cards */
+    --background: 210 65% 12%; /* #0B1F33 */
+    --foreground: 0 0% 100%;
 
-    /* Popover system - Escuro */
-    --popover: 210 25% 8%; /* Popovers escuros */
-    --popover-foreground: 210 10% 92%; /* Texto claro */
+    --card: 209 62% 19%; /* #12304D */
+    --card-foreground: 0 0% 100%;
+    --popover: 209 62% 19%;
+    --popover-foreground: 0 0% 100%;
 
-    /* Primary - Mantém identidade visual azul */
-    --primary: 203 87% 62%; /* Azul vibrante preservado */
-    --primary-foreground: 210 30% 6%; /* Texto escuro para contraste */
-    --primary-glow: 203 87% 72%;
-    --primary-deep: 203 87% 52%;
+    --primary: 205 75% 67%; /* #6DB5EA */
+    --primary-foreground: 210 65% 12%;
+    --primary-glow: 205 75% 75%;
+    --primary-deep: 205 75% 57%;
 
-    /* Secondary - Escuro com texto claro */
-    --secondary: 210 20% 18%; /* Fundo escuro */
-    --secondary-foreground: 210 10% 88%; /* Texto claro */
+    --secondary: 209 57% 24%; /* #1A3D5E */
+    --secondary-foreground: 0 0% 100%;
 
-    /* Muted - Tons escuros suaves */
-    --muted: 210 20% 12%; /* Fundo muted escuro */
-    --muted-foreground: 210 15% 70%; /* Texto muted claro */
+    --muted: 210 63% 16%; /* #0F2943 */
+    --muted-foreground: 207 32% 82%; /* #C3D3E0 texto de apoio */
 
-    /* Accent - Mantém laranja mas ajusta foreground */
-    --accent: 27 100% 68%; /* Laranja preservado */
-    --accent-foreground: 210 30% 8%; /* Texto escuro para contraste */
-    --accent-glow: 27 100% 78%;
+    --accent: 209 57% 24%;
+    --accent-foreground: 0 0% 100%;
+    --accent-glow: 209 57% 30%;
 
-    /* Status colors - Preserva identidade mas ajusta foreground */
-    --success: 142 76% 45%; /* Verde preservado */
-    --success-foreground: 210 30% 8%; /* Texto escuro */
-    --success-glow: 142 76% 55%;
-    
-    --warning: 27 100% 68%; /* Laranja preservado */
-    --warning-foreground: 210 30% 8%; /* Texto escuro */
-    --warning-glow: 27 100% 78%;
-    
-    --destructive: 0 84% 68%; /* Vermelho preservado */
-    --destructive-foreground: 210 30% 8%; /* Texto escuro */
-    --destructive-glow: 0 84% 78%;
+    --success: 145 50% 62%; /* #6FCF97 */
+    --success-foreground: 210 65% 12%;
+    --success-glow: 145 50% 70%;
+    --warning: 29 81% 73%; /* #F2B880 */
+    --warning-foreground: 210 65% 12%;
+    --warning-glow: 29 81% 80%;
+    --destructive: 0 100% 80%; /* #FF9B9B */
+    --destructive-foreground: 210 65% 12%;
+    --destructive-glow: 0 100% 86%;
 
-    /* Interactive elements - Todos escuros */
-    --border: 210 15% 20%; /* Bordas escuras */
-    --input: 210 20% 10%; /* Inputs escuros */
-    --ring: 203 87% 62%; /* Anel de foco mantém primary */
+    --border: 209 49% 29%; /* #264B6E */
+    --input: 208 30% 52%; /* borda de campos: 3,5:1 no cartão */
+    --ring: 205 75% 67%;
 
-    /* Gradients escuros */
-    --gradient-primary: linear-gradient(135deg, hsl(203 87% 62%) 0%, hsl(203 87% 72%) 100%);
-    --gradient-glass: linear-gradient(135deg, hsl(210 25% 8% / 0.95) 0%, hsl(210 20% 10% / 0.85) 100%);
-    --gradient-surface: linear-gradient(135deg, hsl(210 30% 6%) 0%, hsl(210 25% 8%) 100%);
-    --gradient-card: linear-gradient(135deg, hsl(210 25% 10%) 0%, hsl(210 20% 12%) 100%);
-    --gradient-hero: linear-gradient(135deg, hsl(210 30% 5%) 0%, hsl(210 25% 7%) 100%);
+    --gradient-primary: linear-gradient(135deg, hsl(205 75% 67%) 0%, hsl(205 75% 74%) 100%);
+    --gradient-glass: linear-gradient(135deg, hsl(209 62% 19% / 0.95) 0%, hsl(209 62% 17% / 0.85) 100%);
+    --gradient-surface: linear-gradient(135deg, hsl(210 65% 12%) 0%, hsl(210 63% 14%) 100%);
+    --gradient-card: linear-gradient(135deg, hsl(209 62% 19%) 0%, hsl(209 60% 18%) 100%);
+    --gradient-hero: linear-gradient(135deg, hsl(210 65% 11%) 0%, hsl(210 63% 13%) 100%);
 
-    /* Sidebar completamente escuro */
-    --sidebar-background: 210 30% 6%; /* Mesmo fundo escuro */
-    --sidebar-foreground: 210 10% 92%; /* Texto claro */
-    --sidebar-primary: 203 87% 62%; /* Azul preservado */
-    --sidebar-primary-foreground: 210 30% 6%; /* Texto escuro */
-    --sidebar-accent: 210 20% 12%; /* Accent escuro */
-    --sidebar-accent-foreground: 210 10% 88%; /* Texto claro */
-    --sidebar-border: 210 15% 18%; /* Border escura */
-    --sidebar-ring: 203 87% 62%; /* Ring preserva primary */
+    --sidebar-background: 210 65% 12%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 205 75% 67%;
+    --sidebar-primary-foreground: 210 65% 12%;
+    --sidebar-accent: 209 57% 24%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 209 49% 29%;
+    --sidebar-ring: 205 75% 67%;
   }
 }
 
@@ -239,7 +272,7 @@
     background: var(--gradient-card);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    @apply rounded-xl sm:rounded-2xl border border-border/60 shadow-[var(--shadow-card)] p-4 sm:p-5 md:p-6;
+    @apply rounded-xl sm:rounded-2xl border border-border/60 shadow-[var(--shadow-card)] p-3 sm:p-5 md:p-6;
     position: relative;
     transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   }
@@ -335,14 +368,13 @@
   }
 
   /* Responsive Balance Display */
+  /* Valores com algarismos de mesma largura, sem brilho (manual da marca) */
   .balance-positive {
     @apply text-success text-lg sm:text-xl md:text-2xl;
-    text-shadow: 0 0 20px hsl(var(--success-glow) / 0.3);
   }
 
   .balance-negative {
     @apply text-destructive text-lg sm:text-xl md:text-2xl;
-    text-shadow: 0 0 20px hsl(var(--destructive-glow) / 0.3);
   }
 
   .balance-neutral {
@@ -355,8 +387,7 @@
   
   /* Caption - Para labels, textos auxiliares e informações secundárias */
   .text-caption {
-    @apply text-xs sm:text-xs font-medium tracking-wide;
-    letter-spacing: 0.025em;
+    @apply text-xs font-medium;
   }
 
   /* Body - Texto padrão do corpo */
@@ -386,7 +417,7 @@
 
   /* Responsive Balance Display - Para valores monetários */
   .balance-text {
-    @apply text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-none;
+    @apply text-base min-[360px]:text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-none tabular-nums;
   }
 
   /* Legacy responsive classes - Mantidas para compatibilidade */

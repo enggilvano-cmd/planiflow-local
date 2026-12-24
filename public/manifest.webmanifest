@@ -1,33 +1,54 @@
 {
-  "name": "Planiflow",
-  "short_name": "Planiflow",
-  "description": "Planejamento Financeiro",
+  "name": "PlaniFlow",
+  "short_name": "PlaniFlow",
+  "description": "Veja o mês antes de ele chegar. Fatura, parcelas e contas fixas dos próximos meses.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#2563eb",
+  "background_color": "#0F3D66",
+  "theme_color": "#0F3D66",
   "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/pwa-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/pwa-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/pwa-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ],
-  "categories": ["finance", "productivity"],
+  "categories": [
+    "finance",
+    "productivity"
+  ],
   "screenshots": [],
   "shortcuts": [
     {
-      "name": "Nova Transação",
-      "short_name": "Nova",
-      "description": "Adicionar nova transação",
+      "name": "Novo lançamento",
+      "short_name": "Novo",
+      "description": "Adicionar um lançamento",
       "url": "/transactions?action=new",
       "icons": [
         {
@@ -37,9 +58,9 @@
       ]
     },
     {
-      "name": "Dashboard",
-      "short_name": "Dashboard",
-      "description": "Ver resumo financeiro",
+      "name": "Início",
+      "short_name": "Início",
+      "description": "Ver o resumo do mês",
       "url": "/",
       "icons": [
         {

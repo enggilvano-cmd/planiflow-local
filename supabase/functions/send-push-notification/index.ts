@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
       title: payload.title,
       body: payload.body,
       icon: payload.icon || '/icon-192.png',
-      badge: payload.badge || '/favicon.png',
+      badge: payload.badge || '/badge-96.png',
       tag: payload.tag || 'planiflow-notification',
       requireInteraction: payload.requireInteraction || false,
       data: {

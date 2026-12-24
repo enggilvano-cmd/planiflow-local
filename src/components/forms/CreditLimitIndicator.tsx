@@ -116,8 +116,8 @@ export function CreditLimitIndicator({
             className={cn(
               "h-full transition-all duration-300",
               currentPercentage >= 90 ? "bg-destructive" :
-              currentPercentage >= 60 ? "bg-yellow-500" :
-              "bg-green-500"
+              currentPercentage >= 60 ? "bg-warning" :
+              "bg-success"
             )}
             style={{ width: `${Math.min(currentPercentage, 100)}%` }}
           />

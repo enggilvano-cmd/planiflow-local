@@ -247,7 +247,7 @@ export default function AnalyticsPage({
       const { jsPDF } = await loadJsPDF();
       const period = reportPeriod({ dateFilter, selectedMonth, customStartDate, customEndDate });
       const pdf = new jsPDF("p", "mm", "a4");
-      pdf.setProperties({ title: `Relatório Financeiro - ${period.label}`, creator: "Planiflow" });
+      pdf.setProperties({ title: `Relatório Financeiro - ${period.label}`, creator: "PlaniFlow" });
       renderAnalyticsReport(pdf, {
         periodLabel: period.label,
         filters: filterChips.filter((c) => c.id !== "period").map((c) => c.label),

@@ -461,8 +461,8 @@ export async function sendTestPushNotification(userId: string): Promise<boolean>
         userId,
         title: 'Teste de Notificação',
         body: 'Esta é uma notificação de teste do PlaniFlow',
-        icon: '/icon-192.png',
-        badge: '/favicon.png',
+        icon: '/pwa-icon-192.png',
+        badge: '/badge-96.png',
       },
     });
 

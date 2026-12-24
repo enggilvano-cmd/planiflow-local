@@ -145,7 +145,7 @@ export function ProvisionedTransactionsByCategory({
               return (
                 <div 
                   key={category.categoryId} 
-                  className={`space-y-1 p-2 rounded-lg transition-all ${isOverBudget ? 'bg-amber-500/10 border border-amber-500/30' : ''}`}
+                  className={`space-y-1 p-2 rounded-lg transition-all ${isOverBudget ? 'bg-warning/10 border border-warning/30' : ''}`}
                 >
                   <div className="flex items-center justify-between text-sm">
                     <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -156,7 +156,7 @@ export function ProvisionedTransactionsByCategory({
                       <span className="truncate text-foreground">{category.categoryName}</span>
                     </div>
                     <div className="flex flex-col items-end ml-2">
-                      <span className={`font-medium text-xs ${isOverBudget ? 'text-amber-600 dark:text-amber-400' : 'text-foreground'}`}>
+                      <span className={`font-medium text-xs ${isOverBudget ? 'text-warning' : 'text-foreground'}`}>
                         {formatCurrency(category.totalCompleted * 100)}
                       </span>
                       <span className="text-xs text-muted-foreground">
@@ -168,13 +168,13 @@ export function ProvisionedTransactionsByCategory({
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         isOverBudget 
-                          ? 'bg-amber-500' 
+                          ? 'bg-warning' 
                           : isIncome ? 'bg-success' : 'bg-destructive'
                       }`}
                       style={{ width: `${Math.min(percentage, 100)}%` }}
                     />
                   </div>
-                  <div className={`text-xs text-right ${isOverBudget ? 'text-amber-600 dark:text-amber-400 font-medium' : 'text-muted-foreground'}`}>
+                  <div className={`text-xs text-right ${isOverBudget ? 'text-warning font-medium' : 'text-muted-foreground'}`}>
                     {percentage.toFixed(1)}% realizado
                   </div>
                 </div>

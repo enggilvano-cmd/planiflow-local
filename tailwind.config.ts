@@ -29,12 +29,15 @@ export default {
 		},
 		extend: {
 			fontFamily: {
-				sans: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Segoe UI', 'Roboto', 'system-ui', 'sans-serif'],
-				display: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'system-ui', 'sans-serif'],
+				// "PlaniFlow Algarismos" só tem 0-9 (largura única); o resto vem da DM Sans
+				sans: ['"PlaniFlow Algarismos"', '"DM Sans Variable"', '"DM Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+				display: ['"PlaniFlow Algarismos"', '"DM Sans Variable"', '"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
 				mono: ['SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', 'Consolas', 'monospace'],
 			},
 			fontSize: {
-				'caption': ['0.75rem', { lineHeight: '1rem', letterSpacing: '0.025em', fontWeight: '500' }],
+				// Manual da marca: 14 px é o menor tamanho de texto (também para text-xs)
+				'xs': ['0.875rem', { lineHeight: '1.25rem' }],
+				'caption': ['0.875rem', { lineHeight: '1.25rem', fontWeight: '500' }],
 				'body': ['0.875rem', { lineHeight: '1.5rem', fontWeight: '400' }],
 				'body-large': ['1rem', { lineHeight: '1.5rem', fontWeight: '400' }],
 				'headline': ['1.125rem', { lineHeight: '1.75rem', letterSpacing: '-0.01em', fontWeight: '600' }],
@@ -42,6 +45,14 @@ export default {
 				'display': ['2.25rem', { lineHeight: '2.5rem', letterSpacing: '-0.025em', fontWeight: '700' }],
 			},
 			colors: {
+				'brand-night': {
+					DEFAULT: 'hsl(var(--brand-night))',
+					foreground: 'hsl(var(--brand-night-foreground))'
+				},
+				forecast: {
+					DEFAULT: 'hsl(var(--forecast))',
+					foreground: 'hsl(var(--forecast-foreground))'
+				},
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',

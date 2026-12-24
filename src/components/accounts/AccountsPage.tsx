@@ -389,8 +389,8 @@ export function AccountsPage({
         <Card className="financial-card">
           <CardContent className="p-3">
             <div className="flex flex-col items-center gap-2">
-              <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
-                <Wallet className="h-5 w-5 text-accent" />
+              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                <Wallet className="h-5 w-5 text-primary" />
               </div>
               <div className="w-full text-center">
                 <p className="text-caption font-medium mb-1">Total de Contas</p>
@@ -482,7 +482,7 @@ export function AccountsPage({
                         {account.name}
                       </h3>
                       <Badge
-                        className={`gap-1.5 text-[11px] h-6 px-2.5 inline-flex items-center font-medium border-0 max-w-full ${getAccountTypeBadgeColor(account.type)}`}
+                        className={`gap-1.5 text-xs h-6 px-2.5 inline-flex items-center font-medium border-0 max-w-full ${getAccountTypeBadgeColor(account.type)}`}
                       >
                         <span className="w-3.5 h-3.5 flex-shrink-0 flex items-center justify-center">
                           {getAccountIcon(account.type)}

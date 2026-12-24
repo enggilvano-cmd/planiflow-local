@@ -1,3 +1,4 @@
+import { BrandSymbol } from "@/components/brand/BrandSymbol";
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -221,11 +222,11 @@ export default function Auth() {
 
   if (recovery.isRecovery) {
     return (
-      <div className="h-screen overflow-y-auto bg-[#1469B6] dark:bg-background flex items-start justify-center p-4 pt-8 pb-12">
+      <div className="h-screen overflow-y-auto bg-brand-night dark:bg-background flex items-start justify-center p-4 pt-8 pb-12">
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
             <div className="flex justify-center mb-6">
-              <img src="/logo.svg" alt="PlaniFlow Logo" className="h-24 w-24 object-contain drop-shadow-2xl" />
+              <BrandSymbol variant="onDark" className="h-20 w-20" title="PlaniFlow" />
             </div>
             <h1 className="text-3xl font-bold text-white">PlaniFlow</h1>
           </div>
@@ -257,18 +258,14 @@ export default function Auth() {
   }
 
   return (
-    <div className="h-screen overflow-y-auto bg-[#1469B6] dark:bg-background flex items-start justify-center p-4 pt-8 pb-12">
+    <div className="h-screen overflow-y-auto bg-brand-night dark:bg-background flex items-start justify-center p-4 pt-8 pb-12">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="flex justify-center mb-6">
-            <img 
-              src="/logo.svg" 
-              alt="PlaniFlow Logo" 
-              className="h-24 w-24 object-contain drop-shadow-2xl hover:scale-105 transition-transform duration-300"
-            />
+            <BrandSymbol variant="onDark" className="h-20 w-20" title="PlaniFlow" />
           </div>
           <h1 className="text-3xl font-bold text-white">PlaniFlow</h1>
-          <p className="text-blue-100">Sistema Seguro de Gestão Financeira</p>
+          <p className="text-white/80">Veja o mês antes de ele chegar.</p>
         </div>
 
         <Card className="financial-card transition-all duration-300">
@@ -517,9 +514,8 @@ export default function Auth() {
             <div className="mt-6 p-4 bg-muted/50 rounded-lg">
               <h4 className="font-medium text-sm mb-2">🔐 Recursos de Segurança:</h4>
               <ul className="text-xs text-muted-foreground space-y-1">
-                <li>• Criptografia de ponta a ponta</li>
-                <li>• Proteção contra ataques de força bruta</li>
-                <li>• Auditoria completa de atividades</li>
+                <li>• Conexão criptografada e verificação em duas etapas</li>
+                <li>• Registro de alterações nos lançamentos</li>
               </ul>
             </div>
           </CardContent>

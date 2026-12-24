@@ -617,7 +617,7 @@ export function ImportCategoriesModal({
                           </div>
                           <div>
                             <span className="text-muted-foreground">Cor:</span>
-                            <span className="ml-1 font-mono text-[10px]">{category.cor}</span>
+                            <span className="ml-1 font-mono text-xs">{category.cor}</span>
                           </div>
                         </div>
 
