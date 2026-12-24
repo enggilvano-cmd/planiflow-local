@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import fs from "fs";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
@@ -28,6 +28,22 @@ function versionJson(): Plugin {
         buildNumber: process.env.BUILD_NUMBER || "local",
       };
       fs.writeFileSync(path.join(outDir, "version.json"), JSON.stringify(data, null, 2));
+    },
+  };
+}
+
+/**
+ * Endereço oficial do app nas prévias de link (WhatsApp, Facebook, X): essas
+ * redes exigem URL completa na imagem. Troque por VITE_SITE_URL no ambiente.
+ */
+const DEFAULT_SITE_URL = "https://app.planiflow.com.br";
+
+function siteUrlInHtml(siteUrl: string): Plugin {
+  const url = siteUrl.replace(/\/+$/, "");
+  return {
+    name: "planiflow-site-url",
+    transformIndexHtml(html) {
+      return html.replace(/%SITE_URL%/g, url);
     },
   };
 }
@@ -143,6 +159,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     versionJson(),
+    siteUrlInHtml(loadEnv(mode, process.cwd(), "VITE_").VITE_SITE_URL || DEFAULT_SITE_URL),
     // Só no desenvolvimento (padrão do template Lovable). Na versão instalada o
     // plugin já não faz nada fora do sandbox da Lovable (LOVABLE_DEV_SERVER),
     // mas fica explícito que ele não participa do build de produção.
