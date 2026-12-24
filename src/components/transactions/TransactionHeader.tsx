@@ -16,7 +16,7 @@ export const TransactionHeader = ({ onAddTransaction, onExport, onImport, isHead
         <Button
           variant="outline"
           onClick={onImport}
-          className="gap-1.5 apple-interaction h-8 text-xs"
+          className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         >
           <Upload className="h-3.5 w-3.5 flex-shrink-0" />
           <span className="hidden md:inline">Importar</span>
@@ -24,7 +24,7 @@ export const TransactionHeader = ({ onAddTransaction, onExport, onImport, isHead
         <Button
           variant="outline"
           onClick={onExport}
-          className="gap-1.5 apple-interaction h-8 text-xs"
+          className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
           disabled={!hasTransactions}
         >
           <FileDown className="h-3.5 w-3.5 flex-shrink-0" />
@@ -32,9 +32,9 @@ export const TransactionHeader = ({ onAddTransaction, onExport, onImport, isHead
         </Button>
         <Button
           onClick={onAddTransaction}
-          variant="outline"
+          variant="default"
           data-topbar-primary
-          className="gap-1.5 apple-interaction h-8 text-xs border-warning text-warning hover:bg-warning hover:text-warning-foreground"
+          className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         >
           <Plus className="h-3.5 w-3.5 flex-shrink-0" />
           <span className="hidden md:inline">Adicionar</span>

@@ -47,7 +47,7 @@ export function CategoriesHeader({
           onClick={onImport}
           variant="outline"
           size="sm"
-          className="gap-1.5 apple-interaction h-8 text-xs"
+          className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
           title="Importar"
         >
           <Upload className="h-3.5 w-3.5" />
@@ -58,7 +58,7 @@ export function CategoriesHeader({
         onClick={exportToExcel}
         variant="outline"
         size="sm"
-        className="gap-1.5 apple-interaction h-8 text-xs"
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         disabled={categories.length === 0}
         title="Exportar"
       >
@@ -67,9 +67,10 @@ export function CategoriesHeader({
       </Button>
       <Button
         onClick={onAddCategory}
-        variant="outline"
+        variant="default"
         size="sm"
-        className="gap-1.5 apple-interaction h-8 text-xs border-warning text-warning hover:bg-warning hover:text-warning-foreground"
+        data-topbar-primary
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         title="Adicionar Categoria"
       >
         <Plus className="h-3.5 w-3.5" />

@@ -25,7 +25,7 @@ export function DashboardHeader({
       <Button
         onClick={onTransfer}
         variant="outline"
-        className="gap-1.5 apple-interaction h-8 text-xs"
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         aria-label="Transferência"
       >
         <ArrowRightLeft className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
@@ -33,27 +33,27 @@ export function DashboardHeader({
       </Button>
       <Button
         onClick={onAddExpense}
-        variant="destructive"
-        data-topbar-primary
-        className="gap-1.5 apple-interaction h-8 text-xs"
+        variant="outline"
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         aria-label="Despesa"
       >
-        <TrendingDown className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+        {/* Igual aos demais botões; só a seta em vermelho (despesa), como a da Receita em verde */}
+        <TrendingDown className="h-3.5 w-3.5 flex-shrink-0 text-destructive" aria-hidden="true" />
         <span className="hidden md:inline">Despesa</span>
       </Button>
       <Button
         onClick={onAddIncome}
-        variant="default"
-        className="gap-1.5 apple-interaction h-8 text-xs bg-success hover:bg-success/90"
+        variant="outline"
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         aria-label="Receita"
       >
-        <TrendingUp className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+        <TrendingUp className="h-3.5 w-3.5 flex-shrink-0 text-success" aria-hidden="true" />
         <span className="hidden md:inline">Receita</span>
       </Button>
       <Button
         onClick={onAddCreditExpense}
         variant="outline"
-        className="gap-1.5 apple-interaction h-8 text-xs border-warning text-warning hover:bg-warning hover:text-warning-foreground"
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         aria-label="Cartão de Crédito"
       >
         <CreditCard className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />

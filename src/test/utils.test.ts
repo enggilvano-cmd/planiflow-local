@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatCurrency, formatDate, formatPercentage } from '@/lib/formatters';
+import { formatCurrency, formatDate, formatPercentage, formatPercentPoints } from '@/lib/formatters';
 import { createDateFromString, isDateInRange, getMonthDateRange } from '@/lib/dateUtils';
 import { logger } from '@/lib/logger';
 import { validateTransaction, validateAccount, validateCategory } from '@/lib/validation';
@@ -53,6 +53,20 @@ describe('Formatters', () => {
       const date = new Date('2024-01-15T12:00:00');
       expect(formatDate(date, 'short')).toBe('15/01/2024');
       expect(formatDate(date, 'long')).toMatch(/15 de janeiro de 2024/i);
+    });
+  });
+
+  describe('formatPercentPoints (vírgula decimal, casas fixas)', () => {
+    it('usa vírgula e uma casa por padrão', () => {
+      expect(formatPercentPoints(18.94)).toBe('18,9%');
+      expect(formatPercentPoints(1)).toBe('1,0%');
+      expect(formatPercentPoints(0)).toBe('0,0%');
+      expect(formatPercentPoints(120)).toBe('120,0%');
+      expect(formatPercentPoints(1234.5)).toBe('1.234,5%');
+    });
+    it('aceita outras casas e trata valores inválidos', () => {
+      expect(formatPercentPoints(50, 0)).toBe('50%');
+      expect(formatPercentPoints(Number.NaN)).toBe('0,0%');
     });
   });
 

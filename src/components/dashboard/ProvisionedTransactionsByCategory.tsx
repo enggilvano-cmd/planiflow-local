@@ -4,6 +4,7 @@ import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import type { Transaction, Category } from '@/types';
 import { toLocalDateString } from '@/lib/dateUtils';
+import { formatPercentPoints } from '@/lib/formatters';
 
 interface CategoryTotal {
   categoryId: string;
@@ -141,7 +142,7 @@ export function ProvisionedTransactionsByCategory({
               Realizado
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full bg-forecast/50 border border-warning dark:bg-forecast/85 dark:border-forecast" />
+              <span className="w-3 h-3 rounded-full bg-forecast/50 border border-warning dark:bg-forecast/15 dark:border-forecast" />
               Previsto
             </span>
           </div>
@@ -177,7 +178,7 @@ export function ProvisionedTransactionsByCategory({
                     </div>
                   </div>
                   {/* Fundo dourado com contorno = previsto; preenchimento = realizado (manual da marca) */}
-                  <div className="w-full h-2 bg-forecast/50 border border-warning dark:bg-forecast/85 dark:border-forecast rounded-full overflow-hidden">
+                  <div className="w-full h-2.5 bg-forecast/50 border border-warning dark:bg-forecast/15 dark:border-forecast rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         isOverBudget 
@@ -188,7 +189,7 @@ export function ProvisionedTransactionsByCategory({
                     />
                   </div>
                   <div className={`text-xs text-right ${isOverBudget ? 'text-warning font-medium' : 'text-muted-foreground'}`}>
-                    {percentage.toFixed(1)}% realizado
+                    {formatPercentPoints(percentage)} realizado
                   </div>
                 </div>
               );

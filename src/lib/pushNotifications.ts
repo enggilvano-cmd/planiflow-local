@@ -95,6 +95,37 @@ export function isPushNotificationSupported(): boolean {
 }
 
 /**
+ * Por que o aparelho não oferece notificações (para explicar no menu, em vez
+ * de esconder a opção sem aviso):
+ * - 'insecure': endereço sem HTTPS (ex.: teste pelo IP da rede local); o
+ *   navegador só libera service worker e push em conexão segura.
+ * - 'ios-not-installed': iPhone/iPad no Safari sem o app na tela de início.
+ * - 'unsupported': o navegador não oferece notificações.
+ */
+export type PushUnavailableReason = 'insecure' | 'ios-not-installed' | 'unsupported';
+
+export function pushUnavailableReason(env: {
+  isSecureContext: boolean;
+  userAgent: string;
+  maxTouchPoints?: number;
+  standalone: boolean;
+} = {
+  isSecureContext: typeof window !== 'undefined' && window.isSecureContext,
+  userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+  maxTouchPoints: typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0,
+  standalone: typeof window !== 'undefined' && (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  ),
+}): PushUnavailableReason {
+  if (!env.isSecureContext) {return 'insecure';}
+  const isIOS = /iPhone|iPad|iPod/i.test(env.userAgent)
+    || (/Macintosh/i.test(env.userAgent) && (env.maxTouchPoints ?? 0) > 1); // iPad em modo "computador"
+  if (isIOS && !env.standalone) {return 'ios-not-installed';}
+  return 'unsupported';
+}
+
+/**
  * Check current push notification permission
  */
 export function getPushNotificationPermission(): NotificationPermission {

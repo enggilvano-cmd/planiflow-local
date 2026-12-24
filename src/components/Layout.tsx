@@ -81,33 +81,26 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
       className={cn(
         "transition-all duration-300 ease-out",
         isMobile 
-          ? "fixed inset-y-0 left-0 w-[280px] max-w-[85vw] z-[70]" 
+          ? "top-14 h-[calc(100svh-3.5rem)] w-[280px] max-w-[85vw] bg-transparent border-r-0 shadow-none" 
           : isCollapsed 
-            ? "w-[72px] z-[70]" 
-            : "w-56 lg:w-64 xl:w-72 z-[70]"
+            ? "z-[50] top-14 h-[calc(100svh-3.5rem)] group-data-[side=left]:border-r-0" 
+            : "w-56 lg:w-64 xl:w-72 z-[50] top-14 h-[calc(100svh-3.5rem)] group-data-[side=left]:border-r-0"
       )}
       collapsible={isMobile ? "offcanvas" : "icon"}
       variant={isMobile ? "floating" : "sidebar"}
     >
+      {/* Mesmo acabamento dos cards (.financial-card): fundo, borda, cantos e sombra */}
       <SidebarContent 
         className={cn(
-          "backdrop-blur-xl border-r shadow-lg h-full bg-sidebar border-sidebar-border"
+          "overflow-hidden",
+          // Card arredondado como os demais; no celular a gaveta é transparente (sem moldura em volta)
+          "rounded-xl sm:rounded-2xl border border-border/60 shadow-[var(--shadow-card)]",
+          isCollapsed && !isMobile ? "m-2" : "m-3"
         )}
+        style={{ background: 'var(--gradient-card)' }}
       >
-        {/* Header - Responsive design */}
-        <div className={cn(
-          "border-b border-border/30 flex items-center justify-end",
-          isMobile 
-            ? "px-4 py-4" 
-            : isCollapsed 
-              ? "px-3 pt-6 pb-4" 
-              : "px-4 pt-6 pb-4"
-        )}>
-          <SidebarTrigger className={cn(
-            "hover:bg-accent hover:text-accent-foreground rounded-xl transition-all duration-200 hover:scale-105 hover:shadow-md",
-            isMobile ? "h-8 w-8" : "h-9 w-9"
-          )} />
-        </div>
+        {/* O botão de menu fica no topo azul (celular e computador); a gaveta e o menu começam abaixo dele */}
+        <div className="pt-4" />
 
         <SidebarGroup>
           <SidebarGroupContent className={cn(
@@ -139,10 +132,10 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
                             : "h-12 rounded-2xl",
                         isActive
                           ? isMobile
-                            ? "bg-primary text-primary-foreground shadow-sm"
+                            ? "bg-primary text-primary-foreground shadow-sm data-[active=true]:bg-primary data-[active=true]:text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                             : isCollapsed
-                              ? "bg-primary text-primary-foreground shadow-sm"
-                              : "bg-primary text-primary-foreground shadow-sm"
+                              ? "bg-primary text-primary-foreground shadow-sm data-[active=true]:bg-primary data-[active=true]:text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+                              : "bg-primary text-primary-foreground shadow-sm data-[active=true]:bg-primary data-[active=true]:text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                           : isMobile
                             ? "text-muted-foreground hover:bg-accent hover:text-accent-foreground hover:scale-[1.01] hover:shadow-md"
                             : isCollapsed
@@ -304,7 +297,6 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
   const isMobile = useIsMobile();
   const { profile, isAdmin, signOut } = useOfflineAuth();
   const { requestSignOut, signOutDialog } = useSafeSignOut(signOut);
-  const { open } = useSidebar();
   const mainRef = React.useRef<HTMLElement>(null);
   const { isVisible } = useScrollDirection(mainRef.current);
   
@@ -402,25 +394,33 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
           )}>
           {/* Desktop Header - Fixed bar with same style as mobile */}
           {!isMobile && (
-            <header className="fixed top-0 left-0 right-0 z-[60] h-14 bg-brand-night shadow-sm transition-all duration-300">
-              <div className="flex items-center justify-center h-full px-4 transition-all duration-300"
-                style={{
-                  marginLeft: open ? 'var(--sidebar-width, 224px)' : '72px',
-                  width: open ? 'calc(100% - var(--sidebar-width, 224px))' : 'calc(100% - 72px)',
-                  position: 'relative'
-                }}>
-                {/* Center: All elements in one line - buttons, logo, notification */}
-                <div className="flex items-center gap-3">
-                  {/* Action buttons */}
+            <header className="fixed top-0 left-0 right-0 z-[60] h-14 bg-brand-night shadow-sm">
+              {/* Igual ao celular: menu e marca à esquerda, ações no centro, sino à direita (faixa na largura toda) */}
+              <div className="grid h-full grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
+                <div className="flex items-center gap-3 justify-self-start">
+                  <SidebarTrigger className="h-10 w-10 text-white hover:bg-white/10 hover:text-white rounded-xl transition-all duration-200 flex items-center justify-center">
+                    <div className="w-5 h-5 flex flex-col justify-center gap-1">
+                      <div className="w-full h-0.5 bg-white rounded-full"></div>
+                      <div className="w-full h-0.5 bg-white rounded-full"></div>
+                      <div className="w-full h-0.5 bg-white rounded-full"></div>
+                    </div>
+                  </SidebarTrigger>
+                  <div className="flex items-center gap-2 cursor-pointer" onClick={() => handlePageChange('dashboard')}>
+                    <BrandSymbol variant="onDark" className="h-7 w-7" />
+                    <h1 className="text-base font-bold tracking-tight text-white">PlaniFlow</h1>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-self-center">
                   {currentPage === 'dashboard' && dashboardHeaderCallbacks && (
                     <div className="topbar-actions">
-                    <DashboardHeader
-                      onTransfer={dashboardHeaderCallbacks.onTransfer}
-                      onAddExpense={dashboardHeaderCallbacks.onAddExpense}
-                      onAddIncome={dashboardHeaderCallbacks.onAddIncome}
-                      onAddCreditExpense={dashboardHeaderCallbacks.onAddCreditExpense}
-                      isHeaderVersion={true}
-                    />
+                      <DashboardHeader
+                        onTransfer={dashboardHeaderCallbacks.onTransfer}
+                        onAddExpense={dashboardHeaderCallbacks.onAddExpense}
+                        onAddIncome={dashboardHeaderCallbacks.onAddIncome}
+                        onAddCreditExpense={dashboardHeaderCallbacks.onAddCreditExpense}
+                        isHeaderVersion={true}
+                      />
                     </div>
                   )}
                   {currentPage !== 'dashboard' && pageHeaderButtons && (
@@ -428,26 +428,10 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
                       {pageHeaderButtons}
                     </div>
                   )}
+                </div>
 
-                  {/* Divider */}
-                  <div className="w-px h-6 bg-white/30"></div>
-
-                  {/* Logo */}
-                  <div className="flex items-center gap-2 cursor-pointer transition-all duration-200 hover:scale-105"
-                    onClick={() => handlePageChange('dashboard')}
-                  >
-                    <BrandSymbol variant="onDark" className="h-7 w-7" />
-                    <div>
-                      <h1 className="text-base font-bold tracking-tight text-white">
-                        PlaniFlow
-                      </h1>
-                    </div>
-                  </div>
-
-                  {/* Notification */}
-                  <div className="text-white [&_button:hover]:bg-white/10 [&_button:hover]:text-white">
-                    <NotificationBell />
-                  </div>
+                <div className="flex items-center justify-self-end text-white [&_button:hover]:bg-white/10 [&_button:hover]:text-white">
+                  <NotificationBell />
                 </div>
               </div>
             </header>
@@ -459,7 +443,7 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
               "fixed left-0 right-0 z-40 flex items-center justify-center gap-1 px-2 py-1 border-b h-[58px] bg-background/95 backdrop-blur-xl transition-all duration-300",
               !isVisible ? "top-0" : "top-14"
             )}>
-              <div className="flex items-center gap-1 [&>button]:h-8 [&>button]:text-xs [&>button]:px-2">
+              <div className="flex items-center gap-1.5 [&>button]:h-11 [&>button]:min-w-11 [&>button]:text-xs [&>button]:px-2">
                 {pageHeaderButtons}
               </div>
             </div>
@@ -492,7 +476,7 @@ export function Layout({ children, currentPage, onPageChange, onNavigate, dashbo
   useExpirationNotifications();
   
   return (
-    <SidebarProvider defaultOpen={!isMobile}>
+    <SidebarProvider defaultOpen={!isMobile} style={{ '--sidebar-width-icon': '5rem' } as React.CSSProperties}>
       <div className="h-screen flex w-full bg-background dark:bg-gradient-surface overflow-hidden">
         <LayoutContent 
           currentPage={currentPage} 

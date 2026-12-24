@@ -48,7 +48,7 @@ export function AccountsHeader({
           onClick={onImport}
           variant="outline"
           size="sm"
-          className="gap-1.5 apple-interaction h-8 text-xs"
+          className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
           title="Importar"
         >
           <Upload className="h-3.5 w-3.5" />
@@ -59,7 +59,7 @@ export function AccountsHeader({
         onClick={exportToExcel}
         variant="outline"
         size="sm"
-        className="gap-1.5 apple-interaction h-8 text-xs"
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         disabled={accounts.length === 0}
         title="Exportar"
       >
@@ -71,7 +71,7 @@ export function AccountsHeader({
           onClick={onTransfer}
           variant="outline"
           size="sm"
-          className="gap-1.5 apple-interaction h-8 text-xs"
+          className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
           title="Transferência"
         >
           <ArrowRightLeft className="h-3.5 w-3.5" />
@@ -80,9 +80,10 @@ export function AccountsHeader({
       )}
       <Button
         onClick={onAddAccount}
-        variant="outline"
+        variant="default"
         size="sm"
-        className="gap-1.5 apple-interaction h-8 text-xs border-warning text-warning hover:bg-warning hover:text-warning-foreground"
+        data-topbar-primary
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         title="Adicionar Conta"
       >
         <Plus className="h-3.5 w-3.5" />

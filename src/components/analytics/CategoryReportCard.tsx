@@ -1,6 +1,6 @@
 import { PieChart } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatPercentPoints } from "@/lib/formatters";
 import type { CategorySlice } from "@/lib/analytics/analyticsData";
 
 interface CategoryReportCardProps {
@@ -55,12 +55,12 @@ export function CategoryReportCard({ shortTitle, title, data, emptyText }: Categ
                       <div className="flex flex-col sm:block">
                         <span>{formatCurrency(item.amount * 100)}</span>
                         <span className="text-caption text-muted-foreground sm:hidden">
-                          {item.percentage.toFixed(1)}%
+                          {formatPercentPoints(item.percentage)}
                         </span>
                       </div>
                     </td>
                     <td className="text-right py-2 sm:py-3 text-body hidden sm:table-cell">
-                      {item.percentage.toFixed(1)}%
+                      {formatPercentPoints(item.percentage)}
                     </td>
                   </tr>
                 ))}

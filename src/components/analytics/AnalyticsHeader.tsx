@@ -31,7 +31,7 @@ export function AnalyticsHeader({ onExportPDF, hasData = true }: AnalyticsHeader
         ref={triggerRef}
         variant="outline"
         onClick={handleClick}
-        className="gap-1.5 apple-interaction h-8 text-xs"
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         disabled={!hasData}
       >
         <FileDown className="h-3.5 w-3.5 flex-shrink-0" />
