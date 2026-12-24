@@ -33,6 +33,7 @@ export const TransactionHeader = ({ onAddTransaction, onExport, onImport, isHead
         <Button
           onClick={onAddTransaction}
           variant="outline"
+          data-topbar-primary
           className="gap-1.5 apple-interaction h-8 text-xs border-warning text-warning hover:bg-warning hover:text-warning-foreground"
         >
           <Plus className="h-3.5 w-3.5 flex-shrink-0" />

@@ -265,6 +265,35 @@
 }
 
 @layer components {
+  /* Topo azul-noite (manual da marca): ações em branco. A ação principal
+     (data-topbar-primary) fica branca com texto azul-noite; as demais, com
+     contorno branco. Azul Plani e vermelho não entram aqui (contraste 2,1:1 e
+     "vermelho só para excluir"). Seletor duplicado para vencer as classes
+     utilitárias dos botões (hover:bg-warning etc.). */
+  .topbar-actions.topbar-actions button {
+    background-color: transparent;
+    color: #fff;
+    border: 1px solid rgb(255 255 255 / 0.7);
+    box-shadow: none;
+  }
+  .topbar-actions.topbar-actions button:hover {
+    background-color: rgb(255 255 255 / 0.12);
+    color: #fff;
+  }
+  .topbar-actions.topbar-actions button[data-topbar-primary] {
+    background-color: #fff;
+    color: hsl(var(--brand-night));
+    border-color: #fff;
+  }
+  .topbar-actions.topbar-actions button[data-topbar-primary]:hover {
+    background-color: rgb(255 255 255 / 0.9);
+    color: hsl(var(--brand-night));
+  }
+  .topbar-actions.topbar-actions button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
   /* Apple-Inspired Component System - Clean & Responsive */
   
   /* Financial Card - Primary card style with Apple aesthetics */
