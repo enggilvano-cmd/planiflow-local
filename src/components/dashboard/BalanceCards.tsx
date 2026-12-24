@@ -2,6 +2,14 @@ import { Card, CardContent } from '@/components/ui/card';
 import { DollarSign, TrendingUp, TrendingDown, CreditCard, Clock, Wallet } from 'lucide-react';
 import type { NavigationParams, AccountFilterType, TransactionFilterType, StatusFilterType, DateFilterType } from '@/types';
 import { logger } from '@/lib/logger';
+import { creditUsage } from '@/lib/creditUsage';
+
+/** Limite utilizado: cor normal; atenção a partir de 80%; despesa/erro acima do limite. Sempre com palavra. */
+const USAGE_STYLE = {
+  ok: { value: 'text-foreground', bubble: 'bg-muted', icon: 'text-muted-foreground', note: 'Cartões de Crédito', noteClass: 'text-muted-foreground opacity-70' },
+  near: { value: 'text-warning', bubble: 'bg-warning/10', icon: 'text-warning', note: 'Perto do limite', noteClass: 'text-warning font-medium' },
+  over: { value: 'text-destructive', bubble: 'bg-destructive/10', icon: 'text-destructive', note: 'Acima do limite', noteClass: 'text-destructive font-medium' },
+} as const;
 
 interface BalanceCardsProps {
   formatCurrency: (value: number) => string;
@@ -59,6 +67,8 @@ export function BalanceCards({
     pendingExpenses,
     isFetching,
   });
+  const usage = USAGE_STYLE[creditUsage(creditLimitUsed, creditAvailable).level];
+
   return (
     <>
       <Card
@@ -91,7 +101,7 @@ export function BalanceCards({
             {formatCurrency(totalBalance)}
           </div>
           <p className="text-caption text-muted-foreground mt-1 opacity-70" title="O saldo mostrado é sempre o valor atual de todas as suas contas, independente dos filtros de data aplicados">
-            Saldo de hoje (não filtrado) 📌
+            Saldo de hoje, em todas as contas
           </p>
         </CardContent>
       </Card>
@@ -179,15 +189,15 @@ export function BalanceCards({
       >
         <CardContent className="px-0 py-3 sm:p-3 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
-            <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center">
-              <Wallet className="h-3.5 w-3.5 text-primary" />
+            <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center">
+              <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
           </div>
           {/* 13 px só abaixo de 390 px, para o título caber em uma linha */}
           <p className="text-[13px] leading-5 font-medium min-[390px]:text-caption text-muted-foreground mb-1">
             Crédito Disponível
           </p>
-          <div className="balance-text text-primary">
+          <div className={`balance-text ${creditAvailable < 0 ? 'text-destructive' : 'text-foreground'}`}>
             {formatCurrency(creditAvailable)}
           </div>
           <p className="text-caption text-muted-foreground mt-1 opacity-70">
@@ -201,23 +211,23 @@ export function BalanceCards({
         onClick={() => onNavigateToAccounts?.('credit')}
         role="button"
         tabIndex={0}
-        aria-label={`Limite Utilizado: ${formatCurrency(creditLimitUsed)}. Clique para ver cartões`}
+        aria-label={`Limite Utilizado: ${formatCurrency(creditLimitUsed)}${usage.note !== 'Cartões de Crédito' ? `, ${usage.note.toLowerCase()}` : ''}. Clique para ver cartões`}
       >
         <CardContent className="px-0 py-3 sm:p-3 text-center">
           <div className="flex items-center justify-center gap-2 mb-1">
-            <div className="w-7 h-7 rounded-full bg-warning/10 flex items-center justify-center">
-              <CreditCard className="h-3.5 w-3.5 text-warning" />
+            <div className={`w-7 h-7 rounded-full ${usage.bubble} flex items-center justify-center`}>
+              <CreditCard className={`h-3.5 w-3.5 ${usage.icon}`} />
             </div>
           </div>
           {/* 13 px só abaixo de 390 px, para o título caber em uma linha */}
           <p className="text-[13px] leading-5 font-medium min-[390px]:text-caption text-muted-foreground mb-1">
             Limite Utilizado
           </p>
-          <div className="balance-text text-warning">
+          <div className={`balance-text ${usage.value}`}>
             {formatCurrency(creditLimitUsed)}
           </div>
-          <p className="text-caption text-muted-foreground mt-1 opacity-70">
-            Cartões de Crédito
+          <p className={`text-caption mt-1 ${usage.noteClass}`}>
+            {usage.note}
           </p>
         </CardContent>
       </Card>
