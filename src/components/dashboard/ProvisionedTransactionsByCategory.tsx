@@ -142,7 +142,7 @@ export function ProvisionedTransactionsByCategory({
               Realizado
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full bg-forecast/50 border border-warning dark:bg-forecast/85 dark:border-forecast" />
+              <span className="w-3 h-3 rounded-full bg-forecast/50 border border-warning dark:bg-forecast/15 dark:border-forecast" />
               Previsto
             </span>
           </div>
@@ -178,7 +178,7 @@ export function ProvisionedTransactionsByCategory({
                     </div>
                   </div>
                   {/* Fundo dourado com contorno = previsto; preenchimento = realizado (manual da marca) */}
-                  <div className="w-full h-2 bg-forecast/50 border border-warning dark:bg-forecast/85 dark:border-forecast rounded-full overflow-hidden">
+                  <div className="w-full h-2.5 bg-forecast/50 border border-warning dark:bg-forecast/15 dark:border-forecast rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         isOverBudget 
