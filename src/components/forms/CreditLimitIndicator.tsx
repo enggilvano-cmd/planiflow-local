@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatPercentPoints } from "@/lib/formatters";
 import { CreditCard, TrendingUp, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
@@ -109,7 +109,7 @@ export function CreditLimitIndicator({
       <div className="space-y-1">
         <div className="flex justify-between text-xs text-muted-foreground">
           <span>Uso Atual</span>
-          <span>{currentPercentage.toFixed(1)}%</span>
+          <span>{formatPercentPoints(currentPercentage)}</span>
         </div>
         <div className="relative h-2 w-full overflow-hidden rounded-full bg-secondary">
           <div 
@@ -180,7 +180,7 @@ export function CreditLimitIndicator({
             </div>
             <div className="flex justify-between text-muted-foreground">
               <span>Uso Projetado:</span>
-              <span>{projectedPercentage.toFixed(1)}%</span>
+              <span>{formatPercentPoints(projectedPercentage)}</span>
             </div>
           </div>
 

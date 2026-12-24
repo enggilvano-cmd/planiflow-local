@@ -3,7 +3,7 @@ import { PieChart } from "lucide-react";
 import { Cell, Pie, PieChart as RechartsPieChart } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatPercentPoints } from "@/lib/formatters";
 import type { CategorySlice } from "@/lib/analytics/analyticsData";
 import { ChartLegendList, type LegendItem } from "./ChartLegendList";
 
@@ -35,7 +35,7 @@ export function CategoryPieChartCard({
   const legendItems: LegendItem[] = data.map((item) => ({
     label: item.category,
     color: item.fill,
-    value: `${item.percentage.toFixed(1)}%`,
+    value: formatPercentPoints(item.percentage),
     valueClassName: PERCENT_CLASS,
   }));
 

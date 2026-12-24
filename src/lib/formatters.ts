@@ -152,6 +152,15 @@ export function formatDate(date: Date | string, formatStr: 'short' | 'long' = 's
  * @param value O valor (ex: 0.5 para 50%).
  * @returns A string formatada.
  */
+/**
+ * Porcentagem já em pontos (0–100) com casas fixas e vírgula decimal:
+ * 18.94 → "18,9%". Manual da marca: números no padrão brasileiro.
+ */
+export function formatPercentPoints(value: number, digits = 1): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  return `${safe.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+}
+
 export function formatPercentage(value: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 }).format(value);
 }

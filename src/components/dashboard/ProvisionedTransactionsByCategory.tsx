@@ -4,6 +4,7 @@ import { TrendingUp, TrendingDown } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import type { Transaction, Category } from '@/types';
 import { toLocalDateString } from '@/lib/dateUtils';
+import { formatPercentPoints } from '@/lib/formatters';
 
 interface CategoryTotal {
   categoryId: string;
@@ -188,7 +189,7 @@ export function ProvisionedTransactionsByCategory({
                     />
                   </div>
                   <div className={`text-xs text-right ${isOverBudget ? 'text-warning font-medium' : 'text-muted-foreground'}`}>
-                    {percentage.toFixed(1)}% realizado
+                    {formatPercentPoints(percentage)} realizado
                   </div>
                 </div>
               );
