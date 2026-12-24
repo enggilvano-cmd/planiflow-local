@@ -230,19 +230,19 @@ export function useDashboardCalculations(
   }, [dateRange, transactionsKey, calculateTotalsFromTransactions]);
 
 
+  /** "Dezembro de 2026": mês com inicial maiúscula, como no manual da marca */
+  const monthLabel = (d: Date) => {
+    const s = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+
   const getPeriodLabel = () => {
     if (!dateFilter || dateFilter === 'all') {
       return 'Todos os lançamentos';
     } else if (dateFilter === 'current_month') {
-      return new Date().toLocaleDateString('pt-BR', {
-        month: 'long',
-        year: 'numeric',
-      });
+      return monthLabel(new Date());
     } else if (dateFilter === 'month_picker' && selectedMonth) {
-      return selectedMonth.toLocaleDateString('pt-BR', {
-        month: 'long',
-        year: 'numeric',
-      });
+      return monthLabel(selectedMonth);
     } else if (dateFilter === 'custom' && customStartDate && customEndDate) {
       return `${format(customStartDate, 'dd/MM/yyyy', {
         locale: ptBR,

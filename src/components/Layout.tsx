@@ -139,10 +139,10 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
                             : "h-12 rounded-2xl",
                         isActive
                           ? isMobile
-                            ? "bg-primary text-primary-foreground shadow-sm"
+                            ? "bg-primary text-primary-foreground shadow-sm data-[active=true]:bg-primary data-[active=true]:text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                             : isCollapsed
-                              ? "bg-primary text-primary-foreground shadow-sm"
-                              : "bg-primary text-primary-foreground shadow-sm"
+                              ? "bg-primary text-primary-foreground shadow-sm data-[active=true]:bg-primary data-[active=true]:text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+                              : "bg-primary text-primary-foreground shadow-sm data-[active=true]:bg-primary data-[active=true]:text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
                           : isMobile
                             ? "text-muted-foreground hover:bg-accent hover:text-accent-foreground hover:scale-[1.01] hover:shadow-md"
                             : isCollapsed
@@ -459,7 +459,7 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
               "fixed left-0 right-0 z-40 flex items-center justify-center gap-1 px-2 py-1 border-b h-[58px] bg-background/95 backdrop-blur-xl transition-all duration-300",
               !isVisible ? "top-0" : "top-14"
             )}>
-              <div className="flex items-center gap-1 [&>button]:h-8 [&>button]:text-xs [&>button]:px-2">
+              <div className="flex items-center gap-1.5 [&>button]:h-11 [&>button]:min-w-11 [&>button]:text-xs [&>button]:px-2">
                 {pageHeaderButtons}
               </div>
             </div>

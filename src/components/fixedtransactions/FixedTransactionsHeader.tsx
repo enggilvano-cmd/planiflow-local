@@ -128,7 +128,7 @@ export function FixedTransactionsHeader({
           onClick={onImport}
           variant="outline"
           size="sm"
-          className="gap-1.5 apple-interaction h-8 text-xs"
+          className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
           title="Importar"
         >
           <Upload className="h-3.5 w-3.5" />
@@ -139,7 +139,7 @@ export function FixedTransactionsHeader({
         onClick={handleExportToExcel}
         variant="outline"
         size="sm"
-        className="gap-1.5 apple-interaction h-8 text-xs"
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         disabled={transactions.length === 0}
         title="Exportar"
       >
@@ -150,7 +150,7 @@ export function FixedTransactionsHeader({
         onClick={() => setConfirmOpen(true)}
         variant="outline"
         size="sm"
-        className="gap-1.5 apple-interaction h-8 text-xs"
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         disabled={transactions.length === 0 || isGenerating}
         title="Gerar os próximos 12 meses de todos os lançamentos"
       >
@@ -181,9 +181,10 @@ export function FixedTransactionsHeader({
       </AlertDialog>
       <Button
         onClick={onAddFixedTransaction}
-        variant="outline"
+        variant="default"
         size="sm"
-        className="gap-1.5 apple-interaction h-8 text-xs border-warning text-warning hover:bg-warning hover:text-warning-foreground"
+        data-topbar-primary
+        className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         title="Adicionar Lançamento Fixo"
       >
         <Plus className="h-3.5 w-3.5" />
