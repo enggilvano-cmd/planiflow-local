@@ -33,15 +33,12 @@ export function DashboardHeader({
       </Button>
       <Button
         onClick={onAddExpense}
-        variant="default"
-        data-topbar-primary
+        variant="outline"
         className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         aria-label="Despesa"
       >
-        {/* Seta vermelha num círculo branco: vermelho direto no azul some (1,05:1); no branco, 5,6:1 */}
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white" aria-hidden="true">
-          <TrendingDown className="h-3.5 w-3.5" style={{ color: '#C62828' }} />
-        </span>
+        {/* Igual aos demais botões; só a seta em vermelho (despesa), como a da Receita em verde */}
+        <TrendingDown className="h-3.5 w-3.5 flex-shrink-0 text-destructive" aria-hidden="true" />
         <span className="hidden md:inline">Despesa</span>
       </Button>
       <Button

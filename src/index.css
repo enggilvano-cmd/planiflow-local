@@ -294,6 +294,10 @@
   .topbar-actions.topbar-actions button svg.text-success {
     color: #6FCF97;
   }
+  /* Seta da Despesa: no azul-noite o vermelho #C62828 some (2,0:1); o rosa dá 5,5:1 */
+  .topbar-actions.topbar-actions button svg.text-destructive {
+    color: #FF9B9B;
+  }
   .topbar-actions.topbar-actions button svg {
     color: inherit;
   }
