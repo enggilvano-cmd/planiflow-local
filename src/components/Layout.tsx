@@ -317,38 +317,40 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
       {/* Mobile Header - Fixed with safe area */}
       {isMobile && (
         <header className={cn(
-          "safe-top fixed top-0 left-0 right-0 z-[60] h-14 bg-background/95 backdrop-blur-xl border-b border-border/50 shadow-sm transition-transform duration-300",
+          "safe-top fixed top-0 left-0 right-0 z-[60] h-14 bg-brand-night shadow-sm transition-transform duration-300",
           !isVisible ? "-translate-y-full" : "translate-y-0"
         )}>
           <div className="flex items-center justify-between h-full px-4">
             <div className="flex items-center gap-3">
-              <SidebarTrigger className="h-10 w-10 hover:bg-accent hover:text-accent-foreground rounded-xl transition-all duration-200 hover:scale-105 hover:shadow-md flex items-center justify-center touch-target">
+              <SidebarTrigger className="h-10 w-10 text-white hover:bg-white/10 hover:text-white rounded-xl transition-all duration-200 hover:scale-105 hover:shadow-md flex items-center justify-center touch-target">
                 <div className="w-5 h-5 flex flex-col justify-center gap-1">
-                  <div className="w-full h-0.5 bg-foreground rounded-full"></div>
-                  <div className="w-full h-0.5 bg-foreground rounded-full"></div>
-                  <div className="w-full h-0.5 bg-foreground rounded-full"></div>
+                  <div className="w-full h-0.5 bg-white rounded-full"></div>
+                  <div className="w-full h-0.5 bg-white rounded-full"></div>
+                  <div className="w-full h-0.5 bg-white rounded-full"></div>
                 </div>
               </SidebarTrigger>
               <div 
                 className="flex items-center gap-2 cursor-pointer touch-target"
                 onClick={() => handlePageChange('dashboard')}
               >
-                <BrandSymbol className="h-7 w-7" />
+                <BrandSymbol variant="onDark" className="h-7 w-7" />
                 <div>
-                  <h1 className="text-base font-bold tracking-tight text-brand-night dark:text-white">
+                  <h1 className="text-base font-bold tracking-tight text-white">
                     PlaniFlow
                   </h1>
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <NotificationBell />
+              <div className="text-white [&_button:hover]:bg-white/10 [&_button:hover]:text-white">
+                <NotificationBell />
+              </div>
               {profile && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Avatar className="h-8 w-8 touch-target cursor-pointer">
                       <AvatarImage src={profile.avatar_url} />
-                      <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                      <AvatarFallback className="bg-white text-brand-night text-xs font-semibold">
                         {profile.full_name?.charAt(0) || profile.email.charAt(0)}
                       </AvatarFallback>
                     </Avatar>
@@ -400,7 +402,7 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
           )}>
           {/* Desktop Header - Fixed bar with same style as mobile */}
           {!isMobile && (
-            <header className="fixed top-0 left-0 right-0 z-[60] h-14 bg-background/95 backdrop-blur-xl border-b border-border/50 shadow-sm transition-all duration-300">
+            <header className="fixed top-0 left-0 right-0 z-[60] h-14 bg-brand-night shadow-sm transition-all duration-300">
               <div className="flex items-center justify-center h-full px-4 transition-all duration-300"
                 style={{
                   marginLeft: open ? 'var(--sidebar-width, 224px)' : '72px',
@@ -411,6 +413,7 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
                 <div className="flex items-center gap-3">
                   {/* Action buttons */}
                   {currentPage === 'dashboard' && dashboardHeaderCallbacks && (
+                    <div className="topbar-actions">
                     <DashboardHeader
                       onTransfer={dashboardHeaderCallbacks.onTransfer}
                       onAddExpense={dashboardHeaderCallbacks.onAddExpense}
@@ -418,30 +421,31 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
                       onAddCreditExpense={dashboardHeaderCallbacks.onAddCreditExpense}
                       isHeaderVersion={true}
                     />
+                    </div>
                   )}
                   {currentPage !== 'dashboard' && pageHeaderButtons && (
-                    <div className="flex items-center gap-1 [&>button]:h-8 [&>button]:text-xs [&>button]:px-2">
+                    <div className="topbar-actions flex items-center gap-1 [&>button]:h-8 [&>button]:text-xs [&>button]:px-2">
                       {pageHeaderButtons}
                     </div>
                   )}
 
                   {/* Divider */}
-                  <div className="w-px h-6 bg-border/30"></div>
+                  <div className="w-px h-6 bg-white/30"></div>
 
                   {/* Logo */}
                   <div className="flex items-center gap-2 cursor-pointer transition-all duration-200 hover:scale-105"
                     onClick={() => handlePageChange('dashboard')}
                   >
-                    <BrandSymbol className="h-7 w-7" />
+                    <BrandSymbol variant="onDark" className="h-7 w-7" />
                     <div>
-                      <h1 className="text-base font-bold tracking-tight text-brand-night dark:text-white">
+                      <h1 className="text-base font-bold tracking-tight text-white">
                         PlaniFlow
                       </h1>
                     </div>
                   </div>
 
                   {/* Notification */}
-                  <div className="text-foreground">
+                  <div className="text-white [&_button:hover]:bg-white/10 [&_button:hover]:text-white">
                     <NotificationBell />
                   </div>
                 </div>

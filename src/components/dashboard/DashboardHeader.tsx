@@ -34,6 +34,7 @@ export function DashboardHeader({
       <Button
         onClick={onAddExpense}
         variant="destructive"
+        data-topbar-primary
         className="gap-1.5 apple-interaction h-8 text-xs"
         aria-label="Despesa"
       >
