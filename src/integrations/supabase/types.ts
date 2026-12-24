@@ -804,6 +804,11 @@ export type Database = {
           transaction_id: string
         }[]
       }
+      // Prévia da exclusão de conta (migração 20261224100000_account_delete_pairs)
+      account_deletion_preview: {
+        Args: { p_account_id: string }
+        Returns: { own_count: number; linked_count: number; linked_accounts: string[] }[]
+      }
       // Edição atômica de série fixa (migração 20261222010000_atomic_edit_fixed_series)
       atomic_edit_fixed_series: {
         Args: { p_user_id: string; p_parent_id: string; p_updates: Json }

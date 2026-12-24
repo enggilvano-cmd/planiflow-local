@@ -92,28 +92,20 @@ export function useAccountHandlers() {
   const handleDeleteAccount = useCallback(async (accountId: string) => {
     if (!user) {return;}
     try {
-      const { data: transactions, error: checkError } = await supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('account_id', accountId).limit(1);
-      if (checkError) {throw checkError;}
-      if (transactions && transactions.length > 0) {
-        toast({ title: 'Não é possível excluir', description: 'Esta conta possui lançamentos vinculados. Exclua os lançamentos primeiro ou transfira-os para outra conta.', variant: 'destructive' });
-        return;
-      }
-      const { data: transfers, error: transferCheckError } = await supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('to_account_id', accountId).limit(1);
-      if (transferCheckError) {throw transferCheckError;}
-      if (transfers && transfers.length > 0) {
-        toast({ title: 'Não é possível excluir', description: 'Esta conta é destino de transferências. Exclua as transferências primeiro.', variant: 'destructive' });
-        return;
-      }
+      // A confirmação (tela de Contas) já mostrou quantos lançamentos somem. O banco
+      // (gatilho trg_account_delete_pairs) remove o outro lado de transferências e
+      // pagamentos de fatura nas outras contas e recalcula os saldos delas.
       const { error } = await supabase.from('accounts').delete().eq('id', accountId).eq('user_id', user.id);
       if (error) {throw error;}
-      await invalidateAccounts();
-      toast({ title: 'Sucesso', description: 'Conta excluída com sucesso' });
+      // Lançamentos da conta e os ligados em outras contas saíram: atualiza as duas listas
+      await Promise.all([invalidateAccounts(), invalidateTransactions()]);
+      toast({ title: 'Conta excluída', description: 'A conta e os lançamentos dela foram excluídos.' });
     } catch (error: unknown) {
       logger.error('Error deleting account:', error);
       toast({ title: 'Erro', description: getErrorMessage(error) || 'Erro ao excluir conta', variant: 'destructive' });
       throw error;
     }
-  }, [user, toast, invalidateAccounts]);
+  }, [user, toast, invalidateAccounts, invalidateTransactions]);
 
   const handleImportAccounts = useCallback(async (accountsData: ImportAccountData[], accountsToReplace: string[] = []) => {
     if (isOnline) {
