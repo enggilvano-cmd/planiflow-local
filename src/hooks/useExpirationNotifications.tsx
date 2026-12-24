@@ -1,71 +1,33 @@
 import { useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
-import { differenceInDays, parseISO, isSameDay } from 'date-fns';
 import { safeStorage } from '@/lib/safeStorage';
+import { noticeKey, subscriptionNotice } from '@/lib/subscriptionNotice';
 
-const NOTIFICATION_KEY = 'last_expiration_notification_date';
+const NOTIFICATION_KEY = 'last_expiration_notice';
 
+/**
+ * Aviso na tela do fim do teste grátis / da assinatura, uma vez por faixa
+ * (30, 7 e 3 dias, amanhã, hoje, vencida). Antes só aparecia em dias exatos
+ * e usava a data do teste grátis antes da assinatura.
+ */
 export function useExpirationNotifications() {
   const { profile } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!profile) {return;}
+    const notice = subscriptionNotice(profile);
+    if (!notice) {return;}
 
-    let expiresAt: Date | null = null;
+    const key = noticeKey(notice);
+    if (safeStorage.getItem(NOTIFICATION_KEY) === key) {return;}
 
-    if (profile.trial_expires_at) {
-      expiresAt = parseISO(profile.trial_expires_at);
-    } else if (profile.subscription_expires_at) {
-      expiresAt = parseISO(profile.subscription_expires_at);
-    }
-
-    if (!expiresAt) {return;}
-
-    const today = new Date();
-    const daysRemaining = differenceInDays(expiresAt, today);
-
-    // Notification triggers: 30, 5, 2, 1, 0 days remaining
-    const triggers = [30, 5, 2, 1, 0];
-
-    if (triggers.includes(daysRemaining)) {
-      const lastNotificationDate = safeStorage.getItem(NOTIFICATION_KEY);
-      
-      // Check if we already notified today
-      if (lastNotificationDate && isSameDay(parseISO(lastNotificationDate), today)) {
-        return;
-      }
-
-      // Determine message based on days remaining
-      let title = '';
-      let description = '';
-      let variant: 'default' | 'destructive' = 'default';
-
-      if (daysRemaining === 0) {
-        title = 'Assinatura Expirando Hoje!';
-        description = 'Sua assinatura expira hoje. Renove para continuar acessando todos os recursos.';
-        variant = 'destructive';
-      } else if (daysRemaining === 1) {
-        title = 'Assinatura Expira Amanhã';
-        description = 'Falta apenas 1 dia para sua assinatura expirar.';
-        variant = 'destructive';
-      } else {
-        title = 'Aviso de Expiração';
-        description = `Sua assinatura expira em ${daysRemaining} dias.`;
-        variant = daysRemaining <= 5 ? 'destructive' : 'default';
-      }
-
-      toast({
-        title,
-        description,
-        variant,
-        duration: 10000, // Show for 10 seconds
-      });
-
-      // Save notification date
-      safeStorage.setItem(NOTIFICATION_KEY, today.toISOString());
-    }
-
+    toast({
+      title: notice.title,
+      description: notice.message,
+      variant: notice.band === 'expired' ? 'destructive' : 'default',
+      duration: 10000,
+    });
+    safeStorage.setItem(NOTIFICATION_KEY, key);
   }, [profile, toast]);
 }
