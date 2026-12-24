@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Bell, X, AlertCircle, Info, BellRing, Trash2 } from 'lucide-react';
+import { Bell, X, AlertCircle, Info, BellRing, BellOff, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -15,7 +15,14 @@ import { formatNotificationTime } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { useToast } from '@/hooks/use-toast';
-import { cleanupPushNotifications, getPushNotificationResourceStats } from '@/lib/pushNotifications';
+import { cleanupPushNotifications, getPushNotificationResourceStats, pushUnavailableReason, type PushUnavailableReason } from '@/lib/pushNotifications';
+
+/** Manual da marca: dizer o que aconteceu e o próximo passo (em vez de esconder a opção). */
+const PUSH_UNAVAILABLE_TEXT: Record<PushUnavailableReason, { title: string; hint: string }> = {
+  insecure: { title: 'Notificações indisponíveis neste endereço', hint: 'Elas só funcionam pelo endereço seguro do app (https).' },
+  'ios-not-installed': { title: 'Notificações no iPhone', hint: 'Adicione o PlaniFlow à tela de início pelo Safari para receber notificações.' },
+  unsupported: { title: 'Notificações indisponíveis', hint: 'Este navegador não oferece notificações. Tente pelo Chrome ou pelo app instalado.' },
+};
 
 export function NotificationBell() {
   const { 
@@ -171,9 +178,9 @@ export function NotificationBell() {
               <BellRing className="h-4 w-4 text-primary" />
               <div className="flex flex-col flex-1">
                 <Label htmlFor="push-notifications" className="cursor-pointer space-y-0.5">
-                  <span className="text-sm font-medium block">Push Notifications</span>
+                  <span className="text-sm font-medium block">Notificações no aparelho</span>
                   <span className="text-xs text-muted-foreground font-normal block">
-                    Receba alertas mesmo offline
+                    Receba avisos mesmo com o app fechado
                   </span>
                 </Label>
               </div>
@@ -187,6 +194,18 @@ export function NotificationBell() {
             />
           </div>
         )}
+        {!isPushSupported && (() => {
+          const msg = PUSH_UNAVAILABLE_TEXT[pushUnavailableReason()];
+          return (
+            <div className="flex items-start gap-2 p-4 border-b bg-muted/30" data-testid="push-unavailable">
+              <BellOff className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" aria-hidden="true" />
+              <div className="flex flex-col">
+                <span className="text-sm font-medium">{msg.title}</span>
+                <span className="text-xs text-muted-foreground">{msg.hint}</span>
+              </div>
+            </div>
+          );
+        })()}
 
         {notifications.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-center">
