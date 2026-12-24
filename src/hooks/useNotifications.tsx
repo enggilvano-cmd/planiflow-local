@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { logger } from '@/lib/logger';
 import { safeStorage } from '@/lib/safeStorage';
 import type { Notification, NotificationSettings } from '@/lib/notifications';
-import { differenceInDays, parseISO } from 'date-fns';
+import { noticeKey, subscriptionNotice } from '@/lib/subscriptionNotice';
 import {
   getDueDateReminders,
   getOverdueBillAlerts,
@@ -148,55 +148,19 @@ export function useNotifications() {
         newNotifications.push(...alerts);
       }
 
-      // Check for subscription expiration
-      if (profile) {
-        let expiresAt: Date | null = null;
-
-        if (profile.role === 'trial' && profile.trial_expires_at) {
-          expiresAt = parseISO(profile.trial_expires_at);
-        } else if (profile.role === 'subscriber' && profile.subscription_expires_at) {
-          expiresAt = parseISO(profile.subscription_expires_at);
-        }
-
-        if (expiresAt) {
-          const today = new Date();
-          const daysRemaining = differenceInDays(expiresAt, today);
-          const triggers = [30, 5, 2, 1, 0];
-
-          if (triggers.includes(daysRemaining) || daysRemaining < 0) {
-            let title = '';
-            let message = '';
-            let type: 'alert' | 'reminder' = 'reminder';
-
-            if (daysRemaining < 0) {
-              title = 'Assinatura Expirada';
-              message = 'Sua assinatura expirou. Renove para continuar acessando todos os recursos.';
-              type = 'alert';
-            } else if (daysRemaining === 0) {
-              title = 'Assinatura Expirando Hoje!';
-              message = 'Sua assinatura expira hoje. Renove para continuar acessando todos os recursos.';
-              type = 'alert';
-            } else if (daysRemaining === 1) {
-              title = 'Assinatura Expira Amanhã';
-              message = 'Falta apenas 1 dia para sua assinatura expirar.';
-              type = 'alert';
-            } else {
-              title = 'Aviso de Expiração';
-              message = `Sua assinatura expira em ${daysRemaining} dias.`;
-              type = daysRemaining <= 5 ? 'alert' : 'reminder';
-            }
-
-            newNotifications.push({
-              id: `expiration_${daysRemaining}_${toLocalDateString(today)}`,
-              title,
-              message,
-              type,
-              date: today,
-              read: false,
-              actionType: 'account_low', // Reusing existing type or add new one if needed
-            });
-          }
-        }
+      // Fim do teste grátis / da assinatura: um aviso por faixa (30, 7 e 3 dias,
+      // amanhã, hoje, vencida). Antes só aparecia em dias exatos (30, 5, 2, 1, 0).
+      const notice = subscriptionNotice(profile);
+      if (notice) {
+        newNotifications.push({
+          id: `expiration_${noticeKey(notice)}`,
+          title: notice.title,
+          message: notice.message,
+          type: notice.severity,
+          date: new Date(),
+          read: false,
+          actionType: 'account_low', // Reusing existing type or add new one if needed
+        });
       }
 
       // Update notifications

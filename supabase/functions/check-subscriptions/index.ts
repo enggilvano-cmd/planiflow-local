@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.38.4'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import webpush from 'https://esm.sh/web-push@3.6.6'
 import { requireCronSecret } from '../_shared/cron-auth.ts'
 
@@ -44,56 +44,57 @@ Deno.serve(async (req) => {
       vapidPrivateKey
     )
 
-    // Get all profiles
-    const { data: profiles, error: profilesError } = await supabaseClient
-      .from('profiles')
-      .select('user_id, role, trial_expires_at, subscription_expires_at')
+    // O tipo de usuário fica em user_roles. Antes a consulta pedia profiles.role,
+    // coluna que não existe: a função falhava e ninguém era avisado.
+    const { data: roles, error: rolesError } = await supabaseClient
+      .from('user_roles')
+      .select('user_id, role')
       .in('role', ['trial', 'subscriber'])
+    if (rolesError) throw rolesError
+    const roleByUser = new Map((roles ?? []).map((r: { user_id: string; role: string }) => [r.user_id, r.role]))
+    const userIds = [...roleByUser.keys()]
 
+    const { data: profiles, error: profilesError } = userIds.length === 0
+      ? { data: [], error: null }
+      : await supabaseClient
+          .from('profiles')
+          .select('user_id, is_active, trial_expires_at, subscription_expires_at')
+          .in('user_id', userIds)
     if (profilesError) throw profilesError
 
+    // Dias pelo calendário de Brasília (como no app)
+    const dayKey = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
+    const todayKey = dayKey(new Date())
+
     const notificationsToSend = []
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    for (const profile of profiles ?? []) {
+      const isTrial = roleByUser.get(profile.user_id) === 'trial'
+      const iso = isTrial ? profile.trial_expires_at : profile.subscription_expires_at
+      if (!iso) continue
+      const expKey = dayKey(new Date(iso))
+      const diffDays = Math.round((Date.parse(expKey) - Date.parse(todayKey)) / 86400000)
 
-    for (const profile of profiles) {
-      let expiresAt = null
-      if (profile.role === 'trial' && profile.trial_expires_at) {
-        expiresAt = new Date(profile.trial_expires_at)
-      } else if (profile.role === 'subscriber' && profile.subscription_expires_at) {
-        expiresAt = new Date(profile.subscription_expires_at)
+      // Roda todo dia: avisa ao ENTRAR em cada faixa (30, 7 e 3 dias, amanhã,
+      // hoje) e no dia seguinte ao vencimento (a conta já pode estar desativada)
+      if (![30, 7, 3, 1, 0, -1].includes(diffDays)) continue
+      if (!profile.is_active && diffDays !== -1) continue
+
+      const what = isTrial ? 'Seu teste grátis' : 'Sua assinatura'
+      const ends = isTrial ? 'termina' : 'vence'
+      const [, mm, dd] = expKey.split('-')
+      let title: string
+      let body: string
+      if (diffDays === -1) {
+        title = `${what} ${isTrial ? 'terminou' : 'venceu'}`
+        body = isTrial ? 'Assine para voltar a usar todos os recursos.' : 'Renove para voltar a usar todos os recursos.'
+      } else {
+        title = diffDays === 0 ? `${what} ${ends} hoje`
+          : diffDays === 1 ? `${what} ${ends} amanhã`
+          : `${what} ${ends} em ${diffDays} dias`
+        body = `${isTrial ? 'Termina' : 'Vence'} em ${dd}/${mm}. ${isTrial ? 'Assine para continuar usando o PlaniFlow.' : 'Renove para continuar usando o PlaniFlow sem interrupção.'}`
       }
 
-      if (!expiresAt) continue
-
-      expiresAt.setHours(0, 0, 0, 0)
-      
-      // Calculate difference in days
-      const diffTime = expiresAt.getTime() - today.getTime()
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-
-      // Check if matches 30, 5, 2, 1, 0
-      if ([30, 5, 2, 1, 0].includes(diffDays)) {
-        let title = ''
-        let body = ''
-
-        if (diffDays === 0) {
-          title = 'Assinatura Expirando Hoje!'
-          body = 'Sua assinatura expira hoje. Renove para continuar acessando todos os recursos.'
-        } else if (diffDays === 1) {
-          title = 'Assinatura Expira Amanhã'
-          body = 'Falta apenas 1 dia para sua assinatura expirar.'
-        } else {
-          title = 'Aviso de Expiração'
-          body = `Sua assinatura expira em ${diffDays} dias.`
-        }
-
-        notificationsToSend.push({
-          userId: profile.user_id,
-          title,
-          body
-        })
-      }
+      notificationsToSend.push({ userId: profile.user_id, title, body })
     }
 
     logger.info(`Found ${notificationsToSend.length} users to notify`)
@@ -124,7 +125,7 @@ Deno.serve(async (req) => {
             JSON.stringify({
               title: notification.title,
               body: notification.body,
-              icon: '/icon-192.png',
+              icon: '/pwa-icon-192.png',
               badge: '/badge-96.png',
               url: '/profile' // Action URL
             })
