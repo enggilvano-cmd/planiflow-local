@@ -280,14 +280,19 @@
     background-color: rgb(255 255 255 / 0.12);
     color: #fff;
   }
+  /* Mesma combinação da faixa do celular no escuro: principal azul claro com
+     texto escuro (5,0:1 no azul-noite); seta da Receita em verde claro (5,9:1) */
   .topbar-actions.topbar-actions button[data-topbar-primary] {
-    background-color: #fff;
-    color: hsl(var(--brand-night));
-    border-color: #fff;
+    background-color: #6DB5EA;
+    color: #0B1F33;
+    border-color: #6DB5EA;
   }
   .topbar-actions.topbar-actions button[data-topbar-primary]:hover {
-    background-color: rgb(255 255 255 / 0.9);
-    color: hsl(var(--brand-night));
+    background-color: rgb(109 181 234 / 0.9);
+    color: #0B1F33;
+  }
+  .topbar-actions.topbar-actions button svg.text-success {
+    color: #6FCF97;
   }
   .topbar-actions.topbar-actions button svg {
     color: inherit;

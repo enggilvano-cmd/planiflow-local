@@ -38,7 +38,10 @@ export function DashboardHeader({
         className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
         aria-label="Despesa"
       >
-        <TrendingDown className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+        {/* Seta vermelha num círculo branco: vermelho direto no azul some (1,05:1); no branco, 5,6:1 */}
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white" aria-hidden="true">
+          <TrendingDown className="h-3.5 w-3.5" style={{ color: '#C62828' }} />
+        </span>
         <span className="hidden md:inline">Despesa</span>
       </Button>
       <Button
