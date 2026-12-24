@@ -92,8 +92,10 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
       {/* Mesmo acabamento dos cards (.financial-card): fundo, borda, cantos e sombra */}
       <SidebarContent 
         className={cn(
-          "rounded-2xl border border-border/60 shadow-[var(--shadow-card)] overflow-hidden",
-          isCollapsed && !isMobile ? "m-2" : "m-3"
+          "overflow-hidden",
+          isMobile
+            ? "m-0" // celular: a própria gaveta é o card (sem moldura em volta)
+            : cn("rounded-2xl border border-border/60 shadow-[var(--shadow-card)]", isCollapsed ? "m-2" : "m-3")
         )}
         style={{ background: 'var(--gradient-card)' }}
       >
