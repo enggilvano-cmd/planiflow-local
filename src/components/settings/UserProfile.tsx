@@ -12,6 +12,8 @@ import { User, Shield, Key, Activity, ShieldCheck, ShieldOff } from 'lucide-reac
 import { TwoFactorSetup } from "@/components/TwoFactorSetup";
 import { AvatarUpload } from "@/components/settings/AvatarUpload";
 import { logger } from '@/lib/logger';
+import { useOfflineAuth } from '@/hooks/useOfflineAuth';
+import { useSafeSignOut } from '@/components/auth/useSafeSignOut';
 import { resetEmailErrorMessage } from '@/lib/auth/passwordRecovery';
 import {
   AlertDialog,
@@ -32,7 +34,11 @@ interface AuditLog {
 }
 
 export function UserProfile() {
-  const { user, profile, signOut, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
+  // Mesma saída do menu do topo: avisa sobre alterações offline ainda não
+  // enviadas e limpa o banco local e os caches do aparelho
+  const { signOut } = useOfflineAuth();
+  const { requestSignOut, signOutDialog } = useSafeSignOut(signOut);
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [recentActivities, setRecentActivities] = useState<AuditLog[]>([]);
@@ -238,6 +244,7 @@ export function UserProfile() {
 
   return (
     <div className="space-y-4 sm:space-y-6 pb-6">
+      {signOutDialog}
       {/* Responsive Grid Layout */}
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
         {/* Main Content Area - Full width on mobile, 2/3 on desktop */}
@@ -483,22 +490,22 @@ export function UserProfile() {
             </CardContent>
           </Card>
 
-          {/* Danger Zone Card */}
-          <Card className="financial-card border-destructive/50">
+          {/* Sessão: sair deste aparelho */}
+          <Card className="financial-card">
             <CardHeader className="space-y-1">
-              <CardTitle className="flex items-center gap-2 text-lg sm:text-xl text-destructive">
+              <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                 <Shield className="h-4 w-4 sm:h-5 sm:w-5" />
-                Zona de Perigo
+                Sessão
               </CardTitle>
               <CardDescription className="text-xs sm:text-sm">
-                Ações irreversíveis da conta
+                Encerrar o acesso neste aparelho
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button 
-                variant="destructive" 
+              <Button
+                variant="outline"
                 className="w-full text-sm"
-                onClick={signOut}
+                onClick={() => void requestSignOut()}
               >
                 Sair da Conta
               </Button>
