@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { format, isPast } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Badge } from "@/components/ui/badge";
+import { ATTENTION_BADGE, FORECAST_BADGE } from "@/lib/forecast";
 import { useSettings } from "@/context/SettingsContext";
 import { logger } from "@/lib/logger";
 import { toLocalDateString } from '@/lib/dateUtils';
@@ -168,19 +169,21 @@ export function CreditCardBillCard({
           <span className="truncate" title={account.name}>{account.name}</span>
         </CardTitle>
         <div className="flex gap-2 flex-shrink-0">
-          <Badge variant={isClosed ? 'secondary' : 'outline'}>
-            {isClosed ? "Fechada" : "Aberta"}
-          </Badge>
-          {/* Badge de Pago/Pendente/Vencida baseado no fechamento + pagamentos */}
+          {/* Aberta = prevista (dourado); fechada a pagar = atenção; vencida = vermelho */}
+          {isClosed ? (
+            <Badge variant="secondary">Fechada</Badge>
+          ) : (
+            <Badge className={FORECAST_BADGE}>Aberta</Badge>
+          )}
           {isOverdue ? (
             <Badge variant="destructive" className="animate-pulse">
               VENCIDA
             </Badge>
-          ) : (
-            <Badge variant={isPaid ? 'default' : 'destructive'}>
-              {isPaid ? "Paga" : "Pendente"}
-            </Badge>
-          )}
+          ) : isPaid ? (
+            <Badge variant="default">Paga</Badge>
+          ) : isClosed ? (
+            <Badge className={ATTENTION_BADGE}>Pendente</Badge>
+          ) : null}
         </div>
       </CardHeader>
       

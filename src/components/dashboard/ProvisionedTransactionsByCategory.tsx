@@ -134,6 +134,18 @@ export function ProvisionedTransactionsByCategory({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        {categoryTotals.length > 0 && (
+          <div className="flex items-center gap-4 text-xs text-muted-foreground" aria-hidden="true">
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`w-3 h-3 rounded-full ${isIncome ? 'bg-success' : 'bg-destructive'}`} />
+              Realizado
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full bg-forecast/50 border border-warning dark:bg-forecast/85 dark:border-forecast" />
+              Previsto
+            </span>
+          </div>
+        )}
         {categoryTotals.length > 0 ? (
           <div className="space-y-3">
             {categoryTotals.map((category) => {
@@ -164,7 +176,8 @@ export function ProvisionedTransactionsByCategory({
                       </span>
                     </div>
                   </div>
-                  <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                  {/* Fundo dourado com contorno = previsto; preenchimento = realizado (manual da marca) */}
+                  <div className="w-full h-2 bg-forecast/50 border border-warning dark:bg-forecast/85 dark:border-forecast rounded-full overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         isOverBudget 
