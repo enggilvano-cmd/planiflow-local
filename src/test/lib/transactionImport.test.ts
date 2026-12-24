@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildTransactionTemplateRows,
   filterPreview,
+  HEADERS,
   missingRequiredHeaders,
   parseDate,
   parseInvoiceMonth,
@@ -96,6 +97,13 @@ describe('leitura de colunas e campos', () => {
   it('pick ignora acentos, caixa e pontuação no cabeçalho', () => {
     expect(pick({ 'MES-FATURA': '2026-04' }, ['Mês Fatura'])).toBe('2026-04');
     expect(pick({ 'Valor (R$)': 10 }, ['Valor', 'Valor (R$)'])).toBe(10);
+  });
+
+  it('aceita as colunas com o nome antigo (Transação) e o novo (Lançamento)', () => {
+    expect(pick({ 'Data da Transação': '01/12/2026' }, HEADERS.date)).toBe('01/12/2026');
+    expect(pick({ 'Data do Lançamento': '02/12/2026' }, HEADERS.date)).toBe('02/12/2026');
+    expect(pick({ 'Descrição do Lançamento': 'Mercado' }, HEADERS.description)).toBe('Mercado');
+    expect(pick({ 'Categoria da Transação': 'Casa' }, HEADERS.category)).toBe('Casa');
   });
 
   it('tipos e status', () => {

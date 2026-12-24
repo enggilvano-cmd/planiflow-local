@@ -173,11 +173,11 @@ const addTransactionBaseSchema = z.object({
     }, { message: "Data inválida" }),
   
   type: z
-    .string({ error: (iss) => (iss.input === undefined ? "Selecione o tipo da transação" : undefined) })
-    .min(1, { message: "Selecione o tipo da transação" })
+    .string({ error: (iss) => (iss.input === undefined ? "Selecione o tipo do lançamento" : undefined) })
+    .min(1, { message: "Selecione o tipo do lançamento" })
     .refine(
       (val) => ["income", "expense", "transfer"].includes(val),
-      { message: "Tipo de transação inválido" }
+      { message: "Tipo de lançamento inválido" }
     ),
   
   category_id: z
@@ -237,7 +237,7 @@ export type AddTransactionFormData = z.infer<typeof addTransactionSchema>;
 // Schema para EditTransactionModal
 // Versão objeto (sem refinamento): permite .partial() nas edições parciais
 export const editTransactionBaseSchema = addTransactionBaseSchema.extend({
-  id: z.string().uuid({ message: "ID da transação inválido" }),
+  id: z.string().uuid({ message: "ID do lançamento inválido" }),
 });
 
 export const editTransactionSchema = editTransactionBaseSchema.superRefine((data, ctx) => {
@@ -338,7 +338,7 @@ export const markAsPaidSchema = z.object({
     .uuid({ message: "Conta inválida" })
     .min(1, { message: "Selecione uma conta" }),
   
-  transactionId: z.string().uuid({ message: "ID da transação inválido" }),
+  transactionId: z.string().uuid({ message: "ID do lançamento inválido" }),
 });
 
 export type MarkAsPaidFormData = z.infer<typeof markAsPaidSchema>;

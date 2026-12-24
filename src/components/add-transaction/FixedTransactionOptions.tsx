@@ -18,7 +18,7 @@ export function FixedTransactionOptions({
     <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
       <div className="flex items-center justify-between gap-4">
         <Label htmlFor="fixed" className="text-headline cursor-pointer">
-          Transação Fixa
+          Lançamento Fixo
         </Label>
         <Switch
           id="fixed"
@@ -32,8 +32,8 @@ export function FixedTransactionOptions({
       {isFixed && (
         <div className="space-y-2 pt-2 animate-fade-in">
           <p className="text-body text-muted-foreground">
-            Esta transação será criada automaticamente todo dia {parseInt(date.split('-')[2])} de cada mês, 
-            do mês atual até dezembro do ano seguinte. A primeira transação usará o status selecionado, 
+            Este lançamento será criado automaticamente todo dia {parseInt(date.split('-')[2])} de cada mês, 
+            do mês atual até dezembro do ano seguinte. O primeiro lançamento usará o status selecionado, 
             e todas as demais serão criadas como "Pendente".
           </p>
         </div>

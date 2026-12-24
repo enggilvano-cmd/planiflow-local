@@ -121,7 +121,7 @@ export function ImportTransactionsModal({
     const totalChunks = Math.ceil(rawData.length / CHUNK_SIZE);
 
     for (let i = 0; i < rawData.length; i += CHUNK_SIZE) {
-      setProcessingStatus(`Processando ${i + 1}-${Math.min(i + CHUNK_SIZE, rawData.length)} de ${rawData.length} transações...`);
+      setProcessingStatus(`Processando ${i + 1}-${Math.min(i + CHUNK_SIZE, rawData.length)} de ${rawData.length} lançamentos...`);
       setProcessingProgress(((Math.floor(i / CHUNK_SIZE) + 1) / totalChunks) * 100);
       results.push(...rawData.slice(i, i + CHUNK_SIZE).map((row) => validateTransactionRow(row as Record<string, unknown>, ctx)));
       await new Promise((resolve) => { setTimeout(resolve, 0); });
@@ -188,7 +188,7 @@ export function ImportTransactionsModal({
     onImportTransactions(toAdd, toReplaceIds);
     toast({
       title: 'Sucesso',
-      description: `${toAdd.length} transação(ões) importada(s) com sucesso`,
+      description: `${toAdd.length} lançamento(s) importado(s) com sucesso`,
     });
     resetState();
     onOpenChange(false);
@@ -223,7 +223,7 @@ export function ImportTransactionsModal({
       ws['!cols'] = TX_TEMPLATE_COLUMN_WIDTHS;
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Modelo");
-      XLSX.writeFile(wb, 'modelo-importacao-transacoes.xlsx');
+      XLSX.writeFile(wb, 'modelo-importacao-lancamentos.xlsx');
       toast({
         title: 'Sucesso',
         description: 'Modelo de exemplo baixado com sucesso',
@@ -251,10 +251,10 @@ export function ImportTransactionsModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5" />
-            Importar Transações
+            Importar Lançamentos
           </DialogTitle>
           <DialogDescription>
-            Importe transações em lote a partir de um arquivo Excel
+            Importe lançamentos em lote a partir de um arquivo Excel
           </DialogDescription>
         </DialogHeader>
 
@@ -297,8 +297,8 @@ export function ImportTransactionsModal({
                       <p><strong>Formato esperado:</strong> O arquivo deve ter as colunas:</p>
                       <ul className="list-disc list-inside text-sm space-y-1">
                         <li><strong>Data:</strong> dd/MM/yyyy (ex: 15/03/2024)</li>
-                        <li><strong>Descrição:</strong> Descrição da transação</li>
-                        <li><strong>Categoria:</strong> Categoria da transação</li>
+                        <li><strong>Descrição:</strong> Descrição do lançamento</li>
+                        <li><strong>Categoria:</strong> Categoria do lançamento</li>
                         <li><strong>Tipo:</strong> Receita, Despesa ou Transferência</li>
                         <li><strong>Conta:</strong> Nome da conta (deve existir no sistema)</li>
                         <li><strong>Valor:</strong> Valor numérico positivo</li>
@@ -328,7 +328,7 @@ export function ImportTransactionsModal({
               <AlertDescription className="text-amber-900 dark:text-amber-200">
                 <div className="space-y-2">
                   <p className="font-semibold text-base">
-                    Duplicatas Encontradas: {summary.duplicates} transações
+                    Duplicatas Encontradas: {summary.duplicates} lançamentos
                   </p>
                   <p className="text-sm">
                     Para cada item duplicado, escolha uma ação clicando no menu ao lado: <strong>Pular</strong> (ignorar), <strong>Adicionar</strong> (criar novo) ou <strong>Substituir</strong> (sobrescrever existente).
@@ -342,7 +342,7 @@ export function ImportTransactionsModal({
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <CardTitle>Prévia das Transações ({filteredData.length} de {importedData.length})</CardTitle>
+                  <CardTitle>Prévia dos Lançamentos ({filteredData.length} de {importedData.length})</CardTitle>
                   <div className="flex gap-2">
                     {FILTERS.map((f) => (
                       <Button
@@ -406,7 +406,7 @@ export function ImportTransactionsModal({
             onClick={handleImport}
             disabled={transactionsToImportCount === 0 || isProcessing}
           >
-            Importar {transactionsToImportCount} transação{transactionsToImportCount !== 1 ? 'ões' : ''}
+            Importar {transactionsToImportCount} lançamento{transactionsToImportCount !== 1 ? 's' : ''}
           </Button>
         </div>
       </DialogContent>

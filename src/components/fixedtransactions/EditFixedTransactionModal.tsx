@@ -169,12 +169,12 @@ export function EditFixedTransactionModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle className="text-headline">Editar Transação Fixa</DialogTitle>
+          <DialogTitle className="text-headline">Editar Lançamento Fixo</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <div className="text-body font-medium">
-              Transação Fixa
+              Lançamento Fixo
             </div>
           </div>
 

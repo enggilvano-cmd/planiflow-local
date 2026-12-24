@@ -43,9 +43,9 @@ describe('parseBackup', () => {
     ['{ruim', 'Arquivo JSON inválido'],
     ['[1,2]', 'Estrutura de dados inválida'],
     [JSON.stringify({ accounts: {} }), 'Formato de contas inválido'],
-    [JSON.stringify({ transactions: 'x' }), 'Formato de transações inválido'],
-    [JSON.stringify({ accounts: [], categories: [], transactions: [] }), 'não tem contas, categorias nem transações'],
-    [JSON.stringify({ ...valid, transactions: [{ id: 't', description: 'Órfã', account_id: 'zz' }] }), 'a transação "Órfã" aponta para uma conta'],
+    [JSON.stringify({ transactions: 'x' }), 'Formato de lançamentos inválido'],
+    [JSON.stringify({ accounts: [], categories: [], transactions: [] }), 'não tem contas, categorias nem lançamentos'],
+    [JSON.stringify({ ...valid, transactions: [{ id: 't', description: 'Órfã', account_id: 'zz' }] }), 'o lançamento "Órfã" aponta para uma conta'],
   ])('recusa %#', (text, msg) => {
     expect(() => parseBackup(text)).toThrow(msg);
   });

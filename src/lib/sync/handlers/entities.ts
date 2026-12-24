@@ -100,7 +100,7 @@ export const syncClearAllData: SyncHandler = async ({ userId }) => {
       supabase.from('transactions').delete().eq('user_id', userId),
       'Clear transactions timed out after 30s'
     ),
-    'Limpar transações'
+    'Limpar lançamentos'
   );
   assertDbOk(
     await timed(supabase.from('accounts').delete().eq('user_id', userId), 'Clear accounts timed out after 30s'),

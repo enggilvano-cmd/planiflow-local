@@ -73,8 +73,11 @@ describe('validateFixedRow', () => {
     });
   });
 
-  it('lê provisão "Sim"', () => {
+  it('lê provisão "Sim" na coluna antiga (Provisão) e na nova (Valor previsto)', () => {
     expect(validateFixedRow(row({ 'Provisão': 'sim' }), ctx).isProvision).toBe(true);
+    const nova = row({ 'Valor previsto': 'Sim' });
+    delete (nova as Record<string, unknown>)['Provisão'];
+    expect(validateFixedRow(nova, ctx).isProvision).toBe(true);
   });
 
   it('acumula os erros de validação', () => {
@@ -147,7 +150,7 @@ describe('buildTemplateRows', () => {
   it('usa o nome da primeira conta e as colunas esperadas', () => {
     const rows = buildTemplateRows('Nubank');
     expect(rows).toHaveLength(3);
-    expect(Object.keys(rows[0])).toEqual(['Descrição', 'Valor', 'Tipo', 'Conta', 'Categoria', 'Dia do Mês', 'Meses Gerados', 'Provisão']);
+    expect(Object.keys(rows[0])).toEqual(['Descrição', 'Valor', 'Tipo', 'Conta', 'Categoria', 'Dia do Mês', 'Meses Gerados', 'Valor previsto']);
     expect(rows.every((r) => r.Conta === 'Nubank')).toBe(true);
   });
   it('modelo baixado é aceito pela própria validação', () => {

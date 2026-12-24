@@ -176,7 +176,7 @@ export function useTransactionMutations() {
             
             friendlyMessage += `Disponível: R$ ${available} | Limite: R$ ${limit} | Usado: R$ ${used} | Solicitado: R$ ${requested}`;
           } else {
-            friendlyMessage += 'Reduza o valor da transação, aumente o limite do cartão ou faça um pagamento.';
+            friendlyMessage += 'Reduza o valor do lançamento, aumente o limite do cartão ou faça um pagamento.';
           }
           
           toast({
@@ -187,7 +187,7 @@ export function useTransactionMutations() {
           throw error; // Trigger rollback
         }
         // Mensagem real do servidor (ex.: período fechado), não o genérico "non-2xx"
-        throw new Error(await edgeFunctionErrorMessage(error, 'Falha ao salvar a transação'));
+        throw new Error(await edgeFunctionErrorMessage(error, 'Falha ao salvar o lançamento'));
       }
 
 
@@ -451,7 +451,7 @@ export function useTransactionMutations() {
 
       if (error) {
         const errorMessage = getErrorMessage(error);
-        throw new Error(errorMessage || 'Erro ao excluir transação');
+        throw new Error(errorMessage || 'Erro ao excluir lançamento');
       }
 
       const record = rpcData && Array.isArray(rpcData)
@@ -459,12 +459,14 @@ export function useTransactionMutations() {
         : null;
 
       if (!record || record.success === false) {
-        const errorMsg = record?.error_message || 'Transação não encontrada ou já foi excluída';
-        
-        // Não encontrada = já excluída (a RPC busca por id + usuário).
+        const serverMsg = record?.error_message;
+        const notFound = !serverMsg || serverMsg === 'Transaction not found' || /não encontrad[oa]/i.test(serverMsg);
+        const errorMsg = record?.error_message || 'Lançamento não encontrado ou já excluído';
+
+        // Não encontrado = já excluído (a RPC busca por id + usuário).
         // NÃO apagar direto na tabela: isso removeria o lançamento sem ajustar
         // o saldo da conta (o saldo só é mantido pelas funções atômicas).
-        if (errorMsg === 'Transaction not found' || errorMsg.includes('não encontrada')) {
+        if (notFound) {
           logger.warn(`[Delete] Transaction ${transactionId} not found via RPC — tratada como já excluída.`);
         } else {
           throw new Error(errorMsg);
@@ -498,7 +500,7 @@ export function useTransactionMutations() {
 
       toast({
         title: 'Sucesso',
-        description: `${deletedCount} transação(ões) excluída(s)`,
+        description: `${deletedCount} lançamento(s) excluído(s)`,
       });
     } catch (error: unknown) {
       // Rollback

@@ -106,7 +106,7 @@ export const FixedTransactionList = memo(({
                 <span className="font-medium truncate">{transaction.description}</span>
                 {transaction.is_provision && (
                   <Badge variant="secondary" className="text-xs bg-muted text-muted-foreground hover:bg-muted/80">
-                    Provisão
+                    Previsto
                   </Badge>
                 )}
               </div>

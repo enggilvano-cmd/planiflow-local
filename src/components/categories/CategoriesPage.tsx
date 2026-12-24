@@ -249,7 +249,7 @@ export function CategoriesPage({
         if (transactions && transactions.length > 0) {
           toast({
             title: "Erro",
-            description: "Não é possível excluir uma categoria que está sendo usada em transações",
+            description: "Não é possível excluir uma categoria que está sendo usada em lançamentos",
             variant: "destructive"
           });
           return null;

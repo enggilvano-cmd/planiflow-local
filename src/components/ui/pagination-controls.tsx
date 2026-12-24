@@ -154,7 +154,7 @@ export function PaginationControls({
         
         <div className="flex items-center gap-1">
           <span className="text-sm text-muted-foreground">
-            {isShowingAll ? "Todas as transações" : `Página ${currentPage + 1} de ${Math.max(pageCount, 1)}`}
+            {isShowingAll ? "Todos os lançamentos" : `Página ${currentPage + 1} de ${Math.max(pageCount, 1)}`}
           </span>
         </div>
 

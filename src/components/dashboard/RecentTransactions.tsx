@@ -47,13 +47,13 @@ export function RecentTransactions({
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center gap-2">
           <TrendingUp className="h-4 w-4" />
-          Transações Recentes
+          Lançamentos Recentes
         </CardTitle>
       </CardHeader>
       <CardContent className="p-3 pt-0">
         {sortedTransactions.length === 0 ? (
           <div className="text-center py-3 text-muted-foreground">
-            <p className="text-xs">Nenhuma transação encontrada</p>
+            <p className="text-xs">Nenhum lançamento encontrado</p>
             <Button
               variant="outline"
               size="sm"
@@ -112,7 +112,7 @@ export function RecentTransactions({
             </div>
             {sortedTransactions.length > maxItems && (
               <p className="text-xs text-muted-foreground mt-2 text-center opacity-70">
-                +{sortedTransactions.length - maxItems} transações
+                +{sortedTransactions.length - maxItems} lançamentos
               </p>
             )}
           </>

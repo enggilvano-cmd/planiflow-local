@@ -173,7 +173,7 @@ export function FixedTransactionsPage({
     if (isProvision !== "all") {
       chips.push({
         id: "provision",
-        label: isProvision === "true" ? "Apenas Provisões" : "Sem Provisões",
+        label: isProvision === "true" ? "Apenas valores previstos" : "Sem valores previstos",
         value: isProvision,
         onRemove: () => setIsProvision("all"),
       });
@@ -243,18 +243,18 @@ export function FixedTransactionsPage({
     try {
       const outcome = await createFixedSeries(user.id, transaction, isOnline);
       if (outcome.mode === 'offline') {
-        toast({ title: "Transação salva offline", description: "Será sincronizada quando houver conexão." });
+        toast({ title: "Lançamento salvo offline", description: "Será sincronizado quando houver conexão." });
       } else {
         toast({
-          title: "Transação fixa adicionada",
-          description: `${outcome.createdCount - 1} transações foram geradas com sucesso`,
+          title: "Lançamento fixo adicionado",
+          description: `${outcome.createdCount - 1} lançamentos foram gerados com sucesso`,
         });
       }
       await refreshAfterWrite(outcome.mode === 'online');
       setAddModalOpen(false);
     } catch (error) {
       logger.error("Error adding fixed transaction:", error);
-      toast({ title: "Erro ao adicionar transação", description: createErrorMessage(error), variant: "destructive" });
+      toast({ title: "Erro ao adicionar lançamento", description: createErrorMessage(error), variant: "destructive" });
     }
   };
 
@@ -281,14 +281,14 @@ export function FixedTransactionsPage({
     await offlineDatabase.saveTransactions([{ ...original, ...updates } as unknown as TransactionRecord]);
     void loadFixedTransactions();
     notifyFixedTransactionsChange();
-    toast({ title: "Salvando...", description: "Atualizando transação em segundo plano." });
+    toast({ title: "Salvando...", description: "Atualizando lançamento em segundo plano." });
 
     try {
       const outcome = await editFixedSeries(user.id, transaction.id, toSeriesUpdates(updates), isOnline);
       if (outcome.mode === 'online') {
         toast({
-          title: "Transações atualizadas",
-          description: "A transação fixa e todas as ocorrências pendentes foram atualizadas. As concluídas foram preservadas.",
+          title: "Lançamentos atualizados",
+          description: "O lançamento fixo e todas as ocorrências pendentes foram atualizados. As concluídas foram preservadas.",
         });
         await refreshAfterWrite(true);
       }
@@ -318,17 +318,17 @@ export function FixedTransactionsPage({
         toast({ title: "Removido offline", description: "Sincronizará quando online." });
       } else {
         toast({
-          title: "Transação removida",
+          title: "Lançamento removido",
           description: outcome.keptCompleted
-            ? "A transação fixa foi removida. As ocorrências já concluídas foram preservadas."
-            : "A transação e suas ocorrências pendentes foram removidas.",
+            ? "O lançamento fixo foi removido. As ocorrências já concluídas foram preservadas."
+            : "O lançamento e suas ocorrências pendentes foram removidos.",
         });
       }
       await refreshAfterWrite(outcome.mode === 'online');
     } catch (error) {
       logger.error("Error deleting transaction:", error);
       const message = error instanceof Error ? error.message : String(error);
-      toast({ title: "Erro ao remover", description: `Não foi possível remover a transação: ${message}`, variant: "destructive" });
+      toast({ title: "Erro ao remover", description: `Não foi possível remover o lançamento: ${message}`, variant: "destructive" });
     } finally {
       setTransactionToDelete(null);
       setDeleteDialogOpen(false);
@@ -343,16 +343,16 @@ export function FixedTransactionsPage({
       if (outcome.status === 'not_synced') {
         toast({
           title: "Aguarde a sincronização",
-          description: "Esta transação ainda não foi sincronizada com o servidor. Tente novamente em instantes.",
+          description: "Este lançamento ainda não foi sincronizado com o servidor. Tente novamente em instantes.",
           variant: "destructive",
         });
         return;
       }
-      toast({ title: "Transações geradas", description: `12 novos meses foram gerados com sucesso.` });
+      toast({ title: "Lançamentos gerados", description: `12 novos meses foram gerados com sucesso.` });
       await refreshAfterWrite(true);
     } catch (error) {
       logger.error("Error generating next 12 months:", error);
-      toast({ title: "Erro ao gerar transações", description: "Não foi possível gerar os próximos 12 meses.", variant: "destructive" });
+      toast({ title: "Erro ao gerar lançamentos", description: "Não foi possível gerar os próximos 12 meses.", variant: "destructive" });
     }
   };
 
@@ -529,8 +529,8 @@ export function FixedTransactionsPage({
           <div className="flex gap-3 items-start">
             <CalendarPlus className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
             <p className="text-body text-muted-foreground">
-              <strong>Dica:</strong> Use o botão <MoreVertical className="h-4 w-4 inline mx-1" /> ao lado de cada transação 
-              para adicionar automaticamente mais 12 transações no ano subsequente às já lançadas.
+              <strong>Dica:</strong> Use o botão <MoreVertical className="h-4 w-4 inline mx-1" /> ao lado de cada lançamento 
+              para adicionar automaticamente mais 12 lançamentos no ano seguinte aos já existentes.
             </p>
           </div>
         </CardContent>
@@ -551,14 +551,14 @@ export function FixedTransactionsPage({
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir Transação Fixa?</AlertDialogTitle>
+            <AlertDialogTitle>Excluir Lançamento Fixo?</AlertDialogTitle>
             <AlertDialogDescription>
               {transactionToDelete && (
                 <>
-                  Você está prestes a excluir a transação fixa &quot;{transactionToDelete.description}&quot;.
+                  Você está prestes a excluir o lançamento fixo &quot;{transactionToDelete.description}&quot;.
                   <br /><br />
-                  <strong>Atenção:</strong> Esta ação removerá a transação principal e todas as transações 
-                  <strong> pendentes</strong> associadas. As transações já concluídas não serão afetadas. 
+                  <strong>Atenção:</strong> Esta ação removerá o lançamento principal e todos os lançamentos 
+                  <strong> pendentes</strong> associados. Os lançamentos já concluídos não serão afetados. 
                   Esta ação não pode ser desfeita.
                 </>
               )}

@@ -55,7 +55,7 @@ describe('ManualBackupCard', () => {
     pickFile('{"accounts":[],"categories":[],"transactions":[]}');
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Arquivo de backup inválido',
-      description: 'O backup não tem contas, categorias nem transações',
+      description: 'O backup não tem contas, categorias nem lançamentos',
     })));
     expect(screen.queryByText('Restaurar backup?')).toBeNull();
     expect(restoreBackup).not.toHaveBeenCalled();
@@ -65,7 +65,7 @@ describe('ManualBackupCard', () => {
     render(<ManualBackupCard />);
     pickFile(backupJson);
     expect(await screen.findByText('Restaurar backup?')).toBeTruthy();
-    expect(screen.getByText(/1 contas, 1 categorias e 2 transações/)).toBeTruthy();
+    expect(screen.getByText(/1 contas, 1 categorias e 2 lançamentos/)).toBeTruthy();
     expect(screen.getByText('meu-backup.json')).toBeTruthy();
     fireEvent.click(screen.getByText('Cancelar'));
     await waitFor(() => expect(screen.queryByText('Restaurar backup?')).toBeNull());

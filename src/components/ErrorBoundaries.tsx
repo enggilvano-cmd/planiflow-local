@@ -203,10 +203,10 @@ export class TransactionErrorBoundary extends Component<Omit<Props, 'context'>, 
         <div className="p-6 text-center">
           <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-destructive" />
           <h3 className="text-lg font-semibold mb-2">
-            Erro ao carregar transações
+            Erro ao carregar lançamentos
           </h3>
           <p className="text-muted-foreground mb-4">
-            Ocorreu um erro ao processar as transações. Tente novamente.
+            Ocorreu um erro ao processar os lançamentos. Tente novamente.
           </p>
           <div className="flex gap-2 justify-center">
             <Button onClick={this.handleReset} variant="default">

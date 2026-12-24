@@ -100,18 +100,18 @@ export function FixedTransactionsHeader({
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Planejamento");
       
-      const fileName = `transacoes_fixas_${toLocalDateString(new Date())}.xlsx`;
+      const fileName = `lancamentos_fixos_${toLocalDateString(new Date())}.xlsx`;
       XLSX.writeFile(wb, fileName);
 
       toast({
         title: "Exportação concluída",
-        description: `${exportData.length} transação(ões) fixa(s) exportada(s) com sucesso.`,
+        description: `${exportData.length} lançamento(s) fixo(s) exportado(s) com sucesso.`,
       });
     } catch (error) {
       logger.error("Error exporting fixed transactions:", error);
       toast({
         title: "Erro ao exportar",
-        description: "Não foi possível exportar as transações fixas.",
+        description: "Não foi possível exportar os lançamentos fixos.",
         variant: "destructive",
       });
     }
@@ -184,7 +184,7 @@ export function FixedTransactionsHeader({
         variant="outline"
         size="sm"
         className="gap-1.5 apple-interaction h-8 text-xs border-warning text-warning hover:bg-warning hover:text-warning-foreground"
-        title="Adicionar Transação Fixa"
+        title="Adicionar Lançamento Fixo"
       >
         <Plus className="h-3.5 w-3.5" />
         <span className="hidden md:inline">Adicionar</span>

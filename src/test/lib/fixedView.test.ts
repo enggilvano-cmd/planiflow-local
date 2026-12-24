@@ -90,8 +90,8 @@ describe('exportação', () => {
       new Map([['s1', 7]]),
     );
     expect(rows).toEqual([
-      { Descrição: 'Aluguel', Valor: '1.500,50', Tipo: 'Despesa', Conta: 'Inter', Categoria: 'Moradia', 'Dia do Mês': 5, 'Meses Gerados': 7, 'Provisão': 'Sim' },
-      { Descrição: 'Aluguel', Valor: '1.500,00', Tipo: 'Receita', Conta: '', Categoria: '', 'Dia do Mês': 5, 'Meses Gerados': 0, 'Provisão': 'Não' },
+      { Descrição: 'Aluguel', Valor: '1.500,50', Tipo: 'Despesa', Conta: 'Inter', Categoria: 'Moradia', 'Dia do Mês': 5, 'Meses Gerados': 7, 'Valor previsto': 'Sim' },
+      { Descrição: 'Aluguel', Valor: '1.500,00', Tipo: 'Receita', Conta: '', Categoria: '', 'Dia do Mês': 5, 'Meses Gerados': 0, 'Valor previsto': 'Não' },
     ]);
   });
 });

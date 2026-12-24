@@ -101,9 +101,9 @@ export function TransactionFilterDialog({
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Filtros de Transações</DialogTitle>
+          <DialogTitle>Filtros de Lançamentos</DialogTitle>
           <DialogDescription>
-            Configure os filtros para visualizar suas transações
+            Configure os filtros para visualizar seus lançamentos
           </DialogDescription>
         </DialogHeader>
 
@@ -157,15 +157,15 @@ export function TransactionFilterDialog({
             </div>
 
             <div>
-              <Label htmlFor="filterIsProvision">Provisão</Label>
+              <Label htmlFor="filterIsProvision">Valor previsto</Label>
               <Select value={filterIsProvision} onValueChange={onFilterIsProvisionChange}>
                 <SelectTrigger id="filterIsProvision" className="mt-2">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todas</SelectItem>
-                  <SelectItem value="true">Apenas Provisões</SelectItem>
-                  <SelectItem value="false">Excluir Provisões</SelectItem>
+                  <SelectItem value="true">Apenas valores previstos</SelectItem>
+                  <SelectItem value="false">Sem valores previstos</SelectItem>
                 </SelectContent>
               </Select>
             </div>

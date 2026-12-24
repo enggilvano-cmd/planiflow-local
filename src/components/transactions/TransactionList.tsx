@@ -75,7 +75,7 @@ export const TransactionList = memo(({
   if (transactions.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        Nenhuma transação encontrada
+        Nenhum lançamento encontrado
       </div>
     );
   }
@@ -105,7 +105,7 @@ export const TransactionList = memo(({
                 )}
                 {transaction.is_provision && (
                   <Badge variant="secondary" className="text-xs bg-muted text-muted-foreground hover:bg-muted/80">
-                    Provisão
+                    Previsto
                   </Badge>
                 )}
                 {transaction.status === "pending" && (

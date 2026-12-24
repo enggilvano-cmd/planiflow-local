@@ -173,7 +173,7 @@ export function Dashboard({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
-          <CardErrorBoundary fallbackMessage="Erro ao carregar receitas provisionadas">
+          <CardErrorBoundary fallbackMessage="Erro ao carregar receitas previstas">
             <ProvisionedTransactionsByCategory
               transactions={transactions}
               fixedTransactions={fixedTransactions}
@@ -184,7 +184,7 @@ export function Dashboard({
             />
           </CardErrorBoundary>
 
-          <CardErrorBoundary fallbackMessage="Erro ao carregar despesas provisionadas">
+          <CardErrorBoundary fallbackMessage="Erro ao carregar despesas previstas">
             <ProvisionedTransactionsByCategory
               transactions={transactions}
               fixedTransactions={fixedTransactions}
@@ -197,7 +197,7 @@ export function Dashboard({
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:gap-4">
-          <ListErrorBoundary fallbackMessage="Erro ao carregar transações recentes">
+          <ListErrorBoundary fallbackMessage="Erro ao carregar lançamentos recentes">
             <RecentTransactions
               key={`recent-transactions-${transactions.length}-${transactions[0]?.id || 'empty'}`}
               transactions={transactions}

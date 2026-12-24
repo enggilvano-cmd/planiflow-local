@@ -476,7 +476,7 @@ export function renderAnalyticsReport(pdf: jsPDF, m: AnalyticsReportModel): void
   // ---- 6. Notas ------------------------------------------------------------------
   const notes = [
     'Transferências entre contas e pagamentos de fatura de cartão não entram em receitas e despesas: a compra já é contada no cartão.',
-    'O saldo no fim do mês considera todas as transações, independentemente dos filtros.',
+    'O saldo no fim do mês considera todos os lançamentos, independentemente dos filtros.',
     'Saldos e limites das contas refletem a posição na data de emissão.',
   ];
   font(7, 'normal', MUTED);

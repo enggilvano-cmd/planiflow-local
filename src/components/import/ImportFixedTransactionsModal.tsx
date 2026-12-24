@@ -131,8 +131,8 @@ export function ImportFixedTransactionsModal({
       const ws = XLSX.utils.json_to_sheet(buildTemplateRows(accounts[0]?.name));
       ws['!cols'] = TEMPLATE_COLUMN_WIDTHS;
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Transações Fixas");
-      XLSX.writeFile(wb, 'modelo-transacoes-fixas.xlsx');
+      XLSX.utils.book_append_sheet(wb, ws, "Lançamentos Fixos");
+      XLSX.writeFile(wb, 'modelo-lancamentos-fixos.xlsx');
 
       toast({
         title: "Modelo baixado",
@@ -154,8 +154,8 @@ export function ImportFixedTransactionsModal({
 
     if (toCreate.length === 0 && toReplaceIds.length === 0) {
       toast({
-        title: "Nenhuma transação para importar",
-        description: "Selecione pelo menos uma transação válida",
+        title: "Nenhum lançamento para importar",
+        description: "Selecione pelo menos um lançamento válido",
         variant: "destructive",
       });
       return;
@@ -171,7 +171,7 @@ export function ImportFixedTransactionsModal({
 
       toast({
         title: successCount > 0 ? "Importação concluída" : "Erro na importação",
-        description: `${successCount} transação(ões) importada(s)${errorCount > 0 ? `, ${errorCount} com erro` : ''}`,
+        description: `${successCount} lançamento(s) importado(s)${errorCount > 0 ? `, ${errorCount} com erro` : ''}`,
         variant: errorCount > 0 && successCount === 0 ? "destructive" : "default",
       });
 
@@ -185,7 +185,7 @@ export function ImportFixedTransactionsModal({
       logger.error("Error importing fixed transactions:", error);
       toast({
         title: "Erro ao importar",
-        description: error instanceof Error ? error.message : "Não foi possível importar as transações",
+        description: error instanceof Error ? error.message : "Não foi possível importar os lançamentos",
         variant: "destructive",
       });
     } finally {
@@ -230,10 +230,10 @@ export function ImportFixedTransactionsModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5" />
-            Importar Transações Fixas
+            Importar Lançamentos Fixos
           </DialogTitle>
           <DialogDescription>
-            Importe transações fixas em lote a partir de um arquivo Excel
+            Importe lançamentos fixos em lote a partir de um arquivo Excel
           </DialogDescription>
         </DialogHeader>
 
@@ -266,13 +266,13 @@ export function ImportFixedTransactionsModal({
                     <div>
                       <p className="font-medium text-sm mb-2">Formato esperado:</p>
                       <ul className="text-xs space-y-1 list-disc list-inside text-muted-foreground">
-                        <li><strong>Descrição:</strong> Nome da transação fixa</li>
+                        <li><strong>Descrição:</strong> Nome do lançamento fixo</li>
                         <li><strong>Valor:</strong> Valor numérico (ex: 1500.00)</li>
                         <li><strong>Tipo:</strong> Receita ou Despesa</li>
                         <li><strong>Conta:</strong> Nome da conta (deve existir)</li>
-                        <li><strong>Categoria:</strong> Categoria da transação</li>
+                        <li><strong>Categoria:</strong> Categoria do lançamento</li>
                         <li><strong>Dia do Mês:</strong> Número de 1 a 31</li>
-                        <li><strong>Provisão:</strong> Sim ou Não (opcional)</li>
+                        <li><strong>Valor previsto:</strong> Sim ou Não (opcional; a coluna antiga "Provisão" também é aceita)</li>
                       </ul>
                     </div>
                     <Button
@@ -299,7 +299,7 @@ export function ImportFixedTransactionsModal({
               <AlertDescription className="text-amber-900 dark:text-amber-200">
                 <div className="space-y-2">
                   <p className="font-semibold text-base">
-                    Duplicatas Encontradas: {summary.duplicates} transações fixas
+                    Duplicatas Encontradas: {summary.duplicates} lançamentos fixos
                   </p>
                   <p className="text-sm">
                     Para cada item duplicado, escolha uma ação clicando no menu ao lado: <strong>Pular</strong> (ignorar), <strong>Adicionar</strong> (criar novo) ou <strong>Substituir</strong> (sobrescrever existente).
@@ -312,7 +312,7 @@ export function ImportFixedTransactionsModal({
           {importedData.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle>Prévia das Transações Fixas ({importedData.length} total)</CardTitle>
+                <CardTitle>Prévia dos Lançamentos Fixos ({importedData.length} total)</CardTitle>
               </CardHeader>
               <CardContent className="p-4">
                 <div className="max-h-96 overflow-y-auto space-y-3">
@@ -336,7 +336,7 @@ export function ImportFixedTransactionsModal({
                             {transaction.categoria}
                           </PreviewField>
                         )}
-                        <PreviewField label="Provisão" strong={false}>{transaction.isProvision ? 'Sim' : 'Não'}</PreviewField>
+                        <PreviewField label="Valor previsto" strong={false}>{transaction.isProvision ? 'Sim' : 'Não'}</PreviewField>
                       </div>
                     </ImportPreviewItem>
                   ))}
@@ -354,7 +354,7 @@ export function ImportFixedTransactionsModal({
             onClick={handleImport}
             disabled={transactionsToImportCount === 0 || importing || isProcessing}
           >
-            Importar {transactionsToImportCount} transação{transactionsToImportCount !== 1 ? 'ões' : ''}
+            Importar {transactionsToImportCount} lançamento{transactionsToImportCount !== 1 ? 's' : ''}
           </Button>
         </div>
       </DialogContent>

@@ -232,7 +232,7 @@ export function useDashboardCalculations(
 
   const getPeriodLabel = () => {
     if (!dateFilter || dateFilter === 'all') {
-      return 'Todas as transações';
+      return 'Todos os lançamentos';
     } else if (dateFilter === 'current_month') {
       return new Date().toLocaleDateString('pt-BR', {
         month: 'long',

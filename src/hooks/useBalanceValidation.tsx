@@ -210,7 +210,7 @@ export function useBalanceValidation({
       return {
         isValid: true,
         status: 'warning',
-        message: 'Saldo baixo após transação',
+        message: 'Saldo baixo após o lançamento',
         details: {
           currentBalance,
           limit,

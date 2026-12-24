@@ -26,7 +26,7 @@ async function deleteReplaced(ids: string[]): Promise<void> {
         supabase.functions.invoke('atomic-delete-transaction', { body: { transaction_id: txId, scope: 'current' } }),
         `Delete replaced transaction ${txId} timed out after 30s`
       ),
-      `Excluir transação substituída ${txId}`
+      `Excluir lançamento substituído ${txId}`
     );
   }
 }
@@ -125,7 +125,7 @@ export const syncImportTransactions: SyncHandler = async ({ operation, payload, 
 
   const { successCount, failCount, serverFailCount, serverIsIdempotent, errors } = tally;
   if (successCount === 0 && failCount > 0) {
-    throw new Error(`Todas as ${failCount} transações falharam na importação. Erros: ${errors.slice(0, 3).join(', ')}`);
+    throw new Error(`Todos os ${failCount} lançamentos falharam na importação. Erros: ${errors.slice(0, 3).join(', ')}`);
   }
   // Servidor idempotente: relançar faz a fila tentar só o que falhou de novo
   // (as linhas que já entraram voltam como "replayed", sem duplicar).

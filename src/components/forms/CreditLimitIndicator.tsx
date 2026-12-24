@@ -154,7 +154,7 @@ export function CreditLimitIndicator({
         )}>
           <div className="flex items-center gap-2">
             <TrendingUp className={cn("h-3.5 w-3.5", colorClass)} />
-            <span className="text-xs font-medium">Após esta transação:</span>
+            <span className="text-xs font-medium">Após este lançamento:</span>
           </div>
           
           <div className="space-y-1.5 text-xs">
@@ -189,7 +189,7 @@ export function CreditLimitIndicator({
             <div className="flex items-start gap-2 mt-2 p-2 rounded bg-destructive/10">
               <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" />
               <p className="text-xs text-destructive">
-                Esta transação excederá o limite do cartão. 
+                Este lançamento excederá o limite do cartão. 
                 {projectedAvailable < 0 && (
                   <span className="font-medium block mt-1">
                     Excesso: {formatCurrency(Math.abs(projectedAvailable))}

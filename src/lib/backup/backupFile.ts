@@ -33,7 +33,7 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
 
 const LIST_FIELDS: [keyof BackupData, string][] = [
   ['accounts', 'contas'],
-  ['transactions', 'transações'],
+  ['transactions', 'lançamentos'],
   ['categories', 'categorias'],
   ['notification_settings', 'notificações'],
   ['push_subscriptions', 'subscrições push'],
@@ -84,13 +84,13 @@ export function parseBackup(text: string): { backup: Pick<BackupData, 'accounts'
     settings: isPlainObject(data.settings) ? data.settings : {},
   };
   if (backup.accounts.length + backup.categories.length + backup.transactions.length === 0) {
-    throw new BackupFileError('O backup não tem contas, categorias nem transações');
+    throw new BackupFileError('O backup não tem contas, categorias nem lançamentos');
   }
 
   const accountIds = new Set(backup.accounts.map((a) => a.id));
   const orphan = backup.transactions.find((t) => !accountIds.has(t.account_id));
   if (orphan) {
-    throw new BackupFileError(`Backup inválido: a transação "${String(orphan.description ?? '')}" aponta para uma conta que não está no backup`);
+    throw new BackupFileError(`Backup inválido: o lançamento "${String(orphan.description ?? '')}" aponta para uma conta que não está no backup`);
   }
 
   return {

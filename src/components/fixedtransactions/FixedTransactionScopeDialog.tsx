@@ -32,12 +32,12 @@ export function FixedTransactionScopeDialog({
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>
-            {isDelete ? "Excluir Transação Fixa" : "Editar Transação Fixa"}
+            {isDelete ? "Excluir Lançamento Fixo" : "Editar Lançamento Fixo"}
           </DialogTitle>
           <DialogDescription>
             {isDelete 
-              ? "Esta é uma transação recorrente. Escolha como deseja aplicar a exclusão."
-              : "Esta é uma transação recorrente. Escolha como deseja aplicar as alterações."}
+              ? "Este é um lançamento recorrente. Escolha como deseja aplicar a exclusão."
+              : "Este é um lançamento recorrente. Escolha como deseja aplicar as alterações."}
           </DialogDescription>
         </DialogHeader>
 
@@ -51,8 +51,8 @@ export function FixedTransactionScopeDialog({
               <div className="font-medium">Apenas Esta Ocorrência</div>
               <div className="text-sm text-muted-foreground">
                 {isDelete 
-                  ? "Excluir apenas esta transação específica deste mês"
-                  : "Editar apenas esta transação específica deste mês"
+                  ? "Excluir apenas este lançamento específico deste mês"
+                  : "Editar apenas este lançamento específico deste mês"
                 }
               </div>
             </div>

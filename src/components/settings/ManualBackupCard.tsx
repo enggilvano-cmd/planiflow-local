@@ -34,7 +34,7 @@ export const looksTruncated = (inBackup: number, current: number | null | undefi
   inBackup > 0 && inBackup % 1000 === 0 && typeof current === "number" && current > inBackup;
 
 const describeSummary = (s: BackupSummary): string =>
-  `${s.accounts} contas, ${s.categories} categorias e ${s.transactions} transações`;
+  `${s.accounts} contas, ${s.categories} categorias e ${s.transactions} lançamentos`;
 
 /**
  * Backup manual: exporta tudo em JSON e restaura um backup.
@@ -156,16 +156,16 @@ export function ManualBackupCard(): JSX.Element {
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>
-                  Seus dados atuais (contas, categorias e transações) serão <strong>substituídos</strong> pelos
+                  Seus dados atuais (contas, categorias e lançamentos) serão <strong>substituídos</strong> pelos
                   do arquivo <strong>{pending?.fileName}</strong>: {pending ? describeSummary(pending.summary) : ''}.
                 </p>
                 {typeof pending?.currentTransactions === "number" && (
-                  <p>Hoje você tem <strong>{pending.currentTransactions} transações</strong>.</p>
+                  <p>Hoje você tem <strong>{pending.currentTransactions} lançamentos</strong>.</p>
                 )}
                 {pending && looksTruncated(pending.summary.transactions, pending.currentTransactions) && (
                   <p className="text-destructive font-medium">
-                    Atenção: este arquivo tem exatamente {pending.summary.transactions} transações — versões antigas do
-                    backup paravam em 1.000. Ele provavelmente está incompleto e restaurá-lo apagaria as demais.
+                    Atenção: este arquivo tem exatamente {pending.summary.transactions} lançamentos — versões antigas do
+                    backup paravam em 1.000. Ele provavelmente está incompleto e restaurá-lo apagaria os demais.
                   </p>
                 )}
                 <p>Antes, um backup dos seus dados atuais será baixado automaticamente.</p>

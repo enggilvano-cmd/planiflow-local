@@ -60,14 +60,14 @@ export function AddTransactionModal({
               ? "Adicionar Receita"
               : initialType === "expense" 
               ? "Adicionar Despesa"
-              : "Adicionar Transação"}
+              : "Adicionar Lançamento"}
           </DialogTitle>
         </DialogHeader>
         <div id="add-transaction-description" className="sr-only">
-          Formulário para adicionar uma nova transação financeira. Preencha os campos obrigatórios como descrição, valor, data e conta.
+          Formulário para adicionar um novo lançamento. Preencha os campos obrigatórios como descrição, valor, data e conta.
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6" aria-label="Formulário de nova transação">
+        <form onSubmit={handleSubmit} className="space-y-6" aria-label="Formulário de novo lançamento">
           <TransactionFormFields
             description={formData.description}
             type={formData.type}

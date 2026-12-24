@@ -70,7 +70,7 @@ export function useInstallmentMutations() {
           const record = rpcData && Array.isArray(rpcData) ? rpcData[0] as { transaction_id?: string; success?: boolean; error_message?: string } : null;
 
           if (!record || record.success === false) {
-            const err = new Error(record?.error_message || 'Erro ao criar transação parcelada');
+            const err = new Error(record?.error_message || 'Erro ao criar lançamento parcelado');
             return { data: null, error: err };
           }
 

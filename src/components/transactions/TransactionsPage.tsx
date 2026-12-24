@@ -254,11 +254,11 @@ export function TransactionsPage({
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-lg sm:text-xl">
-              Transações ({totalCount})
+              Lançamentos ({totalCount})
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 sm:p-6">
-            <ListErrorBoundary fallbackMessage="Erro ao carregar lista de transações">
+            <ListErrorBoundary fallbackMessage="Erro ao carregar lista de lançamentos">
               <TransactionList
                 transactions={transactions}
                 accounts={accounts}
@@ -338,7 +338,7 @@ export function TransactionsPage({
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir transação?</AlertDialogTitle>
+            <AlertDialogTitle>Excluir lançamento?</AlertDialogTitle>
             <AlertDialogDescription>
               {pendingDeleteTransaction?.description}
             </AlertDialogDescription>

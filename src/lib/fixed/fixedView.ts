@@ -127,7 +127,7 @@ export function buildFixedExportRows(
       Categoria: t.category?.name || '',
       'Dia do Mês': parseInt(dateStr.split('-')[2], 10),
       'Meses Gerados': pendingCounts.get(t.id) || 0,
-      'Provisão': t.is_provision ? 'Sim' : 'Não',
+      'Valor previsto': t.is_provision ? 'Sim' : 'Não',
     };
   });
 }

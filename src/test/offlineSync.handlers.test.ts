@@ -119,7 +119,7 @@ describe('transações (Edge Functions / RPC atômicas)', () => {
 
   it('transaction: success=false do servidor falha', async () => {
     invoke.mockResolvedValue(ok({ success: false, error: 'saldo' }));
-    await expect(run('transaction', { description: 'x' })).rejects.toThrow('Criar transação: saldo');
+    await expect(run('transaction', { description: 'x' })).rejects.toThrow('Criar lançamento: saldo');
   });
 
   it('transaction: criação já mapeada numa rodada anterior não é reenviada', async () => {
@@ -135,7 +135,7 @@ describe('transações (Edge Functions / RPC atômicas)', () => {
     expect(invoke).toHaveBeenCalledWith('atomic-edit-transaction', { body: { id: 'tx-1', updates: { amount: 3 }, transaction_id: 'tx-1' } });
     await run('edit', { transaction_id: 'tx-2' });
     expect(invoke.mock.calls[1][1].body.transaction_id).toBe('tx-2');
-    await expect(run('edit', { updates: {} })).rejects.toThrow('Editar transação: operação sem ID da transação');
+    await expect(run('edit', { updates: {} })).rejects.toThrow('Editar lançamento: operação sem ID do lançamento');
   });
 
   it('edit_fixed_series: RPC com updates; sem parent_id é falha permanente', async () => {
@@ -151,14 +151,14 @@ describe('transações (Edge Functions / RPC atômicas)', () => {
     expect(rpc).toHaveBeenCalledWith('atomic_delete_transaction', { p_user_id: 'user-1', p_transaction_id: 'tx-9', p_scope: 'current' });
     await run('delete', { p_transaction_id: 'tx-8', scope: 'all' });
     expect(rpc.mock.calls[1][1]).toMatchObject({ p_transaction_id: 'tx-8', p_scope: 'all' });
-    await expect(run('delete', {})).rejects.toThrow('Excluir transação: operação sem ID da transação');
+    await expect(run('delete', {})).rejects.toThrow('Excluir lançamento: operação sem ID do lançamento');
   });
 
   it('delete: "Transaction not found" é sucesso idempotente; outro erro falha', async () => {
     rpc.mockResolvedValueOnce(ok([{ success: false, message: 'Transaction not found' }]));
     await expect(run('delete', { id: 'tx-1' })).resolves.toBeUndefined();
     rpc.mockResolvedValueOnce(ok([{ success: false, message: 'Unauthorized access' }]));
-    await expect(run('delete', { id: 'tx-1' })).rejects.toThrow('Excluir transação: Unauthorized access');
+    await expect(run('delete', { id: 'tx-1' })).rejects.toThrow('Excluir lançamento: Unauthorized access');
   });
 
   it('delete de registro que nunca chegou ao servidor: concluída sem chamar nada', async () => {
@@ -309,13 +309,13 @@ describe('importações', () => {
 
   it('import_transactions: falha na exclusão aborta antes de importar', async () => {
     invoke.mockResolvedValueOnce({ data: null, error: { message: 'offline' } });
-    await expect(run('import_transactions', { replace_ids: ['old-1'], transactions: [linha()] })).rejects.toThrow('Excluir transação substituída old-1');
+    await expect(run('import_transactions', { replace_ids: ['old-1'], transactions: [linha()] })).rejects.toThrow('Excluir lançamento substituído old-1');
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 
   it('import_transactions: categoria inexistente é pulada; todas falhando falha', async () => {
     await expect(run('import_transactions', { transactions: [linha({ category: 'Nada' })] }))
-      .rejects.toThrow('Todas as 1 transações falharam na importação');
+      .rejects.toThrow('Todos os 1 lançamentos falharam na importação');
     expect(invoke).not.toHaveBeenCalled();
   });
 

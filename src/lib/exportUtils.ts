@@ -130,7 +130,7 @@ export async function exportTransactionsToExcel(
 
   const ws = XLSX.utils.json_to_sheet(exportData);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Transações');
+  XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos');
 
   // Configurar largura das colunas
   const colWidths = [
@@ -148,7 +148,7 @@ export async function exportTransactionsToExcel(
   ws['!cols'] = colWidths;
 
   const timestamp = format(new Date(), 'yyyy-MM-dd_HH-mm-ss');
-  XLSX.writeFile(wb, `transacoes_${timestamp}.xlsx`);
+  XLSX.writeFile(wb, `lancamentos_${timestamp}.xlsx`);
 }
 
 /**
@@ -223,7 +223,7 @@ export async function exportAllDataToExcel(
     { wch: 25 }, { wch: 25 }, { wch: 15 }, { wch: 12 }, { wch: 12 },
     { wch: 12 }
   ];
-  XLSX.utils.book_append_sheet(wb, wsTransactions, 'Transações');
+  XLSX.utils.book_append_sheet(wb, wsTransactions, 'Lançamentos');
 
   const timestamp = format(new Date(), 'yyyy-MM-dd_HH-mm-ss');
   XLSX.writeFile(wb, `backup_completo_${timestamp}.xlsx`);
