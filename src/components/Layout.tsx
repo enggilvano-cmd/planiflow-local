@@ -81,7 +81,7 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
       className={cn(
         "transition-all duration-300 ease-out",
         isMobile 
-          ? "fixed inset-y-0 left-0 w-[280px] max-w-[85vw] z-[70]" 
+          ? "top-14 h-[calc(100svh-3.5rem)] w-[280px] max-w-[85vw]" 
           : isCollapsed 
             ? "w-[72px] z-[50] top-14 h-[calc(100svh-3.5rem)]" 
             : "w-56 lg:w-64 xl:w-72 z-[50] top-14 h-[calc(100svh-3.5rem)]"
@@ -94,24 +94,8 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
           "backdrop-blur-xl border-r shadow-lg h-full bg-sidebar border-sidebar-border"
         )}
       >
-        {/* Header - Responsive design (no computador o botão de menu fica no topo azul) */}
-        {isMobile ? (
-        <div className={cn(
-          "border-b border-border/30 flex items-center justify-end",
-          isMobile 
-            ? "px-4 py-4" 
-            : isCollapsed 
-              ? "px-3 pt-6 pb-4" 
-              : "px-4 pt-6 pb-4"
-        )}>
-          <SidebarTrigger className={cn(
-            "hover:bg-accent hover:text-accent-foreground rounded-xl transition-all duration-200 hover:scale-105 hover:shadow-md",
-            isMobile ? "h-8 w-8" : "h-9 w-9"
-          )} />
-        </div>
-        ) : (
-          <div className="pt-4" />
-        )}
+        {/* O botão de menu fica no topo azul (celular e computador); a gaveta e o menu começam abaixo dele */}
+        <div className="pt-4" />
 
         <SidebarGroup>
           <SidebarGroupContent className={cn(
