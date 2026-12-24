@@ -83,16 +83,19 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
         isMobile 
           ? "top-14 h-[calc(100svh-3.5rem)] w-[280px] max-w-[85vw]" 
           : isCollapsed 
-            ? "w-[72px] z-[50] top-14 h-[calc(100svh-3.5rem)]" 
-            : "w-56 lg:w-64 xl:w-72 z-[50] top-14 h-[calc(100svh-3.5rem)]"
+            ? "z-[50] top-14 h-[calc(100svh-3.5rem)] group-data-[side=left]:border-r-0" 
+            : "w-56 lg:w-64 xl:w-72 z-[50] top-14 h-[calc(100svh-3.5rem)] group-data-[side=left]:border-r-0"
       )}
       collapsible={isMobile ? "offcanvas" : "icon"}
       variant={isMobile ? "floating" : "sidebar"}
     >
+      {/* Mesmo acabamento dos cards (.financial-card): fundo, borda, cantos e sombra */}
       <SidebarContent 
         className={cn(
-          "backdrop-blur-xl border-r shadow-lg h-full bg-sidebar border-sidebar-border"
+          "rounded-2xl border border-border/60 shadow-[var(--shadow-card)] overflow-hidden",
+          isCollapsed && !isMobile ? "m-2" : "m-3"
         )}
+        style={{ background: 'var(--gradient-card)' }}
       >
         {/* O botão de menu fica no topo azul (celular e computador); a gaveta e o menu começam abaixo dele */}
         <div className="pt-4" />
@@ -471,7 +474,7 @@ export function Layout({ children, currentPage, onPageChange, onNavigate, dashbo
   useExpirationNotifications();
   
   return (
-    <SidebarProvider defaultOpen={!isMobile}>
+    <SidebarProvider defaultOpen={!isMobile} style={{ '--sidebar-width-icon': '5rem' } as React.CSSProperties}>
       <div className="h-screen flex w-full bg-background dark:bg-gradient-surface overflow-hidden">
         <LayoutContent 
           currentPage={currentPage} 
