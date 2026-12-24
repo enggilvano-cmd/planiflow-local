@@ -4,6 +4,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Shield, LogOut, AlertTriangle, RefreshCw } from 'lucide-react';
+import { TwoFactorVerify } from '@/components/TwoFactorVerify';
+import { useMfaRequired } from '@/hooks/useMfaRequired';
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -16,8 +18,9 @@ export function ProtectedRoute({
   requireAdmin = false, 
   allowedRoles = ['admin', 'user', 'subscriber', 'trial'] 
 }: ProtectedRouteProps) {
-  const { user, profile, loading, profileStatus, profileError, retryProfile, signOut } = useAuth();
+  const { user, session, profile, loading, profileStatus, profileError, retryProfile, signOut } = useAuth();
   const [retrying, setRetrying] = useState(false);
+  const mfaRequired = useMfaRequired(session ?? null);
 
   const handleRetry = async () => {
     setRetrying(true);
@@ -45,6 +48,17 @@ export function ProtectedRoute({
 
   if (!user) {
     return <Navigate to="/auth" replace />;
+  }
+
+  // Verificação em duas etapas: antes só a tela de login pedia o código, e
+  // recarregar a página entrava direto só com a senha
+  if (mfaRequired) {
+    return (
+      <TwoFactorVerify
+        onVerified={() => { void retryProfile(); }}
+        onCancel={() => { void signOut(); }}
+      />
+    );
   }
 
   // Antes: `if (user && !profile) return null` — se a busca do perfil falhasse
