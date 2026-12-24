@@ -2,6 +2,51 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Algarismos de mesma largura (manual da marca): os dígitos 0-9 da própria DM Sans,
+   todos com a largura do mais largo. É a primeira fonte da lista (tailwind fontFamily.sans):
+   como só cobre 0-9, letras e sinais continuam vindo da DM Sans.
+   Gerados por scripts/gerar-algarismos-tabulares.py; licença OFL em src/assets/fonts. */
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 100 450;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-400.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 451 550;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-500.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 551 650;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-600.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 651 750;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-700.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'PlaniFlow Algarismos';
+  font-style: normal;
+  font-weight: 751 1000;
+  font-display: swap;
+  src: url('./assets/fonts/planiflow-algarismos-800.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+
 /* Cores da marca PlaniFlow (manual da marca v1.0, dez/2026).
    Cada cor tem uma função só:
    azul-noite = símbolo, abertura e topo; azul Plani = botões, links e item ativo;
@@ -372,7 +417,7 @@
 
   /* Responsive Balance Display - Para valores monetários */
   .balance-text {
-    @apply text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-none tabular-nums;
+    @apply text-base min-[360px]:text-lg sm:text-xl md:text-2xl font-bold tracking-tight leading-none tabular-nums;
   }
 
   /* Legacy responsive classes - Mantidas para compatibilidade */

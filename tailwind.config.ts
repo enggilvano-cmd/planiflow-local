@@ -29,8 +29,9 @@ export default {
 		},
 		extend: {
 			fontFamily: {
-				sans: ['"DM Sans Variable"', '"DM Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-				display: ['"DM Sans Variable"', '"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+				// "PlaniFlow Algarismos" só tem 0-9 (largura única); o resto vem da DM Sans
+				sans: ['"PlaniFlow Algarismos"', '"DM Sans Variable"', '"DM Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+				display: ['"PlaniFlow Algarismos"', '"DM Sans Variable"', '"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
 				mono: ['SF Mono', 'Monaco', 'Cascadia Code', 'Roboto Mono', 'Consolas', 'monospace'],
 			},
 			fontSize: {
