@@ -113,7 +113,7 @@ export function createErrorMessage(error: unknown): string {
   const msg = messageOf(error);
   if (msg.includes('Account not found')) {return 'A conta selecionada não existe ou não pertence a você.';}
   if (msg.includes('Category not found')) {return 'A categoria selecionada não existe ou não pertence a você.';}
-  return error instanceof Error ? error.message : 'Não foi possível adicionar a transação fixa.';
+  return error instanceof Error ? error.message : 'Não foi possível adicionar o lançamento fixo.';
 }
 
 /**
@@ -146,7 +146,7 @@ export async function createFixedSeries(userId: string, input: NewFixedInput, is
 
     const result = Array.isArray(data) ? data[0] : data;
     if (!result?.success) {
-      throw new Error(result?.error_message || 'Erro ao criar transação fixa');
+      throw new Error(result?.error_message || 'Erro ao criar lançamento fixo');
     }
 
     // Cache offline atualizado com as fixas do servidor
@@ -205,7 +205,7 @@ export async function editFixedSeries(
     if (error) {throw error;}
     const result = Array.isArray(data) ? data[0] : data;
     if (!result?.success) {
-      throw new Error(result?.error_message || 'Erro ao editar a transação fixa');
+      throw new Error(result?.error_message || 'Erro ao editar o lançamento fixo');
     }
     await cacheFromServer(
       supabase.from('transactions').select('*').eq('user_id', userId).or(`id.eq.${parentId},parent_transaction_id.eq.${parentId}`)
@@ -281,7 +281,7 @@ export async function generateMoreMonths(userId: string, id: string): Promise<Ge
   if (isTempId(id)) {return { status: 'not_synced' };}
 
   const { data: main, error } = await supabase.from('transactions').select('*').eq('id', id).maybeSingle();
-  if (error || !main) {throw new Error('Transação não encontrada');}
+  if (error || !main) {throw new Error('Lançamento não encontrado');}
 
   // Mesma geração do botão "Gerar 12 meses (todos)"
   await generateNext12Months(main, userId);

@@ -122,9 +122,9 @@ export function AddFixedTransactionModal({
       errors.date = "Data é obrigatória";
     }
 
-    // ✅ Validação: Categoria é obrigatória para provisões
+    // ✅ Validação: Categoria é obrigatória para valores previstos
     if (formData.is_provision && !formData.category_id) {
-      errors.category_id = "Categoria é obrigatória para provisões";
+      errors.category_id = "Categoria é obrigatória para valores previstos";
     }
 
     setValidationErrors(errors);
@@ -162,7 +162,7 @@ export function AddFixedTransactionModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle className="text-headline">Nova Transação Fixa</DialogTitle>
+          <DialogTitle className="text-headline">Novo Lançamento Fixo</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Description */}
@@ -350,11 +350,11 @@ export function AddFixedTransactionModal({
                 setFormData((prev) => ({ ...prev, is_provision: checked }))
               }
             />
-            <Label htmlFor="is_provision">Transação com Provisão</Label>
+            <Label htmlFor="is_provision">Lançamento com valor previsto</Label>
           </div>
 
           <div className="text-caption text-muted-foreground bg-muted/50 p-3 rounded-md">
-            A transação será gerada automaticamente todo dia <strong>{createDateFromString(formData.date).getDate()}</strong> de cada mês.
+            O lançamento será gerado automaticamente todo dia <strong>{createDateFromString(formData.date).getDate()}</strong> de cada mês.
           </div>
 
           <div className="flex gap-3 pt-4">

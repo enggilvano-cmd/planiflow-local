@@ -215,7 +215,7 @@ export function SettingsPage({ settings, onUpdateSettings, onClearAllData }: Set
                     Apagar Todos os Dados Permanentemente
                   </Button>
                   <p className="text-body text-muted-foreground mt-2">
-                    Esta ação irá remover permanentemente todas as suas contas, transações e configurações.
+                    Esta ação irá remover permanentemente todas as suas contas, lançamentos e configurações.
                   </p>
                 </div>
               </div>

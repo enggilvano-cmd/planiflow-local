@@ -288,7 +288,7 @@ export function useAddTransactionForm({
       
       toast({
         title: "Não foi possível salvar",
-        description: `${getErrorMessage(error) || "Erro ao criar transação"}. Seus dados foram mantidos.`,
+        description: `${getErrorMessage(error) || "Erro ao criar lançamento"}. Seus dados foram mantidos.`,
         variant: "destructive",
       });
     }
@@ -394,7 +394,7 @@ export function useAddTransactionForm({
       logger.error('Failed to invalidate transactions after success:', error);
       toast({
         title: 'Aviso',
-        description: 'Transação criada, mas pode ser necessário recarregar a página para ver as atualizações.',
+        description: 'Lançamento criado, mas pode ser necessário recarregar a página para ver as atualizações.',
         variant: 'default',
       });
       onSuccess?.(); // Ainda chama onSuccess pois a operação principal teve sucesso
@@ -426,7 +426,7 @@ export function useAddTransactionForm({
 
     if (error) {
       logger.error('Failed to create fixed transaction:', error);
-      let message = error.message || 'Erro ao criar transação fixa';
+      let message = error.message || 'Erro ao criar lançamento fixo';
       try {
         const body = await (error as { context?: { json?: () => Promise<{ error?: string; details?: string }> } }).context?.json?.();
         message = body?.details || body?.error || message;
@@ -438,12 +438,12 @@ export function useAddTransactionForm({
 
     const result = Array.isArray(data) ? data[0] : data;
     if (!result?.success) {
-      throw new Error(result?.error || 'Erro ao criar transação fixa');
+      throw new Error(result?.error || 'Erro ao criar lançamento fixo');
     }
 
     toast({
       title: 'Sucesso',
-      description: `Transação fixa criada com ${result.created_count} ocorrências`,
+      description: `Lançamento fixo criado com ${result.created_count} ocorrências`,
     });
 
     // ✅ P2-1 FIX: Usar hook centralizado para invalidação
@@ -477,7 +477,7 @@ export function useAddTransactionForm({
 
     toast({
       title: "Sucesso",
-      description: "Transação criada com sucesso",
+      description: "Lançamento criado com sucesso",
       variant: "default",
     });
   };

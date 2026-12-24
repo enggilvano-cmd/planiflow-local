@@ -67,12 +67,12 @@ export function FixedTransactionFilterDialog({
       </DialogTrigger>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Filtros de Transações Fixas</DialogTitle>
+          <DialogTitle>Filtros de Lançamentos Fixos</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">
             <label htmlFor="type" className="text-sm font-medium">
-              Tipo de Transação
+              Tipo de Lançamento
             </label>
             <Select
               value={filterType}
@@ -129,7 +129,7 @@ export function FixedTransactionFilterDialog({
 
           <div className="grid gap-2">
             <label htmlFor="provision" className="text-sm font-medium">
-              Provisão
+              Valor previsto
             </label>
             <Select value={isProvision} onValueChange={onIsProvisionChange}>
               <SelectTrigger id="provision">
@@ -137,8 +137,8 @@ export function FixedTransactionFilterDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas</SelectItem>
-                <SelectItem value="true">Apenas Provisões</SelectItem>
-                <SelectItem value="false">Excluir Provisões</SelectItem>
+                <SelectItem value="true">Apenas valores previstos</SelectItem>
+                <SelectItem value="false">Sem valores previstos</SelectItem>
               </SelectContent>
             </Select>
           </div>

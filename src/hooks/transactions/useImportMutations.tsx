@@ -388,7 +388,7 @@ export function useImportMutations() {
             
             // Validar tipo final
             if (transactionType !== 'income' && transactionType !== 'expense') {
-              throw new Error(`Tipo de transação não suportado: ${data.type}`);
+              throw new Error(`Tipo de lançamento não suportado: ${data.type}`);
             }
 
             const category_id = data.category ? categoryMap.get(data.category) || null : null;
@@ -456,7 +456,7 @@ export function useImportMutations() {
 
       toast({
         title: 'Importação concluída',
-        description: `✅ ${successCount} de ${transactionsData.length} transações importadas (${successRate}%) em ${elapsedTime}s${errorCount > 0 ? ` | ❌ ${errorCount} erros` : ''}`,
+        description: `✅ ${successCount} de ${transactionsData.length} lançamentos importados (${successRate}%) em ${elapsedTime}s${errorCount > 0 ? ` | ❌ ${errorCount} erros` : ''}`,
       });
 
     } catch (error: unknown) {

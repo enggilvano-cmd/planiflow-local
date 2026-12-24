@@ -117,7 +117,7 @@ export function ProvisionedTransactionsByCategory({
   }, [categoryTotals]);
 
   const isIncome = type === 'income';
-  const title = isIncome ? 'Receitas Provisionadas' : 'Despesas Provisionadas';
+  const title = isIncome ? 'Receitas Previstas' : 'Despesas Previstas';
   const icon = isIncome ? TrendingUp : TrendingDown;
   const Icon = icon;
   const colorClass = isIncome ? 'text-success' : 'text-destructive';
@@ -183,7 +183,7 @@ export function ProvisionedTransactionsByCategory({
           </div>
         ) : (
           <div className="text-center py-8 text-sm text-muted-foreground">
-            Nenhuma transação provisionada encontrada
+            Nenhum valor previsto encontrado
           </div>
         )}
       </CardContent>

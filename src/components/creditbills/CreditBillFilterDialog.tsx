@@ -63,7 +63,7 @@ export function CreditBillFilterDialog({
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Filtros de Faturas</DialogTitle>
+          <DialogTitle>Filtros de Cartões</DialogTitle>
           <DialogDescription>
             Configure os filtros para visualizar suas faturas de cartão
           </DialogDescription>

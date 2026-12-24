@@ -212,7 +212,7 @@ export function UserProfile() {
       case 'user': return 'Vitalício';
       case 'subscriber': return 'Assinante';
       case 'lifetime': return 'Vitalício';
-      case 'trial': return 'Trial';
+      case 'trial': return 'Teste grátis';
       case 'limited': return 'Limitado';
       default: return role;
     }

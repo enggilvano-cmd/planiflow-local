@@ -46,8 +46,8 @@ export function TransactionScopeDialog({
             </DialogTitle>
             <DialogDescription>
               {isDelete 
-                ? "Defina se deseja excluir apenas esta ocorrência ou toda a série de transações fixas."
-                : "Defina se deseja editar apenas esta ocorrência ou toda a série de transações fixas."
+                ? "Defina se deseja excluir apenas esta ocorrência ou toda a série de lançamentos fixos."
+                : "Defina se deseja editar apenas esta ocorrência ou toda a série de lançamentos fixos."
               }
             </DialogDescription>
           </DialogHeader>
@@ -62,8 +62,8 @@ export function TransactionScopeDialog({
                 <div className="font-medium">Apenas Esta Ocorrência</div>
                 <div className="text-sm text-muted-foreground">
                   {isDelete 
-                    ? "Excluir apenas esta transação específica"
-                    : "Editar apenas esta transação específica"
+                    ? "Excluir apenas este lançamento específico"
+                    : "Editar apenas este lançamento específico"
                   }
                 </div>
               </div>
@@ -78,8 +78,8 @@ export function TransactionScopeDialog({
                 <div className="font-medium">Esta e Próximas Ocorrências</div>
                 <div className="text-sm text-muted-foreground">
                   {isDelete 
-                    ? `Excluir esta e todas as futuras (${pendingCount > 0 ? `${pendingCount} pendentes` : 'transações adicionais'})`
-                    : `Editar esta e todas as futuras (${pendingCount > 0 ? `${pendingCount} pendentes` : 'transações adicionais'})`
+                    ? `Excluir esta e todas as futuras (${pendingCount > 0 ? `${pendingCount} pendentes` : 'lançamentos adicionais'})`
+                    : `Editar esta e todas as futuras (${pendingCount > 0 ? `${pendingCount} pendentes` : 'lançamentos adicionais'})`
                   }
                 </div>
               </div>
@@ -94,8 +94,8 @@ export function TransactionScopeDialog({
                 <div className="font-medium">Todas as Ocorrências</div>
                 <div className="text-sm text-muted-foreground">
                   {isDelete 
-                    ? "Excluir toda a série de transações fixas"
-                    : "Editar toda a série de transações fixas"
+                    ? "Excluir toda a série de lançamentos fixos"
+                    : "Editar toda a série de lançamentos fixos"
                   }
                 </div>
               </div>
@@ -118,12 +118,12 @@ export function TransactionScopeDialog({
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>
-            {isDelete ? "Excluir Transação Parcelada" : "Editar Transação Parcelada"}
+            {isDelete ? "Excluir Lançamento Parcelado" : "Editar Lançamento Parcelado"}
           </DialogTitle>
           <DialogDescription>
             {isDelete 
-              ? "Escolha o escopo da exclusão para esta transação parcelada."
-              : "Escolha o escopo da edição para esta transação parcelada."
+              ? "Escolha o escopo da exclusão para este lançamento parcelado."
+              : "Escolha o escopo da edição para este lançamento parcelado."
             }
           </DialogDescription>
         </DialogHeader>

@@ -95,7 +95,7 @@ export function useAccountHandlers() {
       const { data: transactions, error: checkError } = await supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('account_id', accountId).limit(1);
       if (checkError) {throw checkError;}
       if (transactions && transactions.length > 0) {
-        toast({ title: 'Não é possível excluir', description: 'Esta conta possui transações vinculadas. Exclua as transações primeiro ou transfira-as para outra conta.', variant: 'destructive' });
+        toast({ title: 'Não é possível excluir', description: 'Esta conta possui lançamentos vinculados. Exclua os lançamentos primeiro ou transfira-os para outra conta.', variant: 'destructive' });
         return;
       }
       const { data: transfers, error: transferCheckError } = await supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('to_account_id', accountId).limit(1);

@@ -45,16 +45,16 @@ export const TransactionHeader = ({ onAddTransaction, onExport, onImport, isHead
   return (
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
       <div>
-        <h1 className="text-title font-bold">Transações</h1>
+        <h1 className="text-title font-bold">Lançamentos</h1>
         <p className="text-body text-muted-foreground mt-1">
-          Gerencie todas as suas transações financeiras
+          Todos os seus lançamentos em um só lugar
         </p>
       </div>
       
       <div className="flex gap-2">
         <Button onClick={onAddTransaction} size="sm">
           <Plus className="h-4 w-4 mr-2" />
-          Adicionar Transação
+          Adicionar Lançamento
         </Button>
         <Button onClick={onExport} variant="outline" size="sm" disabled={!hasTransactions}>
           <FileDown className="h-4 w-4 mr-2" />

@@ -124,7 +124,7 @@ export function EditTransactionModal({
         return;
       }
 
-      const scopeDescription = editScope === "current" ? "Transação atual atualizada com sucesso" : 
+      const scopeDescription = editScope === "current" ? "Lançamento atual atualizado com sucesso" : 
                                editScope === "all" ? "Todas as parcelas atualizadas com sucesso" :
                                "Parcelas selecionadas atualizadas com sucesso";
       
@@ -164,7 +164,7 @@ export function EditTransactionModal({
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle className="text-headline">
-              Editar Transação
+              Editar Lançamento
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">

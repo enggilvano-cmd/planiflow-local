@@ -278,7 +278,7 @@ export function UserManagement() {
       case 'user':
         return 'Vitalício';
       case 'trial':
-        return 'Trial';
+        return 'Teste grátis';
       case 'subscriber':
         return 'Assinante';
       default:
@@ -431,7 +431,7 @@ export function UserManagement() {
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="admin">Administrador</SelectItem>
-                                <SelectItem value="trial">Trial</SelectItem>
+                                <SelectItem value="trial">Teste grátis</SelectItem>
                                 <SelectItem value="user">Vitalício</SelectItem>
                                 <SelectItem value="subscriber">Assinante</SelectItem>
                               </SelectContent>
@@ -602,7 +602,7 @@ export function UserManagement() {
                                 </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="admin">Administrador</SelectItem>
-                                  <SelectItem value="trial">Trial</SelectItem>
+                                  <SelectItem value="trial">Teste grátis</SelectItem>
                                   <SelectItem value="user">Vitalício</SelectItem>
                                   <SelectItem value="subscriber">Assinante</SelectItem>
                                 </SelectContent>

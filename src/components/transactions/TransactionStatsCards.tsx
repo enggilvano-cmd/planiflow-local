@@ -26,7 +26,7 @@ export function TransactionStatsCards({
             </div>
             <div>
               <p className="text-caption text-muted-foreground">
-                Total Transações
+                Total de Lançamentos
               </p>
               <div className="balance-text">
                 {totalCount}

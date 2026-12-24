@@ -48,11 +48,11 @@ const getFirstName = (fullName?: string | null) => {
 };
 
 const menuItems = [
-  { id: "dashboard", label: "Dashboard", icon: Home },
+  { id: "dashboard", label: "Início", icon: Home },
   { id: "accounts", label: "Contas", icon: CreditCard },
   { id: "categories", label: "Categorias", icon: Tag },
-  { id: "credit-bills", label: "Faturas de Cartão", icon: Receipt },
-  { id: "transactions", label: "Transações", icon: ArrowLeftRight },
+  { id: "credit-bills", label: "Cartões", icon: Receipt },
+  { id: "transactions", label: "Lançamentos", icon: ArrowLeftRight },
   { id: "fixed", label: "Planejamento", icon: Calendar },
   { id: "analytics", label: "Análises", icon: BarChart3 },
 ];
@@ -252,7 +252,7 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
                           {profile.role === 'admin' && '• Administrador'}
                           {profile.role === 'user' && '• Vitalício'}
                           {profile.role === 'subscriber' && '• Assinante'}
-                          {profile.role === 'trial' && '• Trial'}
+                          {profile.role === 'trial' && '• Teste grátis'}
                         </span>
                       </div>
                       {!isAdmin() && timeRemaining && (

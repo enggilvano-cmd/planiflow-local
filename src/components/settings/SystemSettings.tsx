@@ -65,14 +65,14 @@ export default function SystemSettings() {
         .upsert({
           setting_key: "trial_days",
           setting_value: daysValue.toString(),
-          description: "Número de dias do período de trial",
+          description: "Número de dias do teste grátis",
         }, { onConflict: 'setting_key' });
 
       if (error) {throw error;}
 
       toast({
         title: "Configuração salva",
-        description: "O período de trial foi atualizado com sucesso.",
+        description: "O período de teste grátis foi atualizado.",
       });
     } catch (error) {
       logger.error("Error saving trial days:", error);
@@ -99,7 +99,7 @@ export default function SystemSettings() {
         <TabsContent value="settings" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-headline">Período de Trial</CardTitle>
+              <CardTitle className="text-headline">Teste grátis</CardTitle>
               <CardDescription className="text-body">
                 Configure o número de dias do período de teste para novos usuários
               </CardDescription>
@@ -107,7 +107,7 @@ export default function SystemSettings() {
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="trial-days" className="text-caption">
-                  Dias de Trial
+                  Dias de teste grátis
                 </Label>
                 <div className="flex gap-2">
                   <Input

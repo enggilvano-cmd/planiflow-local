@@ -338,7 +338,7 @@ export function useTransactions(params: UseTransactionsParams = {}) {
       // Em modo head o PostgREST não devolve corpo: um erro chega como count null.
       // Tratar como falha (em vez de mostrar 0 silenciosamente).
       if (count === null) {
-        throw new Error('Falha ao contar transações (resposta sem contagem)');
+        throw new Error('Falha ao contar lançamentos (resposta sem contagem)');
       }
       return count;
     },

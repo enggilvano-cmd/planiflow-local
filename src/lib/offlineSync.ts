@@ -592,7 +592,7 @@ class OfflineSyncManager {
               if (conflicts.length > 0) {
                 logger.warn(`Conflicts detected for ${targetId}:`, conflicts);
                 // Apply last-write-wins strategy with user notification
-                toast.warning(`Conflito detectado em ${payload.updates?.description || 'transação'}. Aplicando última alteração.`);
+                toast.warning(`Conflito detectado em ${payload.updates?.description || 'lançamento'}. Aplicando última alteração.`);
               }
             }
           }

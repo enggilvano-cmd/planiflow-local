@@ -170,7 +170,7 @@ export function useTransactionsPageLogic({
     if (filterIsProvision !== "all") {
       chips.push({
         id: "isProvision",
-        label: filterIsProvision === "true" ? "Provisão" : "Não Provisão",
+        label: filterIsProvision === "true" ? "Valor previsto" : "Sem valor previsto",
         value: filterIsProvision,
         onRemove: () => onFilterIsProvisionChange("all"),
       });
@@ -456,12 +456,12 @@ export function useTransactionsPageLogic({
       
       toast({
         title: "Sucesso",
-        description: `${transactions.length} transação${transactions.length !== 1 ? 'ões' : ''} exportada${transactions.length !== 1 ? 's' : ''} com sucesso`,
+        description: `${transactions.length} lançamento${transactions.length !== 1 ? 's' : ''} exportado${transactions.length !== 1 ? 's' : ''} com sucesso`,
       });
     } catch (error) {
       toast({
         title: "Erro",
-        description: "Erro ao exportar transações",
+        description: "Erro ao exportar lançamentos",
         variant: "destructive",
       });
     }

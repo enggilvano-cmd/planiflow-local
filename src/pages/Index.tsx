@@ -318,7 +318,7 @@ const PlaniFlowApp = () => {
   const handleClearAllData = async () => {
     if (!user) {return;}
     
-    if (!window.confirm("ATENÇÃO: Isso apagará TODOS os dados (transações, contas, categorias). Esta ação é irreversível.")) {
+    if (!window.confirm("ATENÇÃO: Isso apagará TODOS os dados (lançamentos, contas, categorias). Esta ação é irreversível.")) {
       return;
     }
 
@@ -434,7 +434,7 @@ const PlaniFlowApp = () => {
       toast({
         title: "Sucesso",
         description: scope === 'current' 
-          ? "Transação marcada como paga" 
+          ? "Lançamento marcado como pago" 
           : scope === 'all' 
           ? "Todas as parcelas marcadas como pagas"
           : "Parcelas selecionadas marcadas como pagas",
@@ -447,7 +447,7 @@ const PlaniFlowApp = () => {
     } catch (error) {
       toast({
         title: "Erro",
-        description: "Erro ao marcar transação como paga",
+        description: "Erro ao marcar lançamento como pago",
         variant: "destructive",
       });
     }
@@ -736,13 +736,13 @@ const PlaniFlowApp = () => {
                   
                   toast({
                     title: "Sucesso",
-                    description: `${filteredTransactions.length} transação${filteredTransactions.length !== 1 ? 'ões' : ''} exportada${filteredTransactions.length !== 1 ? 's' : ''} com sucesso`,
+                    description: `${filteredTransactions.length} lançamento${filteredTransactions.length !== 1 ? 's' : ''} exportado${filteredTransactions.length !== 1 ? 's' : ''} com sucesso`,
                   });
                 } catch (error) {
                   logger.error('Erro ao exportar:', error);
                   toast({
                     title: "Erro",
-                    description: "Erro ao exportar transações",
+                    description: "Erro ao exportar lançamentos",
                     variant: "destructive",
                   });
                 }
@@ -825,7 +825,7 @@ const PlaniFlowApp = () => {
         />
       </FormErrorBoundary>
 
-      <FormErrorBoundary fallbackMessage="Erro ao abrir formulário de transação">
+      <FormErrorBoundary fallbackMessage="Erro ao abrir formulário de lançamento">
         <AddTransactionModal
           open={addTransactionModalOpen}
           onOpenChange={setAddTransactionModalOpen}
@@ -855,7 +855,7 @@ const PlaniFlowApp = () => {
         />
       </FormErrorBoundary>
 
-      <FormErrorBoundary fallbackMessage="Erro ao abrir importação de transações">
+      <FormErrorBoundary fallbackMessage="Erro ao abrir importação de lançamentos">
         <ImportTransactionsModal
           open={importTransactionsModalOpen}
           onOpenChange={setImportTransactionsModalOpen}
@@ -874,7 +874,7 @@ const PlaniFlowApp = () => {
         />
       </FormErrorBoundary>
 
-      <FormErrorBoundary fallbackMessage="Erro ao abrir edição de transação">
+      <FormErrorBoundary fallbackMessage="Erro ao abrir edição de lançamento">
         <EditTransactionModal
           open={editTransactionModalOpen}
           onOpenChange={setEditTransactionModalOpen}

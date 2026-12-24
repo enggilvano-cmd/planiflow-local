@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
           'Parcela Atual': tx.current_installment || '',
         }));
         const transactionsWs = XLSX.utils.json_to_sheet(transactionsData);
-        XLSX.utils.book_append_sheet(wb, transactionsWs, 'Transações');
+        XLSX.utils.book_append_sheet(wb, transactionsWs, 'Lançamentos');
 
         // Converter para buffer
         const wbout = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });

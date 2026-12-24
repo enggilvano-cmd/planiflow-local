@@ -27,7 +27,7 @@ export const syncTransaction: SyncHandler = async ({ operation, payload, ctx, or
     'Transaction function invocation timed out after 30s'
   );
   logger.info('🔄 [SYNC] Resposta:', JSON.stringify({ data: response.data, error: response.error }, null, 2));
-  await assertInvokeOk(response, 'Criar transação');
+  await assertInvokeOk(response, 'Criar lançamento');
 
   const responseData = response.data as { transaction?: { id: string } };
   await recordTempId(ctx, originalTempId, responseData?.transaction?.id);
@@ -37,14 +37,14 @@ export const syncEdit: SyncHandler = async ({ payload }) => {
   // Telas diferentes enfileiram `id` ou `transaction_id`; a função exige transaction_id
   const editBody = { ...payload, transaction_id: payload.transaction_id ?? payload.id };
   if (!editBody.transaction_id) {
-    throw new Error('Editar transação: operação sem ID da transação');
+    throw new Error('Editar lançamento: operação sem ID do lançamento');
   }
   await assertInvokeOk(
     await timed(
       supabase.functions.invoke('atomic-edit-transaction', { body: editBody }),
       'Edit transaction function invocation timed out after 30s'
     ),
-    'Editar transação'
+    'Editar lançamento'
   );
 };
 
@@ -77,7 +77,7 @@ export const syncDelete: SyncHandler = async ({ payload, userId }) => {
   const deleteId = payload.p_transaction_id || payload.transaction_id || payload.id;
   const deleteScope = payload.p_scope || payload.scope || 'current';
   if (!deleteId) {
-    throw new Error('Excluir transação: operação sem ID da transação');
+    throw new Error('Excluir lançamento: operação sem ID do lançamento');
   }
   const response = await timed(
     supabase.rpc('atomic_delete_transaction', {
@@ -87,14 +87,14 @@ export const syncDelete: SyncHandler = async ({ payload, userId }) => {
     }),
     'Delete transaction RPC timed out after 30s'
   );
-  assertDbOk(response, 'Excluir transação');
+  assertDbOk(response, 'Excluir lançamento');
   const record = (Array.isArray(response.data) ? response.data[0] : response.data) as RecordResult | null;
   // Já excluída (outro dispositivo ou tentativa anterior que chegou ao servidor) = sucesso idempotente
   if (record?.success === false && record.message === 'Transaction not found') {
     logger.info('Transaction already deleted on server, treating delete as done');
     return;
   }
-  assertRecordOk(record, 'Excluir transação');
+  assertRecordOk(record, 'Excluir lançamento');
 };
 
 export const syncTransfer: SyncHandler = async ({ operation, payload }) => {
@@ -130,7 +130,7 @@ export const syncAddFixedTransaction: SyncHandler = async ({ operation, payload 
       supabase.functions.invoke('atomic-create-fixed', { body: payload }),
       'Add fixed transaction function invocation timed out after 30s'
     ),
-    'Criar transação fixa'
+    'Criar lançamento fixo'
   );
   // A série real chega no sync-down; a cópia temporária da tela de fixas sai
   if (isTempIdValue(operation.data?.id)) {

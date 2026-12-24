@@ -151,7 +151,7 @@ function readRow(row: Record<string, unknown>): ParsedRow {
     diaDoMes: parseInt(String(extractValue(row, ['Dia do Mês', 'Day of Month', 'diaDoMes', 'dia']) || '0')),
     mesesGerados: parseInt(String(extractValue(row, ['Meses Gerados', 'Generated Months', 'mesesGerados', 'meses']) || '0')),
     isProvision: PROVISION_YES.includes(normalizeString(
-      text(['Provisão', 'Provision', 'provisao', 'provision', 'is_provision', 'provisionado', 'é provisão', 'e provisao']),
+      text(['Valor previsto', 'Valor Previsto', 'Previsto', 'valor previsto', 'Provisão', 'Provision', 'provisao', 'provision', 'is_provision', 'provisionado', 'é provisão', 'e provisao']),
     )),
   };
 }
@@ -279,7 +279,7 @@ export const TEMPLATE_COLUMN_WIDTHS = [30, 12, 12, 25, 20, 12, 15, 12].map((wch)
 export function buildTemplateRows(accountName = 'Conta Corrente'): Record<string, string | number>[] {
   const row = (descricao: string, valor: number, tipo: string, categoria: string, dia: number, meses: number, provisao: string): Record<string, string | number> => ({
     'Descrição': descricao, 'Valor': valor, 'Tipo': tipo, 'Conta': accountName,
-    'Categoria': categoria, 'Dia do Mês': dia, 'Meses Gerados': meses, 'Provisão': provisao,
+    'Categoria': categoria, 'Dia do Mês': dia, 'Meses Gerados': meses, 'Valor previsto': provisao,
   });
   return [
     row('Aluguel', 1500.00, 'Despesa', 'Habitação', 5, 12, 'Não'),

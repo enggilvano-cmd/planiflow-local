@@ -408,7 +408,7 @@ export function useOfflineAccountMutations() {
                     logger.error('Failed to create initial balance transaction', txError);
                     toast({
                         title: 'Aviso',
-                        description: 'Saldo atualizado, mas houve erro ao registrar a transação de histórico.',
+                        description: 'Saldo atualizado, mas houve erro ao registrar o lançamento de histórico.',
                         variant: 'default'
                     });
                 }

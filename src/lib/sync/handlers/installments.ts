@@ -75,7 +75,7 @@ export const syncAddInstallments: SyncHandler = async ({ operation, payload, use
     }
     const record = await createInstallment(userId, transaction, keys[i], i);
     if (!record || record.success === false) {
-      throw new Error(record?.error_message || 'Erro ao criar transação parcelada no sync');
+      throw new Error(record?.error_message || 'Erro ao criar lançamento parcelado na sincronização');
     }
     if (record.transaction_id) {
       createdIds.push(record.transaction_id);

@@ -21,7 +21,7 @@ export const QuickActions = ({ onAddTransaction, onTransfer }: QuickActionsProps
           variant="outline"
         >
           <Plus className="h-5 w-5" />
-          <span className="text-caption">Nova Transação</span>
+          <span className="text-caption">Novo Lançamento</span>
         </Button>
         
         <Button
@@ -39,7 +39,7 @@ export const QuickActions = ({ onAddTransaction, onTransfer }: QuickActionsProps
           variant="outline"
         >
           <CreditCard className="h-5 w-5" />
-          <span className="text-caption">Faturas</span>
+          <span className="text-caption">Cartões</span>
         </Button>
       </div>
     </Card>

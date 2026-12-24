@@ -116,14 +116,14 @@ export function useOfflineTransactionMutations() {
         
         toast({
           title: 'Modo Offline',
-          description: 'Transação será sincronizada quando houver conexão.',
+          description: 'O lançamento será sincronizado quando houver conexão.',
           duration: 3000,
         });
       } catch (error) {
         logger.error('Failed to queue add transaction:', error);
         toast({ 
           title: 'Erro', 
-          description: 'Não foi possível salvar a transação offline', 
+          description: 'Não foi possível salvar o lançamento offline', 
           variant: 'destructive' 
         });
         throw error;

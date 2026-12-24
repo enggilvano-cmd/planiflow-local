@@ -67,9 +67,9 @@ const EXCEL_EPOCH = new Date(1899, 11, 30);
 
 /** Cabeçalhos aceitos (exportações em pt, en e es). */
 export const HEADERS = {
-  date: ['Data', 'Date', 'Fecha', 'Data da Transação'],
-  description: ['Descrição', 'Description', 'Descripción', 'Descrição da Transação'],
-  category: ['Categoria', 'Category', 'Categoría', 'Categoria da Transação'],
+  date: ['Data', 'Date', 'Fecha', 'Data da Transação', 'Data do Lançamento'],
+  description: ['Descrição', 'Description', 'Descripción', 'Descrição da Transação', 'Descrição do Lançamento'],
+  category: ['Categoria', 'Category', 'Categoría', 'Categoria da Transação', 'Categoria do Lançamento'],
   type: ['Tipo', 'Type'],
   account: ['Conta', 'Account', 'Cuenta', 'Conta de Origem'],
   toAccount: ['Conta Destino', 'To Account', 'Cuenta Destino', 'Conta de Destino'],

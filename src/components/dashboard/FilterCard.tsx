@@ -49,7 +49,7 @@ export function FilterCard({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todas as Transações</SelectItem>
+                <SelectItem value="all">Todos os Lançamentos</SelectItem>
                 <SelectItem value="current_month">Mês Atual</SelectItem>
                 <SelectItem value="month_picker">Navegar por Mês</SelectItem>
                 <SelectItem value="custom">Período Personalizado</SelectItem>
