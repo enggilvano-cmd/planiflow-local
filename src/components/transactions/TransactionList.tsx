@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { ATTENTION_BADGE, FORECAST_BADGE, pendingState } from "@/lib/forecast";
 import { TrendingUp, TrendingDown, ArrowLeftRight, ArrowDownLeft, ArrowUpRight, ArrowRightLeft, ArrowRight, ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -104,13 +105,18 @@ export const TransactionList = memo(({
                   </Badge>
                 )}
                 {transaction.is_provision && (
-                  <Badge variant="secondary" className="text-xs bg-muted text-muted-foreground hover:bg-muted/80">
+                  <Badge className={`text-xs ${FORECAST_BADGE}`}>
                     Previsto
                   </Badge>
                 )}
-                {transaction.status === "pending" && (
-                  <Badge variant="destructive" className="text-xs">
+                {pendingState(transaction.status, transaction.date) === "upcoming" && (
+                  <Badge className={`text-xs ${FORECAST_BADGE}`}>
                     Pendente
+                  </Badge>
+                )}
+                {pendingState(transaction.status, transaction.date) === "overdue" && (
+                  <Badge className={`text-xs ${ATTENTION_BADGE}`}>
+                    Atrasado
                   </Badge>
                 )}
               </div>

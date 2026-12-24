@@ -2,6 +2,7 @@ import type { Account, Transaction, CreditBill } from '@/types'
 import { formatCurrency } from '@/lib/formatters'
 import { format, isPast } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
+import { ATTENTION_BADGE, FORECAST_BADGE } from '@/lib/forecast'
 import { ptBR } from 'date-fns/locale'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -75,12 +76,16 @@ export function CreditBillDetailsModal({ bill, onClose }: CreditBillDetailsModal
                 {bill.account.name} - {format(parseLocalDate(bill.due_date), 'MMMM/yyyy', { locale: ptBR })}
               </span>
               <div className="flex gap-2 flex-shrink-0">
-                <Badge variant={isClosed ? 'secondary' : 'outline'}>
-                  {isClosed ? 'Fechada' : 'Aberta'}
-                </Badge>
-                <Badge variant={isPaid ? 'default' : 'destructive'}>
-                  {isPaid ? 'Paga' : 'Pendente'}
-                </Badge>
+                {isClosed ? (
+                  <Badge variant="secondary">Fechada</Badge>
+                ) : (
+                  <Badge className={FORECAST_BADGE}>Aberta</Badge>
+                )}
+                {isPaid ? (
+                  <Badge variant="default">Paga</Badge>
+                ) : isClosed ? (
+                  <Badge className={ATTENTION_BADGE}>Pendente</Badge>
+                ) : null}
               </div>
             </div>
           </DialogTitle>

@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { FORECAST_BADGE } from "@/lib/forecast";
 import { Button } from "@/components/ui/button";
 import { TrendingUp, TrendingDown, CalendarPlus, MoreVertical, Edit, Trash2 } from "lucide-react";
 import { format } from "date-fns";
@@ -105,7 +106,7 @@ export const FixedTransactionList = memo(({
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-medium truncate">{transaction.description}</span>
                 {transaction.is_provision && (
-                  <Badge variant="secondary" className="text-xs bg-muted text-muted-foreground hover:bg-muted/80">
+                  <Badge className={`text-xs ${FORECAST_BADGE}`}>
                     Previsto
                   </Badge>
                 )}
