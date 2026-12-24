@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock do Supabase: devolve o "último filho" configurado e captura o insert
 let lastChildDate: string | null = null;
+// Meses já gerados (mais recente primeiro), quando o teste precisa dos valores
+let recentRows: Record<string, unknown>[] | null = null;
 let inserted: Record<string, unknown>[] = [];
 let failInsertFor: string | null = null;
 
@@ -12,7 +14,7 @@ vi.mock('@/integrations/supabase/client', () => ({
         select: () => chain,
         eq: (_col: string, value: string) => { (chain as { parentId?: string }).parentId = value; return chain; },
         order: () => chain,
-        limit: async () => ({ data: lastChildDate ? [{ date: lastChildDate }] : [], error: null }),
+        limit: async () => ({ data: recentRows ?? (lastChildDate ? [{ date: lastChildDate }] : []), error: null }),
         insert: async (rows: Record<string, unknown>[]) => {
           if (failInsertFor && rows[0]?.parent_transaction_id === failInsertFor) {
             return { error: { message: 'falha simulada' } };
@@ -26,14 +28,14 @@ vi.mock('@/integrations/supabase/client', () => ({
   },
 }));
 
-import { generateNext12Months, generateNext12MonthsForAll, type FixedParent } from '@/lib/fixedGeneration';
+import { generateNext12Months, generateNext12MonthsForAll, seriesTemplate, type FixedParent, type RecentOccurrence } from '@/lib/fixedGeneration';
 
 const parent = (over: Partial<FixedParent> = {}): FixedParent => ({
   id: 'p1', description: 'Aluguel', amount: -1000, date: '2026-01-31', type: 'expense',
   category_id: 'c1', account_id: 'a1', is_provision: false, ...over,
 });
 
-beforeEach(() => { lastChildDate = null; inserted = []; failInsertFor = null; });
+beforeEach(() => { lastChildDate = null; recentRows = null; inserted = []; failInsertFor = null; });
 
 describe('generateNext12Months', () => {
   it('gera 12 meses a partir do mês seguinte ao último filho', async () => {
@@ -81,5 +83,67 @@ describe('generateNext12MonthsForAll', () => {
     expect(summary.skipped).toBe(1);
     expect(summary.failed).toEqual([{ description: 'Luz', error: 'falha simulada' }]);
     expect(progress).toEqual([1, 2, 3, 4]);
+  });
+});
+
+// Observação do usuário (24/12): editar "todas" não atualizava o modelo; ao gerar
+// os próximos meses o valor antigo voltava (a geração copiava o principal).
+describe('seriesTemplate: de onde copiar os próximos meses', () => {
+  const occ = (date: string, amount: number, description = 'Aluguel', o: Partial<RecentOccurrence> = {}): RecentOccurrence =>
+    ({ date, amount, description, category_id: 'c1', account_id: 'a1', ...o });
+
+  it('edição de todas: os meses recentes mandam, não o principal', () => {
+    const t = seriesTemplate(parent({ date: '2027-01-05' }), [occ('2027-03-10', -1200, 'Aluguel novo'), occ('2027-02-10', -1200, 'Aluguel novo')]);
+    expect(t).toEqual({ description: 'Aluguel novo', amount: -1200, category_id: 'c1', account_id: 'a1', dayOfMonth: 10 });
+  });
+
+  it('exceção só no último mês (apenas esta) não se espalha', () => {
+    const t = seriesTemplate(parent(), [occ('2027-03-05', -1500), occ('2027-02-05', -1000), occ('2027-01-05', -1000)]);
+    expect(t.amount).toBe(-1000);
+  });
+
+  it('esta e as próximas a partir do penúltimo mês vale', () => {
+    const t = seriesTemplate(parent(), [occ('2027-03-05', -1300), occ('2027-02-05', -1300), occ('2027-01-05', -1000)]);
+    expect(t.amount).toBe(-1300);
+  });
+
+  it('empate: vale o mais recente; conta e categoria também acompanham', () => {
+    const t = seriesTemplate(parent(), [occ('2027-02-05', -900, 'Aluguel', { account_id: 'a2', category_id: 'c9' }), occ('2027-01-05', -1000)]);
+    expect(t).toMatchObject({ amount: -900, account_id: 'a2', category_id: 'c9' });
+  });
+
+  it('dia 31 cortado em meses curtos continua 31', () => {
+    const t = seriesTemplate(parent({ date: '2026-01-31' }), [occ('2027-02-28', -1000), occ('2027-01-31', -1000), occ('2026-12-31', -1000)]);
+    expect(t.dayOfMonth).toBe(31);
+  });
+
+  it('dia 31 com dois meses de 30 dias entre os 3 recentes continua 31', () => {
+    const t = seriesTemplate(parent({ date: '2026-01-31' }), [occ('2027-06-30', -1000), occ('2027-05-31', -1000), occ('2027-04-30', -1000)]);
+    expect(t.dayOfMonth).toBe(31);
+  });
+
+  it('série do dia 30 com fevereiro no meio continua 30', () => {
+    const t = seriesTemplate(parent({ date: '2026-01-30' }), [occ('2027-03-30', -1000), occ('2027-02-28', -1000), occ('2027-01-30', -1000)]);
+    expect(t.dayOfMonth).toBe(30);
+  });
+
+  it('um mês com a data ajustada sozinho não muda o dia da série', () => {
+    const t = seriesTemplate(parent({ date: '2026-01-10' }), [occ('2027-03-12', -1000), occ('2027-02-10', -1000), occ('2027-01-10', -1000)]);
+    expect(t.dayOfMonth).toBe(10);
+  });
+
+  it('sem meses gerados: usa o principal', () => {
+    expect(seriesTemplate(parent({ date: '2026-11-10' }), [])).toEqual({ description: 'Aluguel', amount: -1000, category_id: 'c1', account_id: 'a1', dayOfMonth: 10 });
+  });
+
+  it('gerar depois de editar "todas" usa o valor, o nome e o dia novos', async () => {
+    recentRows = [
+      { date: '2027-03-10', description: 'Aluguel novo', amount: -1200, category_id: 'c1', account_id: 'a1' },
+      { date: '2027-02-10', description: 'Aluguel novo', amount: -1200, category_id: 'c1', account_id: 'a1' },
+    ];
+    await generateNext12Months(parent({ date: '2027-01-05' }), 'u1');
+    expect(inserted).toHaveLength(12);
+    expect(inserted[0]).toMatchObject({ date: '2027-04-10', amount: -1200, description: 'Aluguel novo' });
+    expect(inserted.every((r) => r.amount === -1200 && r.description === 'Aluguel novo')).toBe(true);
   });
 });

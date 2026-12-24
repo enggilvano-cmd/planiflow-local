@@ -33,20 +33,88 @@ export interface GenerationSummary {
 
 const MONTHS = 12;
 
+/** Mês já gerado da série (mais recente primeiro). */
+export interface RecentOccurrence {
+  date: string;
+  description?: string;
+  amount?: number;
+  category_id?: string | null;
+  account_id?: string;
+}
+
+export interface SeriesTemplate {
+  description: string;
+  amount: number;
+  category_id: string | null;
+  account_id: string;
+  dayOfMonth: number;
+}
+
+/**
+ * De onde copiar os próximos meses. Antes era sempre o lançamento principal,
+ * que editar "todas" (com o 1º mês pago) ou editar pelos Lançamentos não
+ * atualiza: gerar trazia de volta o valor, o nome e o dia antigos.
+ *
+ * - Valores: os mais frequentes entre os 3 meses mais recentes (empate: o mais
+ *   recente). Uma edição de "todas"/"esta e as próximas" vale; uma exceção só
+ *   no último mês ("apenas esta") não se espalha para os 12 seguintes.
+ * - Dia: o mais comum entre os mesmos 3 meses. Um dia que é o último do mês
+ *   (28/02, 30/04) também conta para dias maiores (série do dia 31). Assim um
+ *   mês com a data ajustada sozinho (ex.: 12 numa série do dia 10) não muda a
+ *   série, e uma mudança de dia em "todas" vale.
+ * - Série ainda sem meses gerados: o próprio principal.
+ */
+export function seriesTemplate(parent: FixedParent, recent: RecentOccurrence[]): SeriesTemplate {
+  const parentDay = parseLocalDate(toLocalDateString(parent.date)).getDate();
+  const fromParent = { description: parent.description, amount: parent.amount, category_id: parent.category_id, account_id: parent.account_id };
+
+  const candidates = recent.slice(0, 3).filter((r) => r.amount !== undefined && r.description !== undefined && r.account_id !== undefined);
+  let values = fromParent;
+  if (candidates.length > 0) {
+    const counts = new Map<string, { n: number; first: number; v: typeof fromParent }>();
+    candidates.forEach((r, i) => {
+      const v = { description: r.description as string, amount: Number(r.amount), category_id: r.category_id ?? null, account_id: r.account_id as string };
+      const key = JSON.stringify([v.description, v.amount, v.category_id, v.account_id]);
+      const cur = counts.get(key);
+      if (cur) {cur.n++;} else {counts.set(key, { n: 1, first: i, v });}
+    });
+    values = [...counts.values()].sort((a, b) => b.n - a.n || a.first - b.first)[0].v;
+  }
+
+  const dayOfMonth = recent.length > 0 ? seriesDay(recent.slice(0, 3)) : parentDay;
+
+  return { ...values, dayOfMonth };
+}
+
+/** Dia mais comum entre os meses dados (mais recente primeiro), contando o fim de mês. */
+function seriesDay(recent: RecentOccurrence[]): number {
+  const occ = recent.map((r) => {
+    const d = parseLocalDate(r.date);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return { day: d.getDate(), isMonthEnd: d.getDate() === lastDay };
+  });
+  const candidates = [...new Set(occ.map((o) => o.day))];
+  const score = (c: number) => occ.filter((o) => o.day === c || (o.isMonthEnd && c >= o.day)).length;
+  // maior pontuação; empate: o dia do mês mais recente entre os empatados
+  return candidates.sort((a, b) => score(b) - score(a) || occ.findIndex((o) => o.day === a) - occ.findIndex((o) => o.day === b))[0];
+}
+
 /** Gera 12 meses a partir do mês seguinte ao último já gerado. Retorna quantos criou. */
 export async function generateNext12Months(parent: FixedParent, userId: string): Promise<number> {
-  const { data: last, error: lastError } = await supabase
+  const { data: recent, error: lastError } = await supabase
     .from('transactions')
-    .select('date')
+    .select('date, description, amount, category_id, account_id')
     .eq('parent_transaction_id', parent.id)
     .order('date', { ascending: false })
-    .limit(1);
+    .limit(MONTHS);
 
   if (lastError) {throw lastError;}
 
+  const occurrences = (recent ?? []) as RecentOccurrence[];
   const parentDate = parseLocalDate(toLocalDateString(parent.date));
-  const base = last && last.length > 0 ? parseLocalDate(last[0].date) : parentDate;
-  const dayOfMonth = parentDate.getDate();
+  const base = occurrences.length > 0 ? parseLocalDate(occurrences[0].date) : parentDate;
+  const template = seriesTemplate(parent, occurrences);
+  const dayOfMonth = template.dayOfMonth;
 
   const rows: TablesInsert<'transactions'>[] = [];
   for (let i = 1; i <= MONTHS; i++) {
@@ -57,12 +125,12 @@ export async function generateNext12Months(parent: FixedParent, userId: string):
     const date = new Date(year, month, Math.min(dayOfMonth, lastDay));
 
     rows.push({
-      description: parent.description,
-      amount: parent.amount,
+      description: template.description,
+      amount: template.amount,
       date: toLocalDateString(date),
       type: parent.type as TablesInsert<'transactions'>['type'],
-      category_id: parent.category_id,
-      account_id: parent.account_id,
+      category_id: template.category_id,
+      account_id: template.account_id,
       status: 'pending',
       user_id: userId,
       is_fixed: true,
