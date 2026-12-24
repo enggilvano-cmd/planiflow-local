@@ -81,7 +81,7 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
       className={cn(
         "transition-all duration-300 ease-out",
         isMobile 
-          ? "top-14 h-[calc(100svh-3.5rem)] w-[280px] max-w-[85vw]" 
+          ? "top-14 h-[calc(100svh-3.5rem)] w-[280px] max-w-[85vw] bg-transparent border-r-0 shadow-none" 
           : isCollapsed 
             ? "z-[50] top-14 h-[calc(100svh-3.5rem)] group-data-[side=left]:border-r-0" 
             : "w-56 lg:w-64 xl:w-72 z-[50] top-14 h-[calc(100svh-3.5rem)] group-data-[side=left]:border-r-0"
@@ -93,9 +93,9 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
       <SidebarContent 
         className={cn(
           "overflow-hidden",
-          isMobile
-            ? "m-0" // celular: a própria gaveta é o card (sem moldura em volta)
-            : cn("rounded-2xl border border-border/60 shadow-[var(--shadow-card)]", isCollapsed ? "m-2" : "m-3")
+          // Card arredondado como os demais; no celular a gaveta é transparente (sem moldura em volta)
+          "rounded-xl sm:rounded-2xl border border-border/60 shadow-[var(--shadow-card)]",
+          isCollapsed && !isMobile ? "m-2" : "m-3"
         )}
         style={{ background: 'var(--gradient-card)' }}
       >
