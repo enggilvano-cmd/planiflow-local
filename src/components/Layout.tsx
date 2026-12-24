@@ -83,8 +83,8 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
         isMobile 
           ? "fixed inset-y-0 left-0 w-[280px] max-w-[85vw] z-[70]" 
           : isCollapsed 
-            ? "w-[72px] z-[70]" 
-            : "w-56 lg:w-64 xl:w-72 z-[70]"
+            ? "w-[72px] z-[50] top-14 h-[calc(100svh-3.5rem)]" 
+            : "w-56 lg:w-64 xl:w-72 z-[50] top-14 h-[calc(100svh-3.5rem)]"
       )}
       collapsible={isMobile ? "offcanvas" : "icon"}
       variant={isMobile ? "floating" : "sidebar"}
@@ -94,7 +94,8 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
           "backdrop-blur-xl border-r shadow-lg h-full bg-sidebar border-sidebar-border"
         )}
       >
-        {/* Header - Responsive design */}
+        {/* Header - Responsive design (no computador o botão de menu fica no topo azul) */}
+        {isMobile ? (
         <div className={cn(
           "border-b border-border/30 flex items-center justify-end",
           isMobile 
@@ -108,6 +109,9 @@ function AppSidebar({ currentPage, onPageChange }: { currentPage: string; onPage
             isMobile ? "h-8 w-8" : "h-9 w-9"
           )} />
         </div>
+        ) : (
+          <div className="pt-4" />
+        )}
 
         <SidebarGroup>
           <SidebarGroupContent className={cn(
@@ -304,7 +308,6 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
   const isMobile = useIsMobile();
   const { profile, isAdmin, signOut } = useOfflineAuth();
   const { requestSignOut, signOutDialog } = useSafeSignOut(signOut);
-  const { open } = useSidebar();
   const mainRef = React.useRef<HTMLElement>(null);
   const { isVisible } = useScrollDirection(mainRef.current);
   
@@ -402,25 +405,33 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
           )}>
           {/* Desktop Header - Fixed bar with same style as mobile */}
           {!isMobile && (
-            <header className="fixed top-0 left-0 right-0 z-[60] h-14 bg-brand-night shadow-sm transition-all duration-300">
-              <div className="flex items-center justify-center h-full px-4 transition-all duration-300"
-                style={{
-                  marginLeft: open ? 'var(--sidebar-width, 224px)' : '72px',
-                  width: open ? 'calc(100% - var(--sidebar-width, 224px))' : 'calc(100% - 72px)',
-                  position: 'relative'
-                }}>
-                {/* Center: All elements in one line - buttons, logo, notification */}
-                <div className="flex items-center gap-3">
-                  {/* Action buttons */}
+            <header className="fixed top-0 left-0 right-0 z-[60] h-14 bg-brand-night shadow-sm">
+              {/* Igual ao celular: menu e marca à esquerda, ações no centro, sino à direita (faixa na largura toda) */}
+              <div className="grid h-full grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
+                <div className="flex items-center gap-3 justify-self-start">
+                  <SidebarTrigger className="h-10 w-10 text-white hover:bg-white/10 hover:text-white rounded-xl transition-all duration-200 flex items-center justify-center">
+                    <div className="w-5 h-5 flex flex-col justify-center gap-1">
+                      <div className="w-full h-0.5 bg-white rounded-full"></div>
+                      <div className="w-full h-0.5 bg-white rounded-full"></div>
+                      <div className="w-full h-0.5 bg-white rounded-full"></div>
+                    </div>
+                  </SidebarTrigger>
+                  <div className="flex items-center gap-2 cursor-pointer" onClick={() => handlePageChange('dashboard')}>
+                    <BrandSymbol variant="onDark" className="h-7 w-7" />
+                    <h1 className="text-base font-bold tracking-tight text-white">PlaniFlow</h1>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-self-center">
                   {currentPage === 'dashboard' && dashboardHeaderCallbacks && (
                     <div className="topbar-actions">
-                    <DashboardHeader
-                      onTransfer={dashboardHeaderCallbacks.onTransfer}
-                      onAddExpense={dashboardHeaderCallbacks.onAddExpense}
-                      onAddIncome={dashboardHeaderCallbacks.onAddIncome}
-                      onAddCreditExpense={dashboardHeaderCallbacks.onAddCreditExpense}
-                      isHeaderVersion={true}
-                    />
+                      <DashboardHeader
+                        onTransfer={dashboardHeaderCallbacks.onTransfer}
+                        onAddExpense={dashboardHeaderCallbacks.onAddExpense}
+                        onAddIncome={dashboardHeaderCallbacks.onAddIncome}
+                        onAddCreditExpense={dashboardHeaderCallbacks.onAddCreditExpense}
+                        isHeaderVersion={true}
+                      />
                     </div>
                   )}
                   {currentPage !== 'dashboard' && pageHeaderButtons && (
@@ -428,26 +439,10 @@ function LayoutContent({ children, currentPage, onPageChange, onNavigate, dashbo
                       {pageHeaderButtons}
                     </div>
                   )}
+                </div>
 
-                  {/* Divider */}
-                  <div className="w-px h-6 bg-white/30"></div>
-
-                  {/* Logo */}
-                  <div className="flex items-center gap-2 cursor-pointer transition-all duration-200 hover:scale-105"
-                    onClick={() => handlePageChange('dashboard')}
-                  >
-                    <BrandSymbol variant="onDark" className="h-7 w-7" />
-                    <div>
-                      <h1 className="text-base font-bold tracking-tight text-white">
-                        PlaniFlow
-                      </h1>
-                    </div>
-                  </div>
-
-                  {/* Notification */}
-                  <div className="text-white [&_button:hover]:bg-white/10 [&_button:hover]:text-white">
-                    <NotificationBell />
-                  </div>
+                <div className="flex items-center justify-self-end text-white [&_button:hover]:bg-white/10 [&_button:hover]:text-white">
+                  <NotificationBell />
                 </div>
               </div>
             </header>
