@@ -37,6 +37,7 @@ import { useAccountHandlers } from "@/hooks/useAccountHandlers";
 import { getAccountIcon, getAccountTypeLabel, getAccountTypeBadge, getAccountTypeBadgeColor } from "@/lib/accountUtils";
 
 import type { Account, ImportAccountData } from '@/types';
+import { describeAccountDeletion, fetchAccountDeletionPreview, type AccountDeletionPreview } from '@/lib/accounts/deletionPreview';
 
 interface AccountsFilters {
   searchTerm: string;
@@ -100,6 +101,8 @@ export function AccountsPage({
   };
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
+  // Prévia do que some junto (undefined = carregando; null = indisponível, ex. offline)
+  const [deletePreview, setDeletePreview] = useState<AccountDeletionPreview | null | undefined>(undefined);
   const [filterDialogOpen, setFilterDialogOpen] = useState(false);
   const { toast } = useToast();
 
@@ -242,16 +245,16 @@ export function AccountsPage({
 
   const handleDeleteClick = (account: Account) => {
     setAccountToDelete(account);
+    setDeletePreview(undefined);
     setDeleteDialogOpen(true);
+    void fetchAccountDeletionPreview(account.id).then((p) => setDeletePreview(p));
   };
 
   const confirmDeleteAccount = () => {
     if (accountToDelete) {
+      // O resultado (sucesso ou erro) é avisado por quem exclui; antes aparecia
+      // "Conta Excluída" na hora, mesmo quando a exclusão falhava
       onDeleteAccount(accountToDelete.id);
-      toast({
-        title: "Conta Excluída",
-        description: "Conta removida com sucesso",
-      });
       setDeleteDialogOpen(false);
       setAccountToDelete(null);
     }
@@ -501,6 +504,7 @@ export function AccountsPage({
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 sm:opacity-70 sm:group-hover:opacity-100 transition-opacity"
+                            aria-label={`Ações da conta ${account.name}`}
                           >
                             <MoreVertical className="h-4 w-4" />
                           </Button>
@@ -661,18 +665,23 @@ export function AccountsPage({
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir conta?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {accountToDelete?.name}
+            <AlertDialogTitle>Excluir a conta {accountToDelete?.name}?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2" data-testid="account-delete-preview">
+                {deletePreview === undefined
+                  ? <p>Verificando os lançamentos desta conta...</p>
+                  : describeAccountDeletion(deletePreview).map((line) => <p key={line}>{line}</p>)}
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDeleteAccount}
+              disabled={deletePreview === undefined}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Excluir
+              {deletePreview && (deletePreview.ownCount > 0 || deletePreview.linkedCount > 0) ? 'Excluir conta e lançamentos' : 'Excluir conta'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
