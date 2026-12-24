@@ -26,4 +26,17 @@ DO $$ BEGIN
   RAISE NOTICE 'OK 2 (reaplicar não duplica)';
 END $$;
 
+-- 3) a função de disparo aceita check-subscriptions (antes recusava: "Função não agendável")
+DO $$
+DECLARE v text;
+BEGIN
+  BEGIN PERFORM public.invoke_scheduled_function('outra-coisa'); v := 'aceitou';
+  EXCEPTION WHEN OTHERS THEN v := SQLERRM; END;
+  IF v NOT LIKE 'Função não agendável%' THEN RAISE EXCEPTION 'FALHA 3a: %', v; END IF;
+  BEGIN PERFORM public.invoke_scheduled_function('check-subscriptions'); v := 'ok';
+  EXCEPTION WHEN OTHERS THEN v := SQLERRM; END;
+  IF v LIKE 'Função não agendável%' THEN RAISE EXCEPTION 'FALHA 3b: check-subscriptions recusada'; END IF;
+  RAISE NOTICE 'OK 3 (check-subscriptions está na lista; outras seguem recusadas) [%]', left(v, 60);
+END $$;
+
 \echo '=== TODOS OS TESTES PASSARAM ==='
