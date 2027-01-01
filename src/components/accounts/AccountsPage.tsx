@@ -36,7 +36,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { useAccountHandlers } from "@/hooks/useAccountHandlers";
 import { getAccountIcon, getAccountTypeLabel, getAccountTypeBadge, getAccountTypeBadgeColor } from "@/lib/accountUtils";
 
-import type { Account, ImportAccountData } from '@/types';
+import type { Account, AccountImportUpdate, ImportAccountData } from '@/types';
 import { describeAccountDeletion, fetchAccountDeletionPreview, type AccountDeletionPreview } from '@/lib/accounts/deletionPreview';
 
 interface AccountsFilters {
@@ -51,7 +51,7 @@ interface AccountsPageProps {
   onDeleteAccount: (accountId: string) => void;
   onPayCreditCard?: (account: Account) => void;
   onTransfer?: () => void;
-  onImportAccounts?: (accounts: ImportAccountData[], accountsToReplace: string[]) => void;
+  onImportAccounts?: (accounts: ImportAccountData[], updates: AccountImportUpdate[]) => void | Promise<void>;
   initialFilterType?: "all" | "checking" | "savings" | "credit" | "investment" | "meal_voucher";
   importModalOpen?: boolean;
   onImportModalOpenChange?: (open: boolean) => void;
@@ -328,10 +328,9 @@ export function AccountsPage({
     }
   };
 
-  const handleImportAccounts = (accountsToAdd: ImportAccountData[], accountsToReplaceIds: string[]) => {
-    if (onImportAccounts) {
-      onImportAccounts(accountsToAdd, accountsToReplaceIds);
-    }
+  // Devolve a Promise: a janela de importação só fecha se a gravação der certo
+  const handleImportAccounts = async (accountsToAdd: ImportAccountData[], updates: AccountImportUpdate[]): Promise<void> => {
+    await onImportAccounts?.(accountsToAdd, updates);
   };
 
   return (

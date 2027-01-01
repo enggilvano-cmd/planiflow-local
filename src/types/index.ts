@@ -192,6 +192,12 @@ export interface ImportAccountData {
   closing_date?: number;
 }
 
+/**
+ * "Substituir" na importação: atualiza a conta existente. Sem saldo de propósito
+ * (ele vem dos lançamentos). Campo ausente = célula vazia = mantém o valor atual.
+ */
+export type AccountImportUpdate = Omit<ImportAccountData, 'balance'> & { id: string };
+
 export interface ImportCategoryData {
   name: string;
   type: "income" | "expense" | "both";

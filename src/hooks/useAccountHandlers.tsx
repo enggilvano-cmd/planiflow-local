@@ -4,7 +4,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { useQueryInvalidation } from '@/hooks/useQueryInvalidation';
-import type { Account, ImportAccountData } from '@/types';
+import type { Account, AccountImportUpdate, ImportAccountData } from '@/types';
 import { logger } from '@/lib/logger';
 import { importAccountSchema } from '@/lib/validationSchemas';
 import { offlineQueue } from '@/lib/offlineQueue';
@@ -107,7 +107,7 @@ export function useAccountHandlers() {
     }
   }, [user, toast, invalidateAccounts, invalidateTransactions]);
 
-  const handleImportAccounts = useCallback(async (accountsData: ImportAccountData[], accountsToReplace: string[] = []) => {
+  const handleImportAccounts = useCallback(async (accountsData: ImportAccountData[], updates: AccountImportUpdate[] = []) => {
     if (isOnline) {
       if (!user) {return;}
       try {
@@ -122,16 +122,27 @@ export function useAccountHandlers() {
             validatedAccounts.push(result.data);
           }
         }
+        for (const { id: _id, ...fields } of updates) {
+          const result = importAccountSchema.safeParse(fields);
+          if (!result.success) {
+            validationErrors.push(`${fields.name}: ${result.error.issues.map((e) => e.message).join(', ')}`);
+          }
+        }
         if (validationErrors.length > 0) {
           toast({ title: 'Erro de validação', description: validationErrors.slice(0, 3).join('; ') + (validationErrors.length > 3 ? `... e mais ${validationErrors.length - 3} erros` : ''), variant: 'destructive' });
           throw new Error('Dados inválidos na importação');
         }
-        if (accountsToReplace.length > 0) {
-          const { error: deleteError } = await supabase.from('accounts').delete().in('id', accountsToReplace).eq('user_id', user.id);
-          if (deleteError) {throw deleteError;}
+        // "Substituir" ATUALIZA a conta. Antes ela era excluída e recriada, e o banco
+        // apagava junto todos os lançamentos dela (ON DELETE CASCADE).
+        for (const { id, ...fields } of updates) {
+          const { data: updated, error: updateError } = await supabase.from('accounts').update(fields).eq('id', id).eq('user_id', user.id).select('id');
+          if (updateError) {throw updateError;}
+          if (!updated || updated.length === 0) {throw new Error(`A conta "${fields.name}" não existe mais. Atualize a tela e tente de novo.`);}
         }
         const accountsToAdd = validatedAccounts.map(acc => ({ name: acc.name, type: acc.type, balance: acc.balance || 0, color: acc.color || '#6b7280', credit_limit: acc.credit_limit, due_date: acc.due_date, closing_date: acc.closing_date, user_id: user.id }));
-        const { data: createdAccounts, error } = await supabase.from('accounts').insert(accountsToAdd).select();
+        const { data: createdAccounts, error } = accountsToAdd.length > 0
+          ? await supabase.from('accounts').insert(accountsToAdd).select()
+          : { data: [], error: null };
         if (error) {throw error;}
         if (createdAccounts && createdAccounts.length > 0) {
             const initialBalanceTransactions = createdAccounts.filter(acc => acc.balance !== 0).map(acc => {
@@ -148,7 +159,7 @@ export function useAccountHandlers() {
             }
         }
         await invalidateAccounts();
-        toast({ title: 'Sucesso', description: `${accountsToAdd.length} contas importadas${accountsToReplace.length > 0 ? ` (${accountsToReplace.length} substituídas)` : ''} com sucesso!` });
+        toast({ title: 'Sucesso', description: `Contas criadas: ${accountsToAdd.length}. Contas atualizadas: ${updates.length}.` });
       } catch (error: unknown) {
         if (getErrorMessage(error) !== 'Dados inválidos na importação') {
           toast({ title: 'Erro', description: getErrorMessage(error) || 'Erro ao importar contas.', variant: 'destructive' });
@@ -158,7 +169,7 @@ export function useAccountHandlers() {
       return;
     }
     try {
-      await offlineQueue.enqueue({ type: 'import_accounts', data: { accounts: accountsData, replace_ids: accountsToReplace } });
+      await offlineQueue.enqueue({ type: 'import_accounts', data: { accounts: accountsData, updates } });
       toast({ title: 'Importação registrada', description: 'Será sincronizada quando você voltar online.', duration: 3000 });
       await invalidateAccounts();
     } catch (error) {
