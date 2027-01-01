@@ -22,6 +22,7 @@ export interface FixedParent {
   category_id: string | null;
   account_id: string;
   is_provision?: boolean | null;
+  status?: string | null;
 }
 
 export interface GenerationSummary {
@@ -99,7 +100,7 @@ function seriesDay(recent: RecentOccurrence[]): number {
   return candidates.sort((a, b) => score(b) - score(a) || occ.findIndex((o) => o.day === a) - occ.findIndex((o) => o.day === b))[0];
 }
 
-/** Gera 12 meses a partir do mês seguinte ao último já gerado. Retorna quantos criou. */
+/** Gera 12 meses depois do último já gerado (ou a partir do mês atual, se não houver). Retorna quantos criou. */
 export async function generateNext12Months(parent: FixedParent, userId: string): Promise<number> {
   const { data: recent, error: lastError } = await supabase
     .from('transactions')
@@ -112,7 +113,20 @@ export async function generateNext12Months(parent: FixedParent, userId: string):
 
   const occurrences = (recent ?? []) as RecentOccurrence[];
   const parentDate = parseLocalDate(toLocalDateString(parent.date));
-  const base = occurrences.length > 0 ? parseLocalDate(occurrences[0].date) : parentDate;
+  // Continua do último mês gerado. Sem nenhum (ex.: todas as ocorrências
+  // excluídas em Lançamentos), começa no mês da série ou no atual, o que vier
+  // depois — antes pulava o primeiro mês ou recriava meses já passados.
+  let base: Date;
+  if (occurrences.length > 0) {
+    base = parseLocalDate(occurrences[0].date);
+  } else {
+    const now = new Date();
+    const first = new Date(Math.max(
+      new Date(parentDate.getFullYear(), parentDate.getMonth() + (parent.status === 'completed' ? 1 : 0), 1).getTime(),
+      new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
+    ));
+    base = new Date(first.getFullYear(), first.getMonth() - 1, 1);
+  }
   const template = seriesTemplate(parent, occurrences);
   const dayOfMonth = template.dayOfMonth;
 

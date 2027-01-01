@@ -44,7 +44,7 @@ export function FixedTransactionScopeDialog({
         <div className="space-y-3 pt-4">
           <Button 
             variant="outline" 
-            className="w-full justify-start h-auto p-4 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="w-full justify-start h-auto md:h-auto whitespace-normal px-4 py-3 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             onClick={() => handleScopeSelection("current")}
           >
             <div className="text-left">
@@ -60,15 +60,15 @@ export function FixedTransactionScopeDialog({
 
           <Button 
             variant="outline" 
-            className="w-full justify-start h-auto p-4 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="w-full justify-start h-auto md:h-auto whitespace-normal px-4 py-3 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             onClick={() => handleScopeSelection("current-and-remaining")}
           >
             <div className="text-left">
               <div className="font-medium">Esta e Próximas Ocorrências</div>
               <div className="text-sm text-muted-foreground">
                 {isDelete 
-                  ? `Excluir esta e todas as futuras (${pendingCount} pendentes)`
-                  : `Editar esta e todas as futuras (${pendingCount} pendentes)`
+                  ? `Excluir esta e as futuras pendentes (${pendingCount}). A recorrência no Planejamento é mantida`
+                  : `Editar esta e as futuras pendentes (${pendingCount}) e o Planejamento. As já pagas não mudam`
                 }
               </div>
             </div>
@@ -76,15 +76,15 @@ export function FixedTransactionScopeDialog({
 
           <Button 
             variant="outline" 
-            className="w-full justify-start h-auto p-4 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="w-full justify-start h-auto md:h-auto whitespace-normal px-4 py-3 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             onClick={() => handleScopeSelection("all")}
           >
             <div className="text-left">
               <div className="font-medium">Todas as Ocorrências</div>
               <div className="text-sm text-muted-foreground">
                 {isDelete 
-                  ? "Excluir todo o histórico e remover a recorrência fixa"
-                  : "Editar todo o histórico e atualizar a recorrência fixa"
+                  ? "Excluir todos os meses pendentes. Os já pagos e a recorrência no Planejamento são mantidos"
+                  : "Editar todos os meses pendentes e o Planejamento. Os já pagos não mudam"
                 }
               </div>
             </div>

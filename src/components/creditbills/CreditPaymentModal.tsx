@@ -221,7 +221,7 @@ export function CreditPaymentModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px] overflow-visible">
-        <DialogHeader>
+        <DialogHeader className="pb-4">
           <DialogTitle>Pagar Fatura do Cartão</DialogTitle>
           <DialogDescription>
             Confirme os detalhes do pagamento da fatura do cartão de crédito.
@@ -263,7 +263,7 @@ export function CreditPaymentModal({
                 setFormData((prev) => ({ ...prev, bankAccountId: value }));
               }}
             >
-              <SelectTrigger id="bankAccount" className="h-auto">
+              <SelectTrigger id="bankAccount" className="h-auto min-h-11 md:h-auto md:min-h-10">
                 <SelectValue placeholder="Selecione a conta">
                   {formData.bankAccountId && (() => {
                     const selectedAccount = bankAccounts.find((acc) => acc.id === formData.bankAccountId);
@@ -278,9 +278,9 @@ export function CreditPaymentModal({
                               backgroundColor: selectedAccount.color || "#6b7280",
                             }}
                           />
-                          <span className="text-body font-medium">{selectedAccount.name}</span>
+                          <span className="text-body font-medium whitespace-normal line-clamp-2">{selectedAccount.name}</span>
                         </div>
-                        <div className="text-caption text-muted-foreground pl-5">
+                        <div className="text-caption text-muted-foreground pl-5 whitespace-normal">
                           {formatCurrency(selectedAccount.balance * 100)}
                           {hasLimit && (
                             <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
@@ -307,7 +307,7 @@ export function CreditPaymentModal({
                             style={{ backgroundColor: account.color || "#6b7280" }}
                           />
                           <div className="flex flex-col flex-1 min-w-0">
-                            <span className="font-medium truncate text-body">{account.name}</span>
+                            <span className="font-medium text-body">{account.name}</span>
                             <span className="text-caption text-muted-foreground">
                               {formatCurrency(account.balance * 100)}
                               {hasLimit && (
@@ -328,16 +328,16 @@ export function CreditPaymentModal({
 
           <div className="space-y-3">
             <Label>Tipo de Pagamento</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Button
                 type="button"
                 variant={formData.paymentType === "invoice" ? "default" : "outline"}
                 onClick={() => handlePaymentTypeChange("invoice")}
-                className="h-auto p-2 flex-col"
+                className="h-auto md:h-auto flex-row justify-between gap-1 px-3 py-2.5 sm:flex-col sm:justify-center sm:px-2"
                 disabled={invoiceValueInCents <= 0}
               >
                 <span className="font-medium text-xs">Pagar Fatura</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs opacity-80">
                   {formatCents(invoiceValueInCents)}
                 </span>
               </Button>
@@ -347,11 +347,11 @@ export function CreditPaymentModal({
                   formData.paymentType === "total_balance" ? "default" : "outline"
                 }
                 onClick={() => handlePaymentTypeChange("total_balance")}
-                className="h-auto p-2 flex-col"
+                className="h-auto md:h-auto flex-row justify-between gap-1 px-3 py-2.5 sm:flex-col sm:justify-center sm:px-2"
                 disabled={totalDebtInCents <= 0}
               >
                 <span className="font-medium text-xs">Pagar Total</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs opacity-80">
                   {formatCents(totalDebtInCents)}
                 </span>
               </Button>
@@ -359,10 +359,10 @@ export function CreditPaymentModal({
                 type="button"
                 variant={formData.paymentType === "partial" ? "default" : "outline"}
                 onClick={() => handlePaymentTypeChange("partial")}
-                className="h-auto p-2 flex-col"
+                className="h-auto md:h-auto flex-row justify-between gap-1 px-3 py-2.5 sm:flex-col sm:justify-center sm:px-2"
               >
                 <span className="font-medium text-xs">Outro Valor</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs opacity-80">
                   Manual
                 </span>
               </Button>

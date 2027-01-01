@@ -151,7 +151,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
+        <DialogHeader className="pb-4">
           <DialogTitle className="text-headline">Transferência entre Contas</DialogTitle>
           <DialogDescription>
             Preencha os dados abaixo para realizar uma transferência entre contas.
@@ -163,7 +163,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
             <div className="space-y-2">
               <Label htmlFor="fromAccount" className="text-caption">Conta de Origem</Label>
               <Select value={formData.fromAccountId} onValueChange={(value) => setFormData(prev => ({ ...prev, fromAccountId: value }))}>
-                <SelectTrigger className="h-auto">
+                <SelectTrigger className="h-auto min-h-11 md:h-auto md:min-h-10">
                   <SelectValue placeholder="Selecione a conta de origem">
                     {formData.fromAccountId && (() => {
                       const selectedAccount = sourceAccounts.find((acc) => acc.id === formData.fromAccountId);
@@ -178,9 +178,9 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                                 backgroundColor: selectedAccount.color || "#6b7280",
                               }}
                             />
-                            <span className="text-body font-medium">{selectedAccount.name}</span>
+                            <span className="text-body font-medium whitespace-normal line-clamp-2">{selectedAccount.name}</span>
                           </div>
-                          <div className="text-caption text-muted-foreground pl-5">
+                          <div className="text-caption text-muted-foreground pl-5 whitespace-normal">
                             {formatCurrency(selectedAccount.balance * 100)}
                             {hasLimit && (
                               <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
@@ -203,7 +203,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                             style={{ backgroundColor: account.color || "#6b7280" }}
                           />
                             <div className="flex flex-col flex-1 min-w-0">
-                              <span className="font-medium truncate text-body">{account.name}</span>
+                              <span className="font-medium text-body">{account.name}</span>
                               <span className="text-caption text-muted-foreground">
                                 {formatCurrency(account.balance * 100)}
                                 {hasLimit && (
@@ -230,7 +230,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
             <div className="space-y-2">
               <Label htmlFor="toAccount" className="text-caption">Conta de Destino</Label>
               <Select value={formData.toAccountId} onValueChange={(value) => setFormData(prev => ({ ...prev, toAccountId: value }))}>
-                <SelectTrigger className="h-auto">
+                <SelectTrigger className="h-auto min-h-11 md:h-auto md:min-h-10">
                   <SelectValue placeholder="Selecione a conta de destino">
                     {formData.toAccountId && (() => {
                       const selectedAccount = destinationAccounts.find((acc) => acc.id === formData.toAccountId);
@@ -245,9 +245,9 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                                 backgroundColor: selectedAccount.color || "#6b7280",
                               }}
                             />
-                            <span className="text-body font-medium">{selectedAccount.name}</span>
+                            <span className="text-body font-medium whitespace-normal line-clamp-2">{selectedAccount.name}</span>
                           </div>
-                          <div className="text-caption text-muted-foreground pl-5">
+                          <div className="text-caption text-muted-foreground pl-5 whitespace-normal">
                             {formatCurrency(selectedAccount.balance * 100)}
                             {hasLimit && (
                               <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
@@ -272,7 +272,7 @@ export function TransferModal({ open, onOpenChange, onTransfer }: TransferModalP
                               style={{ backgroundColor: account.color || "#6b7280" }}
                             />
                             <div className="flex flex-col flex-1 min-w-0">
-                              <span className="font-medium truncate text-body">{account.name}</span>
+                              <span className="font-medium text-body">{account.name}</span>
                               <span className="text-caption text-muted-foreground">
                                 {formatCurrency(account.balance * 100)}
                                 {hasLimit && (

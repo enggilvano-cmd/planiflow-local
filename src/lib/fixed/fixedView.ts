@@ -96,11 +96,23 @@ export function changedFields(original: FixedItem, edited: FixedItem): Record<st
   if (edited.category_id !== original.category_id && edited.category_id) {updates.category_id = edited.category_id;}
   if (edited.account_id !== original.account_id) {updates.account_id = edited.account_id;}
   if (toLocalDateString(edited.date) !== toLocalDateString(original.date)) {updates.date = edited.date;}
-  if (edited.invoice_month !== original.invoice_month) {
+  // null, undefined e '' são todos "sem mês": antes contavam como mudança e
+  // salvar sem alterar nada regravava a série
+  if ((edited.invoice_month || null) !== (original.invoice_month || null)) {
     updates.invoice_month = edited.invoice_month || undefined;
     updates.invoice_month_overridden = Boolean(edited.invoice_month);
   }
+  if (edited.is_provision !== undefined && Boolean(edited.is_provision) !== Boolean(original.is_provision)) {
+    updates.is_provision = Boolean(edited.is_provision);
+  }
   return updates;
+}
+
+/** Dia do vencimento (1 a 31) no mês da data, limitado ao último dia do mês. */
+export function dateWithDay(date: Date | string, day: number): string {
+  const d = parseLocalDate(date);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return toLocalDateString(new Date(d.getFullYear(), d.getMonth(), Math.min(day, lastDay)));
 }
 
 /** Atualizações para a série: data vira "AAAA-MM-DD" local. */

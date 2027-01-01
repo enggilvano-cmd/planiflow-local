@@ -55,7 +55,7 @@ export function TransactionScopeDialog({
           <div className="space-y-3 pt-4">
             <Button 
               variant="outline" 
-            className="w-full justify-start h-auto p-4 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="w-full justify-start h-auto md:h-auto whitespace-normal px-4 py-3 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             onClick={() => handleScopeSelection("current")}
             >
               <div className="text-left">
@@ -71,7 +71,7 @@ export function TransactionScopeDialog({
 
             <Button 
               variant="outline" 
-            className="w-full justify-start h-auto p-4 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="w-full justify-start h-auto md:h-auto whitespace-normal px-4 py-3 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             onClick={() => handleScopeSelection("current-and-remaining")}
             >
               <div className="text-left">
@@ -87,7 +87,7 @@ export function TransactionScopeDialog({
 
             <Button 
               variant="outline" 
-            className="w-full justify-start h-auto p-4 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="w-full justify-start h-auto md:h-auto whitespace-normal px-4 py-3 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             onClick={() => handleScopeSelection("all")}
             >
               <div className="text-left">
@@ -131,7 +131,7 @@ export function TransactionScopeDialog({
         <div className="space-y-3 pt-4">
           <Button 
             variant="outline" 
-            className="w-full justify-start h-auto p-4 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="w-full justify-start h-auto md:h-auto whitespace-normal px-4 py-3 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             onClick={() => handleScopeSelection("current")}
           >
             <div className="text-left">
@@ -148,7 +148,7 @@ export function TransactionScopeDialog({
           {currentInstallment < totalInstallments && (
             <Button 
               variant="outline" 
-            className="w-full justify-start h-auto p-4 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="w-full justify-start h-auto md:h-auto whitespace-normal px-4 py-3 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             onClick={() => handleScopeSelection("current-and-remaining")}
             >
               <div className="text-left">
@@ -165,7 +165,7 @@ export function TransactionScopeDialog({
 
           <Button 
             variant="outline" 
-            className="w-full justify-start h-auto p-4 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="w-full justify-start h-auto md:h-auto whitespace-normal px-4 py-3 hover:bg-accent hover:text-foreground focus:ring-0 focus:ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0"
             onClick={() => handleScopeSelection("all")}
           >
             <div className="text-left">

@@ -61,7 +61,7 @@ export function CreditBillFilterDialog({
           )}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Filtros de Cartões</DialogTitle>
           <DialogDescription>

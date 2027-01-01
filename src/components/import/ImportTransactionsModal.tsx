@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Upload, FileSpreadsheet, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
+import { formatCurrency } from "@/lib/formatters";
 import { loadXLSX } from "@/lib/lazyImports";
 import type { ImportTransactionData } from '@/types';
 import { ImportSummaryCards } from "@/components/import/ImportSummaryCards";
@@ -53,6 +54,8 @@ interface ImportTransactionsModalProps {
 
 const CHUNK_SIZE = 100;   // linhas validadas por vez, liberando a tela entre os blocos
 const SCROLL_DELAY_MS = 100;
+
+const STATUS_LABEL: Record<string, string> = { completed: 'Concluída', pending: 'Pendente' };
 
 const FILTERS: { key: PreviewFilter; label: (s: ReturnType<typeof summarize>, total: number) => string }[] = [
   { key: 'all', label: (_s, total) => `Todas (${total})` },
@@ -247,8 +250,8 @@ export function ImportTransactionsModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
-        <DialogHeader>
+      <DialogContent className="lg:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
+        <DialogHeader className="pb-4">
           <DialogTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5" />
             Importar Lançamentos
@@ -265,18 +268,18 @@ export function ImportTransactionsModal({
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <div className="flex items-center gap-4">
+                <div className="space-y-3">
                   <Input
                     type="file"
                     accept=".xlsx,.xls"
                     onChange={handleFileSelect}
                     disabled={isProcessing}
-                    className="flex-1"
+                    className="cursor-pointer"
                   />
                   {file && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <FileSpreadsheet className="h-4 w-4" />
-                      {file.name}
+                      <FileSpreadsheet className="h-4 w-4 shrink-0" />
+                      <span className="min-w-0 break-words">{file.name}</span>
                     </div>
                   )}
                 </div>
@@ -341,9 +344,9 @@ export function ImportTransactionsModal({
           {importedData.length > 0 && (
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <CardTitle>Prévia dos Lançamentos ({filteredData.length} de {importedData.length})</CardTitle>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {FILTERS.map((f) => (
                       <Button
                         key={f.key}
@@ -373,18 +376,18 @@ export function ImportTransactionsModal({
                           <PreviewField label="Data">
                             {transaction.parsedDate ? transaction.parsedDate.toLocaleDateString('pt-BR') : transaction.data}
                           </PreviewField>
-                          <PreviewField label="Valor">R$ {(transaction.valor / 100).toFixed(2)}</PreviewField>
+                          <PreviewField label="Valor">{formatCurrency(transaction.valor)}</PreviewField>
                           <PreviewField label="Tipo" className="capitalize">{transaction.tipo}</PreviewField>
-                          <PreviewField label="Conta" className="truncate" title={transaction.conta}>{transaction.conta}</PreviewField>
+                          <PreviewField label="Conta">{transaction.conta}</PreviewField>
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs pt-1 border-t">
                           {transaction.categoria && (
-                            <PreviewField label="Categoria" strong={false} className="truncate" title={transaction.categoria}>
+                            <PreviewField label="Categoria" strong={false}>
                               {transaction.categoria}
                             </PreviewField>
                           )}
                           {transaction.status && (
-                            <PreviewField label="Status" strong={false} className="capitalize">{transaction.status}</PreviewField>
+                            <PreviewField label="Status" strong={false}>{STATUS_LABEL[transaction.parsedStatus ?? ''] ?? transaction.status}</PreviewField>
                           )}
                           {transaction.parcelas && <PreviewField label="Parcela" strong={false}>{transaction.parcelas}</PreviewField>}
                           {transaction.invoiceMonth && <PreviewField label="Mês Fatura" strong={false}>{transaction.invoiceMonth}</PreviewField>}

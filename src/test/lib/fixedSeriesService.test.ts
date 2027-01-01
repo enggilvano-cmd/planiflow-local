@@ -34,7 +34,7 @@ const queue = {
 vi.mock('@/lib/offlineQueue', () => ({ offlineQueue: queue }));
 const db = {
   saveTransactions: vi.fn(async (_rows: Record<string, unknown>[]) => {}),
-  deleteTransaction: vi.fn(async (_id: string) => {}),
+  deleteFixedSeries: vi.fn(async (_id: string, _userId: string) => {}),
   getCategories: vi.fn(async () => [{ id: 'c1', name: 'Moradia', color: '#111' }]),
   getAccounts: vi.fn(async () => [{ id: 'a1', name: 'Inter' }]),
 };
@@ -72,6 +72,25 @@ describe('criar série', () => {
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_user_id: 'u1', p_amount: -1500, p_category_id: 'c1', p_is_provision: true, p_status: 'pending' });
     expect(typeof rpc.mock.calls[0][1].p_client_id).toBe('string');
     expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('dia 31 criado em fevereiro: acerta o dia da série depois de criar', async () => {
+    rpc.mockResolvedValue({ data: [{ success: true, created_count: 12, parent_id: 'p9' }], error: null });
+    await svc.createFixedSeries('u1', { ...input, date: '2027-02-28', day_of_month: 31 }, true);
+    expect(rpc.mock.calls[1]).toEqual(['atomic_edit_fixed_series', { p_user_id: 'u1', p_parent_id: 'p9', p_updates: { day_of_month: 31 } }]);
+  });
+
+  it('dia que cabe no mês: nenhuma chamada extra', async () => {
+    rpc.mockResolvedValue({ data: [{ success: true, created_count: 12, parent_id: 'p9' }], error: null });
+    await svc.createFixedSeries('u1', { ...input, day_of_month: 5 }, true);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha só no acerto do dia: avisa, sem parecer que nada foi criado', async () => {
+    rpc.mockResolvedValueOnce({ data: [{ success: true, created_count: 12, parent_id: 'p9' }], error: null })
+      .mockResolvedValueOnce({ data: [{ success: false, error_message: 'x' }], error: null });
+    expect(await svc.createFixedSeries('u1', { ...input, date: '2027-02-28', day_of_month: 31 }, true))
+      .toEqual({ mode: 'online', createdCount: 12, dayNotAdjusted: true });
   });
 
   it('cai para a RPC antiga se o servidor não tem a versão idempotente', async () => {
@@ -134,27 +153,27 @@ describe('excluir série', () => {
   it('online: Edge Function com scope all e informa se ficaram concluídas', async () => {
     invoke.mockResolvedValue({ data: { success: true }, error: null });
     tableResults.push({ data: null, error: null, count: 2 });
-    expect(await svc.deleteFixedSeries('p1', true)).toEqual({ mode: 'online', keptCompleted: true });
+    expect(await svc.deleteFixedSeries('u1', 'p1', true)).toEqual({ mode: 'online', keptCompleted: true });
     expect(invoke).toHaveBeenCalledWith('atomic-delete-transaction', { body: { transaction_id: 'p1', scope: 'all' } });
-    expect(db.deleteTransaction).toHaveBeenCalledWith('p1');
+    expect(db.deleteFixedSeries).toHaveBeenCalledWith('p1', 'u1');
   });
 
   it('success=false é erro (antes passava como removida)', async () => {
     invoke.mockResolvedValue({ data: { success: false, error: 'Unauthorized' }, error: null });
-    await expect(svc.deleteFixedSeries('p1', true)).rejects.toThrow('Unauthorized');
-    expect(db.deleteTransaction).not.toHaveBeenCalled();
+    await expect(svc.deleteFixedSeries('u1', 'p1', true)).rejects.toThrow('Unauthorized');
+    expect(db.deleteFixedSeries).not.toHaveBeenCalled();
   });
 
   it('erro HTTP do servidor NÃO vira exclusão offline (antes virava)', async () => {
     invoke.mockResolvedValue({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code' } });
-    await expect(svc.deleteFixedSeries('p1', true)).rejects.toBeTruthy();
+    await expect(svc.deleteFixedSeries('u1', 'p1', true)).rejects.toBeTruthy();
     expect(queue.enqueue).not.toHaveBeenCalled();
-    expect(db.deleteTransaction).not.toHaveBeenCalled();
+    expect(db.deleteFixedSeries).not.toHaveBeenCalled();
   });
 
   it('sem conexão: remove local e enfileira', async () => {
     invoke.mockRejectedValue(netError);
-    expect(await svc.deleteFixedSeries('p1', true)).toEqual({ mode: 'offline' });
+    expect(await svc.deleteFixedSeries('u1', 'p1', true)).toEqual({ mode: 'offline' });
     expect(queue.enqueue).toHaveBeenCalledWith({ type: 'delete', data: { id: 'p1', scope: 'all' } });
   });
 });

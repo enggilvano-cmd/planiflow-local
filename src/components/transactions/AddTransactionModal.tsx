@@ -54,7 +54,7 @@ export function AddTransactionModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]" aria-describedby="add-transaction-description">
-        <DialogHeader>
+        <DialogHeader className="pb-4">
           <DialogTitle className="text-headline" id="add-transaction-title">
             {initialType === "income" 
               ? "Adicionar Receita"

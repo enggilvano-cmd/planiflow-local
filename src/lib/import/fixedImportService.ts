@@ -3,8 +3,8 @@
  *
  * Extraído de ImportFixedTransactionsModal (auditoria, item 23). Cada série é
  * criada pela Edge Function atomic-create-fixed, que chama
- * atomic_create_fixed_transaction: ela já gera, de forma atômica, o resto do ano
- * mais os 12 meses do ano seguinte. (O antigo bloco "meses extras" do cliente
+ * atomic_create_fixed_transaction: ela já gera, de forma atômica, os meses até
+ * dezembro do ano corrente. (O antigo bloco "meses extras" do cliente
  * recalculava o mesmo total, nunca gerava nada e, se gerasse, pularia fevereiro
  * para dias 29–31 e gravaria is_fixed = false: removido.)
  */

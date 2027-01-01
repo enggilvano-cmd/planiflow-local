@@ -146,6 +146,10 @@ export function useOfflineTransactionMutations() {
           if (updatedTransaction.category_id !== undefined) {updates.category_id = updatedTransaction.category_id;}
           if (updatedTransaction.account_id !== undefined) {updates.account_id = updatedTransaction.account_id;}
           if (updatedTransaction.status !== undefined) {updates.status = updatedTransaction.status;}
+          // Mês da fatura: antes se perdia na edição sem internet
+          if (updatedTransaction.invoice_month) {updates.invoice_month = updatedTransaction.invoice_month;}
+          const overridden = (updatedTransaction as { invoice_month_overridden?: boolean }).invoice_month_overridden;
+          if (overridden !== undefined) {(updates as { invoice_month_overridden?: boolean }).invoice_month_overridden = overridden;}
 
           await offlineQueue.enqueue({
             type: 'edit',

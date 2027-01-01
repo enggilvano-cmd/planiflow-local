@@ -72,7 +72,7 @@ export function AddCategoryModal({ open, onOpenChange, onAddCategory }: AddCateg
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
+        <DialogHeader className="pb-4">
           <DialogTitle className="text-headline">Adicionar Categoria</DialogTitle>
         </DialogHeader>
         

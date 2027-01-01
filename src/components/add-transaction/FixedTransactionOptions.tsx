@@ -33,7 +33,7 @@ export function FixedTransactionOptions({
         <div className="space-y-2 pt-2 animate-fade-in">
           <p className="text-body text-muted-foreground">
             Este lançamento será criado automaticamente todo dia {parseInt(date.split('-')[2])} de cada mês, 
-            do mês atual até dezembro do ano seguinte. O primeiro lançamento usará o status selecionado, 
+            do mês escolhido até dezembro do mesmo ano. Para o ano seguinte, use &quot;Gerar 12 meses&quot; no Planejamento. O primeiro lançamento usará o status selecionado, 
             e todas as demais serão criadas como "Pendente".
           </p>
         </div>

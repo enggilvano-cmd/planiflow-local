@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Mock do Supabase: devolve o "último filho" configurado e captura o insert
 let lastChildDate: string | null = null;
@@ -48,10 +48,20 @@ describe('generateNext12Months', () => {
     ]);
   });
 
-  it('sem filhos, começa no mês seguinte ao do próprio fixo', async () => {
-    await generateNext12Months(parent({ date: '2026-11-10' }), 'u1');
-    expect(inserted[0].date).toBe('2026-12-10');
-    expect(inserted[11].date).toBe('2027-11-10');
+  describe('sem ocorrências (todas excluídas em Lançamentos)', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2027, 5, 20)); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('série antiga recomeça no mês atual, sem recriar meses passados', async () => {
+      await generateNext12Months(parent({ date: '2027-01-10' }), 'u1');
+      expect(inserted[0].date).toBe('2027-06-10');
+      expect(inserted[11].date).toBe('2028-05-10');
+    });
+
+    it('série que começa no futuro não pula o primeiro mês', async () => {
+      await generateNext12Months(parent({ date: '2027-08-10' }), 'u1');
+      expect(inserted[0].date).toBe('2027-08-10');
+    });
   });
 
   it('dia 31 vira o último dia em meses curtos', async () => {

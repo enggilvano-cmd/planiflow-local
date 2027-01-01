@@ -2,6 +2,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CurrencyInput } from "@/components/forms/CurrencyInput";
+import { DayOfMonthSelect } from "@/components/fixedtransactions/DayOfMonthSelect";
 import { DatePicker } from "@/components/ui/date-picker";
 import type { Account, Category} from "@/types";
 import { ACCOUNT_TYPE_LABELS } from "@/types";
@@ -24,6 +25,9 @@ interface EditTransactionFormFieldsProps {
   filteredCategories: Category[];
   isTransfer?: boolean;
   hideStatusAndInvoice?: boolean;
+  /** Série fixa: escolhe só o dia do vencimento (1 a 31) em vez de uma data */
+  dayOfMonth?: number;
+  onDayOfMonthChange?: (day: number) => void;
 }
 
 export function EditTransactionFormFields({
@@ -33,6 +37,8 @@ export function EditTransactionFormFields({
   filteredCategories,
   isTransfer = false,
   hideStatusAndInvoice = false,
+  dayOfMonth,
+  onDayOfMonthChange,
 }: EditTransactionFormFieldsProps) {
   return (
     <>
@@ -59,14 +65,18 @@ export function EditTransactionFormFields({
         />
       </div>
 
-      <div className="space-y-2">
-        <Label className="text-caption">Data</Label>
-        <DatePicker
-          date={formData.date}
-          onDateChange={(date) => date && onFormDataChange({ date })}
-          placeholder="Selecione uma data"
-        />
-      </div>
+      {dayOfMonth !== undefined && onDayOfMonthChange ? (
+        <DayOfMonthSelect value={dayOfMonth} onChange={onDayOfMonthChange} />
+      ) : (
+        <div className="space-y-2">
+          <Label className="text-caption">Data</Label>
+          <DatePicker
+            date={formData.date}
+            onDateChange={(date) => date && onFormDataChange({ date })}
+            placeholder="Selecione uma data"
+          />
+        </div>
+      )}
 
       {!isTransfer && (
         <div className="space-y-2">
@@ -106,10 +116,10 @@ export function EditTransactionFormFields({
                 <SelectItem key={category.id} value={category.id}>
                   <div className="flex items-center gap-2">
                     <div 
-                      className="w-3 h-3 rounded-full" 
+                      className="w-3 h-3 rounded-full flex-shrink-0" 
                       style={{ backgroundColor: category.color }}
                     />
-                    {category.name}
+                    <span>{category.name}</span>
                   </div>
                 </SelectItem>
               ))}
@@ -125,7 +135,7 @@ export function EditTransactionFormFields({
             value={formData.account_id}
             onValueChange={(value) => onFormDataChange({ account_id: value })}
           >
-            <SelectTrigger className="h-auto">
+            <SelectTrigger className="h-auto min-h-11 md:h-auto md:min-h-10">
               <SelectValue placeholder="Selecione uma conta">
                 {formData.account_id && (() => {
                   const selectedAccount = accounts.find((acc) => acc.id === formData.account_id);
@@ -139,9 +149,9 @@ export function EditTransactionFormFields({
                             backgroundColor: selectedAccount.color || "#6b7280",
                           }}
                         />
-                        <span className="text-body font-medium">{selectedAccount.name}</span>
+                        <span className="text-body font-medium whitespace-normal line-clamp-2">{selectedAccount.name}</span>
                       </div>
-                      <div className="text-caption text-muted-foreground pl-5">
+                      <div className="text-caption text-muted-foreground pl-5 whitespace-normal">
                         {formatCurrency(selectedAccount.balance * 100)}
                         {(selectedAccount.credit_limit ?? 0) > 0 && (
                           <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
@@ -161,7 +171,7 @@ export function EditTransactionFormFields({
                       style={{ backgroundColor: account.color || "#6b7280" }}
                     />
                     <div className="flex flex-col flex-1 min-w-0">
-                      <span className="font-medium truncate text-body">{account.name}</span>
+                      <span className="font-medium text-body">{account.name}</span>
                       <span className="text-caption text-muted-foreground">
                         {formatCurrency(account.balance * 100)}
                         {(account.credit_limit ?? 0) > 0 && (

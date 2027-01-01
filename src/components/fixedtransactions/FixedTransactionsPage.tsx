@@ -23,7 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/formatters";
 import { logger } from "@/lib/logger";
 import { AddFixedTransactionModal } from "./AddFixedTransactionModal";
-import { EditFixedTransactionModal } from "./EditFixedTransactionModal";
+import { EditFixedTransactionModal, type FixedSeriesEdit } from "./EditFixedTransactionModal";
 import { Skeleton } from "@/components/ui/skeleton";
 // FixedTransactionPageActions is available but unused currently
 import { ImportFixedTransactionsModal } from "@/components/import/ImportFixedTransactionsModal";
@@ -64,7 +64,9 @@ export function FixedTransactionsPage({
   onAddModalOpenChange?: (open: boolean) => void;
 } = {}) {
   const { invalidateTransactions } = useQueryInvalidation();
-  useAuth(); // Keep for auth context
+  // Usuário da sessão local: supabase.auth.getUser() consulta o servidor e, sem
+  // internet, devolvia null — criar, editar e excluir não faziam nada
+  const { user } = useAuth();
   
   // State for sort direction
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -192,12 +194,15 @@ export function FixedTransactionsPage({
   useEffect(() => {
     void loadAccounts();
     void loadCategories();
-  }, []);
+  }, [user?.id, isOnline]);
 
   const loadCategories = async () => {
+    if (!user) {return;}
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {return;}
+      if (!isOnline) {
+        setCategories((await offlineDatabase.getCategories(user.id)) as Category[]);
+        return;
+      }
 
       const { data, error } = await supabase
         .from("categories")
@@ -213,9 +218,12 @@ export function FixedTransactionsPage({
   };
 
   const loadAccounts = async () => {
+    if (!user) {return;}
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {return;}
+      if (!isOnline) {
+        setAccounts(await offlineDatabase.getAccounts(user.id));
+        return;
+      }
 
       const { data, error } = await supabase
         .from("accounts")
@@ -238,7 +246,6 @@ export function FixedTransactionsPage({
   };
 
   const handleAdd = async (transaction: NewFixedInput & { is_fixed: boolean }) => {
-    const { data: { user } } = await supabase.auth.getUser();
     if (!user) {return;}
     try {
       const outcome = await createFixedSeries(user.id, transaction, isOnline);
@@ -247,7 +254,14 @@ export function FixedTransactionsPage({
       } else {
         toast({
           title: "Lançamento fixo adicionado",
-          description: `${outcome.createdCount - 1} lançamentos foram gerados com sucesso`,
+          description: `${outcome.createdCount - 1} lançamento(s) gerado(s), até dezembro`,
+        });
+      }
+      if (outcome.mode === 'online' && outcome.dayNotAdjusted) {
+        toast({
+          title: "Confira o dia do vencimento",
+          description: "O lançamento foi criado, mas o dia não pôde ser ajustado. Edite-o no Planejamento.",
+          variant: "destructive",
         });
       }
       await refreshAfterWrite(outcome.mode === 'online');
@@ -263,12 +277,12 @@ export function FixedTransactionsPage({
     setEditModalOpen(true);
   };
 
-  const handleEdit = async (transaction: TransactionRecord) => {
-    const { data: { user } } = await supabase.auth.getUser();
+  const handleEdit = async (transaction: FixedSeriesEdit) => {
     if (!user || !transactionToEdit) {return;}
 
     const updates = changedFields(transactionToEdit, transaction);
-    if (Object.keys(updates).length === 0) {
+    const dayUpdate = transaction.day_of_month ? { day_of_month: transaction.day_of_month } : {};
+    if (Object.keys(updates).length === 0 && !transaction.day_of_month) {
       toast({ title: "Nenhuma alteração", description: "Nenhum campo foi modificado." });
       setEditModalOpen(false);
       return;
@@ -284,13 +298,15 @@ export function FixedTransactionsPage({
     toast({ title: "Salvando...", description: "Atualizando lançamento em segundo plano." });
 
     try {
-      const outcome = await editFixedSeries(user.id, transaction.id, toSeriesUpdates(updates), isOnline);
+      const outcome = await editFixedSeries(user.id, transaction.id, { ...toSeriesUpdates(updates), ...dayUpdate }, isOnline);
       if (outcome.mode === 'online') {
         toast({
           title: "Lançamentos atualizados",
           description: "O lançamento fixo e todas as ocorrências pendentes foram atualizados. As concluídas foram preservadas.",
         });
         await refreshAfterWrite(true);
+      } else {
+        toast({ title: "Alteração salva offline", description: "Será sincronizada quando houver conexão." });
       }
     } catch (error) {
       // Nada foi gravado (a edição é atômica): desfaz a alteração otimista local
@@ -310,10 +326,9 @@ export function FixedTransactionsPage({
 
   const handleConfirmDelete = async () => {
     if (!transactionToDelete) {return;}
-    const { data: { user } } = await supabase.auth.getUser();
     if (!user) {return;}
     try {
-      const outcome = await deleteFixedSeries(transactionToDelete.id, isOnline);
+      const outcome = await deleteFixedSeries(user.id, transactionToDelete.id, isOnline);
       if (outcome.mode === 'offline') {
         toast({ title: "Removido offline", description: "Sincronizará quando online." });
       } else {
@@ -337,7 +352,6 @@ export function FixedTransactionsPage({
 
   const handleGenerateNext12Months = async (transactionId: string) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
       if (!user) {return;}
       const outcome = await generateMoreMonths(user.id, transactionId);
       if (outcome.status === 'not_synced') {
@@ -530,7 +544,7 @@ export function FixedTransactionsPage({
             <CalendarPlus className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
             <p className="text-body text-muted-foreground">
               <strong>Dica:</strong> Use o botão <MoreVertical className="h-4 w-4 inline mx-1" /> ao lado de cada lançamento 
-              para adicionar automaticamente mais 12 lançamentos no ano seguinte aos já existentes.
+              para gerar os próximos 12 meses dele, ou o botão &quot;Gerar 12 meses&quot; no topo para gerar os de todos.
             </p>
           </div>
         </CardContent>

@@ -89,7 +89,7 @@ export function AnalyticsFilterDialog({
           )}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Filtros de Análises</DialogTitle>
           <DialogDescription>
@@ -199,7 +199,7 @@ export function AnalyticsFilterDialog({
           {/* Custom Date Range */}
           {dateFilter === "custom" && (
             <div className="border rounded-lg p-4 bg-muted/30 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-4">
                 <div>
                   <Label>Data Inicial</Label>
                   <DatePicker

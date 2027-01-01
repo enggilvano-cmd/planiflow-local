@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildFixedExportRows,
   changedFields,
+  dateWithDay,
   filterAndSortFixed,
   fixedStats,
   matchesFixedSearch,
@@ -75,6 +76,22 @@ describe('edição', () => {
     expect(changedFields(original, item({ category_id: null, date: '2026-12-05', invoice_month: null }))).toEqual({});
     expect(changedFields(original, item({ date: '2026-12-05', invoice_month: '2027-01' })))
       .toEqual({ invoice_month: '2027-01', invoice_month_overridden: true });
+  });
+
+  it('sem mudar nada: mês da fatura ausente (null, undefined ou vazio) não conta como mudança', () => {
+    expect(changedFields(original, item({ date: '2026-12-05', invoice_month: undefined }))).toEqual({});
+    expect(changedFields(original, item({ date: '2026-12-05', invoice_month: '' }))).toEqual({});
+  });
+
+  it('ligar e desligar "valor previsto"', () => {
+    expect(changedFields(original, item({ date: '2026-12-05', is_provision: true }))).toEqual({ is_provision: true });
+    expect(changedFields(item({ is_provision: null }), item({ is_provision: false }))).toEqual({});
+  });
+
+  it('dia do vencimento cabe no mês da série (31 em fevereiro não vira março)', () => {
+    expect(dateWithDay('2027-02-10', 31)).toBe('2027-02-28');
+    expect(dateWithDay('2028-02-10', 30)).toBe('2028-02-29');
+    expect(dateWithDay(new Date(2027, 0, 10), 31)).toBe('2027-01-31');
   });
 
   it('data da série vira AAAA-MM-DD local', () => {
