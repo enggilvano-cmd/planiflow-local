@@ -164,7 +164,7 @@ export function AddFixedTransactionModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
+        <DialogHeader className="pb-4">
           <DialogTitle className="text-headline">Novo Lançamento Fixo</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -251,10 +251,10 @@ export function AddFixedTransactionModal({
                     <SelectItem key={category.id} value={category.id}>
                       <div className="flex items-center gap-2">
                         <div
-                          className="w-3 h-3 rounded-full"
+                          className="w-3 h-3 rounded-full flex-shrink-0"
                           style={{ backgroundColor: category.color }}
                         />
-                        {category.name}
+                        <span>{category.name}</span>
                       </div>
                     </SelectItem>
                   ))}
@@ -273,7 +273,7 @@ export function AddFixedTransactionModal({
               value={formData.account_id}
               onValueChange={(value) => setFormData((prev) => ({ ...prev, account_id: value }))}
             >
-              <SelectTrigger className="h-auto">
+              <SelectTrigger className="h-auto min-h-11 md:h-auto md:min-h-10">
                 <SelectValue placeholder="Selecione uma conta">
                   {formData.account_id && (() => {
                     const selectedAccount = accounts.find((acc) => acc.id === formData.account_id);
@@ -287,9 +287,9 @@ export function AddFixedTransactionModal({
                               backgroundColor: selectedAccount.color || "#6b7280",
                             }}
                           />
-                          <span className="text-body font-medium">{selectedAccount.name}</span>
+                          <span className="text-body font-medium whitespace-normal line-clamp-2">{selectedAccount.name}</span>
                         </div>
-                        <div className="text-caption text-muted-foreground pl-5">
+                        <div className="text-caption text-muted-foreground pl-5 whitespace-normal">
                           {formatCurrency(selectedAccount.balance * 100)}
                           {(selectedAccount.credit_limit ?? 0) > 0 && (
                             <span className="text-primary font-semibold"> + {formatCurrency((selectedAccount.credit_limit ?? 0) * 100)} limite</span>
@@ -311,7 +311,7 @@ export function AddFixedTransactionModal({
                         }}
                       />
                       <div className="flex flex-col flex-1 min-w-0">
-                        <span className="font-medium truncate text-body">{account.name}</span>
+                        <span className="font-medium text-body">{account.name}</span>
                         <span className="text-caption text-muted-foreground">
                           {formatCurrency(account.balance * 100)}
                           {(account.credit_limit ?? 0) > 0 && (

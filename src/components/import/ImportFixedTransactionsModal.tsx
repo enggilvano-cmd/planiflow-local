@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryInvalidation } from "@/hooks/useQueryInvalidation";
 import { logger } from "@/lib/logger";
+import { formatCurrency } from "@/lib/formatters";
 import { loadXLSX } from "@/lib/lazyImports";
 import { Upload, FileSpreadsheet, AlertCircle, Download } from "lucide-react";
 import { ImportSummaryCards } from "@/components/import/ImportSummaryCards";
@@ -223,11 +224,11 @@ export function ImportFixedTransactionsModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
+        className="lg:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <DialogHeader>
+        <DialogHeader className="pb-4">
           <DialogTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5" />
             Importar Lançamentos Fixos
@@ -254,7 +255,7 @@ export function ImportFixedTransactionsModal({
                 {file && (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground p-2 bg-muted rounded-md">
                     <FileSpreadsheet className="h-4 w-4 flex-shrink-0" />
-                    <span className="truncate">{file.name}</span>
+                    <span className="min-w-0 break-words">{file.name}</span>
                   </div>
                 )}
               </div>
@@ -279,7 +280,7 @@ export function ImportFixedTransactionsModal({
                       variant="outline"
                       size="sm"
                       onClick={downloadTemplate}
-                      className="w-full sm:w-auto"
+                      className="h-auto min-h-9 w-full whitespace-normal md:h-auto sm:w-auto"
                       disabled={importing || isProcessing}
                     >
                       <Download className="h-4 w-4 mr-2" />
@@ -325,14 +326,14 @@ export function ImportFixedTransactionsModal({
                       onResolutionChange={(resolution) => handleResolutionChange(index, resolution)}
                     >
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                        <PreviewField label="Valor">R$ {transaction.valor.toFixed(2)}</PreviewField>
+                        <PreviewField label="Valor">{formatCurrency(Math.round(transaction.valor * 100))}</PreviewField>
                         <PreviewField label="Dia">{transaction.diaDoMes}</PreviewField>
                         <PreviewField label="Tipo" className="capitalize">{transaction.tipo}</PreviewField>
-                        <PreviewField label="Conta" className="truncate" title={transaction.conta}>{transaction.conta}</PreviewField>
+                        <PreviewField label="Conta">{transaction.conta}</PreviewField>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t">
                         {transaction.categoria && (
-                          <PreviewField label="Categoria" strong={false} className="truncate" title={transaction.categoria}>
+                          <PreviewField label="Categoria" strong={false}>
                             {transaction.categoria}
                           </PreviewField>
                         )}

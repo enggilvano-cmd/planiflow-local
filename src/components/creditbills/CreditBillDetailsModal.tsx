@@ -68,11 +68,11 @@ export function CreditBillDetailsModal({ bill, onClose }: CreditBillDetailsModal
 
   return (
     <Dialog open={!!bill} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md md:max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="md:max-w-2xl">
+        <DialogHeader className="pb-4">
           <DialogTitle>
-            <div className="flex justify-between items-center">
-              <span>
+            <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+              <span className="min-w-0">
                 {bill.account.name} - {format(parseLocalDate(bill.due_date), 'MMMM/yyyy', { locale: ptBR })}
               </span>
               <div className="flex gap-2 flex-shrink-0">
@@ -93,12 +93,12 @@ export function CreditBillDetailsModal({ bill, onClose }: CreditBillDetailsModal
             Vencimento em {format(dueDateOfBill, 'dd/MM/yyyy', { locale: ptBR })} | Fechamento em {format(closingDateOfBill, 'dd/MM/yyyy', { locale: ptBR })}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex justify-between items-center p-4 bg-muted/50 rounded-lg border">
+        <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 p-4 bg-muted/50 rounded-lg border">
           <div>
             <div className="text-sm text-muted-foreground">Valor Total</div>
             <div className="text-2xl font-bold text-foreground">{formatCurrency(bill.total_amount * 100)}</div>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right">
             <div className="text-sm font-medium text-success">Pago: {formatCurrency(paidAmount * 100)}</div>
             <div className="text-sm font-medium text-destructive">Restante: {formatCurrency(remainingAmount * 100)}</div>
           </div>
@@ -107,9 +107,9 @@ export function CreditBillDetailsModal({ bill, onClose }: CreditBillDetailsModal
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Data</TableHead>
-                <TableHead>Descrição</TableHead>
-                <TableHead className="text-right">Valor</TableHead>
+                <TableHead className="px-2 sm:px-4">Data</TableHead>
+                <TableHead className="px-2 sm:px-4">Descrição</TableHead>
+                <TableHead className="px-2 sm:px-4 text-right">Valor</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -118,9 +118,9 @@ export function CreditBillDetailsModal({ bill, onClose }: CreditBillDetailsModal
                 .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
                 .map((transaction) => (
                   <TableRow key={transaction.id}>
-                    <TableCell>{format(parseLocalDate(transaction.date), 'dd/MM/yy', { locale: ptBR })}</TableCell>
-                    <TableCell>{transaction.description}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(transaction.amount * 100)}</TableCell>
+                    <TableCell className="px-2 sm:px-4 whitespace-nowrap align-top">{format(parseLocalDate(transaction.date), 'dd/MM/yy', { locale: ptBR })}</TableCell>
+                    <TableCell className="px-2 sm:px-4">{transaction.description}</TableCell>
+                    <TableCell className="px-2 sm:px-4 whitespace-nowrap text-right align-top">{formatCurrency(transaction.amount * 100)}</TableCell>
                   </TableRow>
                 ))}
             </TableBody>

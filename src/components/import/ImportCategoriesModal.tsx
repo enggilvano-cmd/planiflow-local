@@ -443,11 +443,11 @@ export function ImportCategoriesModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent 
-        className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
+        className="lg:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <DialogHeader>
+        <DialogHeader className="pb-4">
           <DialogTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5" />
             Importar Categorias
@@ -465,18 +465,18 @@ export function ImportCategoriesModal({
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <div className="flex items-center gap-4">
+                <div className="space-y-3">
                   <Input
                     type="file"
                     accept=".xlsx,.xls"
                     onChange={handleFileSelect}
                     disabled={isProcessing}
-                    className="flex-1"
+                    className="cursor-pointer"
                   />
                   {file && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <FileSpreadsheet className="h-4 w-4" />
-                      {file.name}
+                      <FileSpreadsheet className="h-4 w-4 shrink-0" />
+                      <span className="min-w-0 break-words">{file.name}</span>
                     </div>
                   )}
                 </div>
@@ -548,7 +548,7 @@ export function ImportCategoriesModal({
                       >
                         {/* Header: Status + Actions */}
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
                             {isExcluded ? (
                               <Badge variant="outline" className="bg-muted text-xs shrink-0">Excluída</Badge>
                             ) : !category.isValid ? (
@@ -558,7 +558,7 @@ export function ImportCategoriesModal({
                             ) : (
                               <Badge variant="default" className="bg-success/10 text-success text-xs shrink-0">Nova</Badge>
                             )}
-                            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-1 basis-40 min-w-0">
                               {category.cor && isValidColor(category.cor) && (
                                 <div 
                                   className="w-5 h-5 rounded-full border shrink-0"
@@ -566,7 +566,7 @@ export function ImportCategoriesModal({
                                   title={category.cor}
                                 />
                               )}
-                              <span className="font-medium text-sm truncate" title={category.nome}>
+                              <span className="min-w-0 break-words font-medium text-sm">
                                 {category.nome}
                               </span>
                             </div>
@@ -613,7 +613,7 @@ export function ImportCategoriesModal({
                         <div className="grid grid-cols-2 gap-2 text-xs">
                           <div>
                             <span className="text-muted-foreground">Tipo:</span>
-                            <span className="ml-1 font-medium">{category.tipo}</span>
+                            <span className="ml-1 inline-block max-w-full font-medium">{category.tipo}</span>
                           </div>
                           <div>
                             <span className="text-muted-foreground">Cor:</span>

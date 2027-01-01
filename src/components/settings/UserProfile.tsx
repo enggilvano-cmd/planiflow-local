@@ -516,7 +516,7 @@ export function UserProfile() {
 
       {/* Dialog para configurar 2FA */}
       <AlertDialog open={showMfaSetup} onOpenChange={setShowMfaSetup}>
-        <AlertDialogContent className="max-w-2xl">
+        <AlertDialogContent>
           <AlertDialogHeader className="sr-only">
             <AlertDialogTitle>Configuração de 2FA</AlertDialogTitle>
             <AlertDialogDescription>

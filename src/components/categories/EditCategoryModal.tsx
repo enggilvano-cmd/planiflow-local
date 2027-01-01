@@ -108,7 +108,7 @@ export function EditCategoryModal({ open, onOpenChange, onEditCategory, category
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
+        <DialogHeader className="pb-4">
           <DialogTitle className="text-headline">Editar Categoria</DialogTitle>
         </DialogHeader>
         

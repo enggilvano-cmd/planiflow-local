@@ -162,7 +162,7 @@ export function EditTransactionModal({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
+          <DialogHeader className="pb-4">
             <DialogTitle className="text-headline">
               Editar Lançamento
             </DialogTitle>

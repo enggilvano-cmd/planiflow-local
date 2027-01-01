@@ -48,9 +48,9 @@ export function PreviewField({ label, children, title, strong = true, className 
   className?: string;
 }): JSX.Element {
   return (
-    <div>
+    <div className="min-w-0 break-words">
       <span className="text-muted-foreground">{label}:</span>
-      <span className={`ml-1 ${strong ? "font-medium " : ""}${className}`} title={title}>{children}</span>
+      <span className={`ml-1 inline-block max-w-full ${strong ? "font-medium " : ""}${className}`} title={title}>{children}</span>
     </div>
   );
 }
@@ -71,9 +71,9 @@ export function ImportPreviewItem({
   return (
     <div className={`border rounded-lg p-3 space-y-2 ${isExcluded ? "opacity-50 bg-muted/50" : "bg-card"}`}>
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
           <StatusBadge row={row} isExcluded={isExcluded} />
-          <span className="font-medium text-sm truncate" title={row.descricao}>
+          <span className="min-w-0 flex-1 basis-40 break-words font-medium text-sm">
             {row.descricao}
           </span>
         </div>
