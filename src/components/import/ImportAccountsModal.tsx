@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
 import { loadXLSX } from "@/lib/lazyImports";
 import { formatCurrency } from "@/lib/formatters";
+import { parseReais } from "@/lib/import/parseReais";
 import type { ImportAccountData } from '@/types';
 import { ImportSummaryCards } from "@/components/import/ImportSummaryCards";
 
@@ -36,7 +37,9 @@ interface ImportAccountsModalProps {
 interface ImportedAccount {
   nome: string;
   tipo: string;
+  /** em reais */
   saldo: number;
+  /** em reais */
   limite: number;
   fechamento: number;
   vencimento: number;
@@ -118,19 +121,6 @@ export function ImportAccountsModal({
     return /^#([0-9A-F]{3}){1,2}$/i.test(color);
   };
 
-  const parseNumber = (value: unknown): number => {
-    if (typeof value === 'number') {return Math.round(value * 100);}
-    if (typeof value === 'string') {
-      // Parse com suporte ao formato brasileiro (ponto = milhar, vírgula = decimal)
-      // Remove pontos (separador de milhar) e substitui vírgula por ponto (decimal)
-      const cleaned = value.trim().replace(/\./g, '').replace(',', '.');
-      const parsed = parseFloat(cleaned);
-      // Converte para centavos
-      return isNaN(parsed) ? 0 : Math.round(parsed * 100);
-    }
-    return 0;
-  };
-
   // Suporte a cabeçalhos exportados em diferentes idiomas
   const pick = (row: Record<string, unknown>, keys: readonly string[]) => {
     for (const key of keys) {
@@ -161,8 +151,11 @@ export function ImportAccountsModal({
     // Usar o mapeador de cabeçalhos para suportar diferentes idiomas
     const nome = pick(row, HEADERS.name).toString().trim();
     const tipo = pick(row, HEADERS.type).toString().trim();
-    const saldo = parseNumber(pick(row, HEADERS.balance) || 0);
-    const limite = parseNumber(pick(row, HEADERS.limit) || 0);
+    // Em REAIS, como a planilha e o banco (accounts.balance e credit_limit)
+    const saldoLido = parseReais(pick(row, HEADERS.balance));
+    const limiteLido = parseReais(pick(row, HEADERS.limit));
+    const saldo = Number.isNaN(saldoLido) ? 0 : saldoLido;
+    const limite = Number.isNaN(limiteLido) ? 0 : limiteLido;
     const fechamento = parseInt(pick(row, HEADERS.closing)?.toString() || '0') || 0;
     const vencimento = parseInt(pick(row, HEADERS.due)?.toString() || '0') || 0;
     const cor = pick(row, HEADERS.color).toString().trim();
@@ -179,6 +172,16 @@ export function ImportAccountsModal({
 
     if (!cor) {
       errors.push('Cor é obrigatória');
+      isValid = false;
+    }
+
+    if (Number.isNaN(saldoLido)) {
+      errors.push('Saldo inválido. Use um valor como 1.234,56');
+      isValid = false;
+    }
+
+    if (Number.isNaN(limiteLido) || limiteLido < 0) {
+      errors.push('Limite inválido. Use um valor como 5.000,00');
       isValid = false;
     }
 
