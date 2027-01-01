@@ -254,7 +254,14 @@ export function FixedTransactionsPage({
       } else {
         toast({
           title: "Lançamento fixo adicionado",
-          description: `${outcome.createdCount - 1} lançamentos foram gerados com sucesso`,
+          description: `${outcome.createdCount - 1} lançamento(s) gerado(s), até dezembro`,
+        });
+      }
+      if (outcome.mode === 'online' && outcome.dayNotAdjusted) {
+        toast({
+          title: "Confira o dia do vencimento",
+          description: "O lançamento foi criado, mas o dia não pôde ser ajustado. Edite-o no Planejamento.",
+          variant: "destructive",
         });
       }
       await refreshAfterWrite(outcome.mode === 'online');
@@ -537,7 +544,7 @@ export function FixedTransactionsPage({
             <CalendarPlus className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
             <p className="text-body text-muted-foreground">
               <strong>Dica:</strong> Use o botão <MoreVertical className="h-4 w-4 inline mx-1" /> ao lado de cada lançamento 
-              para adicionar automaticamente mais 12 lançamentos no ano seguinte aos já existentes.
+              para gerar os próximos 12 meses dele, ou o botão &quot;Gerar 12 meses&quot; no topo para gerar os de todos.
             </p>
           </div>
         </CardContent>

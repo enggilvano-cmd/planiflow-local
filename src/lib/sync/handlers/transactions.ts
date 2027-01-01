@@ -4,6 +4,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { logger } from '../../logger';
+import { dayToAdjust } from '@/lib/fixed/dayToAdjust';
 import {
   PermanentSyncError,
   assertDbOk,
@@ -119,19 +120,32 @@ export const syncCreditPayment: SyncHandler = async ({ operation, payload }) => 
   );
 };
 
-export const syncAddFixedTransaction: SyncHandler = async ({ operation, payload }) => {
+export const syncAddFixedTransaction: SyncHandler = async ({ operation, payload, userId }) => {
   if (isTempIdValue(payload.id)) {delete payload.id;}
   // Operações antigas da tela de fixas foram enfileiradas com `start_date`,
   // mas a função exige `date` (falhavam sempre na validação)
   if (!payload.date && payload.start_date) {payload.date = payload.start_date;}
   await ensureClientId(operation, payload);
-  await assertInvokeOk(
+  const day = dayToAdjust(payload);
+  delete payload.day_of_month;
+  const created = await assertInvokeOk(
     await timed(
       supabase.functions.invoke('atomic-create-fixed', { body: payload }),
       'Add fixed transaction function invocation timed out after 30s'
     ),
     'Criar lançamento fixo'
   );
+  // Dia 29-31 que não cabia no mês inicial. Se falhar, a operação é repetida:
+  // a criação é idempotente (client_id) e devolve a mesma série.
+  const parentId = (created as { parent_id?: string } | null)?.parent_id;
+  if (day && parentId) {
+    const response = await timed(
+      supabase.rpc('atomic_edit_fixed_series', { p_user_id: userId, p_parent_id: parentId, p_updates: { day_of_month: day } }),
+      'Edit fixed series RPC timed out after 30s'
+    );
+    assertDbOk(response, 'Ajustar dia do lançamento fixo');
+    assertRecordOk(response.data, 'Ajustar dia do lançamento fixo');
+  }
   // A série real chega no sync-down; a cópia temporária da tela de fixas sai
   if (isTempIdValue(operation.data?.id)) {
     await removeLocalTempCopy(operation.data.id as string);

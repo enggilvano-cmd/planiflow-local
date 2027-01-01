@@ -100,7 +100,7 @@ DO $$ DECLARE p uuid; s numeric; BEGIN
   PERFORM pg_temp.ok('4b pago depois', pg_temp.v(p,'2027-04'), -100::numeric);
   PERFORM pg_temp.ok('4c saldo', (SELECT balance FROM accounts), s);
   PERFORM pg_temp.ok('4d dias', (SELECT count(*) FROM transactions WHERE parent_transaction_id=p AND status='pending' AND extract(day FROM date)<>5), 0::bigint);
-  PERFORM pg_temp.ok('4e um por mês', (SELECT count(DISTINCT date_trunc('month',date)) FROM transactions WHERE parent_transaction_id=p), 24::bigint);
+  PERFORM pg_temp.ok('4e um por mês', (SELECT count(DISTINCT date_trunc('month',date)) FROM transactions WHERE parent_transaction_id=p), 12::bigint);
   PERFORM pg_temp.ok('4f principal', (SELECT amount||' '||date||' '||status FROM transactions WHERE id=p), '-150.00 2027-01-05 pending'::text);
   PERFORM pg_temp.editar(pg_temp.filha(p,'2027-03'),'{"amount":170}','current-and-remaining');
   PERFORM pg_temp.ok('4g anterior intacto', pg_temp.v(p,'2027-02'), -150::numeric);
@@ -110,9 +110,9 @@ DO $$ DECLARE p uuid; s numeric; BEGIN
   PERFORM pg_temp.ok('4j apenas esta não muda o plano', (SELECT amount FROM transactions WHERE id=p), -170::numeric);
   -- um mês para a frente, mesmo dia (esbarrava no índice único), e de volta
   PERFORM pg_temp.editar(pg_temp.filha(p,'2027-05'),'{"date":"2027-06-05"}','current-and-remaining');
-  PERFORM pg_temp.ok('4k um mês à frente', (SELECT max(date) FROM transactions WHERE parent_transaction_id=p), '2029-01-05'::date);
+  PERFORM pg_temp.ok('4k um mês à frente', (SELECT max(date) FROM transactions WHERE parent_transaction_id=p), '2028-01-05'::date);
   PERFORM pg_temp.editar(pg_temp.filha(p,'2027-06'),'{"date":"2027-05-05"}','current-and-remaining');
-  PERFORM pg_temp.ok('4l de volta', (SELECT max(date) FROM transactions WHERE parent_transaction_id=p), '2028-12-05'::date);
+  PERFORM pg_temp.ok('4l de volta', (SELECT max(date) FROM transactions WHERE parent_transaction_id=p), '2027-12-05'::date);
 END $$;
 DELETE FROM transactions;
 
@@ -143,7 +143,9 @@ DELETE FROM transactions;
 -- 6) Ligar / desligar "valor previsto" (datas relativas a hoje)
 DO $$ DECLARE p uuid; h date := (now() AT TIME ZONE 'America/Sao_Paulo')::date; m text := to_char(h,'YYYY-MM');
   ant date := (date_trunc('month',h) - interval '1 month')::date; r record; BEGIN
-  p := pg_temp.fixa('Farmácia',400,ant,3,false);
+  p := pg_temp.fixa('Farmácia',400,h,3,false);
+  INSERT INTO transactions(user_id,description,amount,date,type,category_id,account_id,status,is_fixed,parent_transaction_id)
+  SELECT user_id,description,amount,ant,type,category_id,account_id,'pending',true,id FROM transactions WHERE id=p;  -- atrasada
   PERFORM pg_temp.gasto(150,h,3);
   PERFORM pg_temp.serie(p,'{"is_provision":true}');
   PERFORM pg_temp.ok('6a ligado desconta o mês', pg_temp.v(p,m), -250::numeric);

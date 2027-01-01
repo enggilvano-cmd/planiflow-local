@@ -10,12 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { getTodayString, createDateFromString } from "@/lib/dateUtils";
+import { getTodayString, parseLocalDate } from "@/lib/dateUtils";
+import { dateWithDay } from "@/lib/fixed/fixedView";
 import { useCategories } from "@/hooks/useCategories";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CurrencyInput } from "@/components/forms/CurrencyInput";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DayOfMonthSelect } from "./DayOfMonthSelect";
 import { ACCOUNT_TYPE_LABELS } from "@/types";
 import { formatCurrency } from "@/lib/formatters";
 
@@ -38,7 +39,11 @@ interface FixedTransactionInput {
   is_fixed: boolean;
   status?: 'pending' | 'completed';
   is_provision?: boolean;
+  /** Dia escolhido; difere do dia de `date` quando o mês atual é mais curto */
+  day_of_month?: number;
 }
+
+const todayDay = (): number => parseLocalDate(getTodayString()).getDate();
 
 interface AddFixedTransactionModalProps {
   open: boolean;
@@ -56,7 +61,7 @@ export function AddFixedTransactionModal({
   const [formData, setFormData] = useState({
     description: "",
     amount: 0,
-    date: getTodayString(),
+    day: todayDay(),
     type: "" as "income" | "expense" | "",
     category_id: "",
     account_id: "",
@@ -73,7 +78,7 @@ export function AddFixedTransactionModal({
       setFormData({
         description: "",
         amount: 0,
-        date: getTodayString(),
+        day: todayDay(),
         type: "",
         category_id: "",
         account_id: "",
@@ -118,10 +123,6 @@ export function AddFixedTransactionModal({
       errors.account_id = "Conta é obrigatória";
     }
     
-    if (!formData.date) {
-      errors.date = "Data é obrigatória";
-    }
-
     // ✅ Validação: Categoria é obrigatória para valores previstos
     if (formData.is_provision && !formData.category_id) {
       errors.category_id = "Categoria é obrigatória para valores previstos";
@@ -147,7 +148,9 @@ export function AddFixedTransactionModal({
       await onAddTransaction({
         description: formData.description,
         amount: amountInReais,
-        date: formData.date,
+        // A série começa no mês atual
+        date: dateWithDay(getTodayString(), formData.day),
+        day_of_month: formData.day,
         type: formData.type as "income" | "expense",
         category_id: formData.category_id || null,
         account_id: formData.account_id,
@@ -218,26 +221,12 @@ export function AddFixedTransactionModal({
             </div>
           </div>
 
-          {/* Date and Category */}
+          {/* Day and Category */}
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="date" className="text-caption">Data</Label>
-              <DatePicker
-                date={formData.date ? createDateFromString(formData.date) : undefined}
-                onDateChange={(newDate) => {
-                  if (newDate) {
-                    const year = newDate.getFullYear();
-                    const month = String(newDate.getMonth() + 1).padStart(2, '0');
-                    const day = String(newDate.getDate()).padStart(2, '0');
-                    setFormData((prev) => ({ ...prev, date: `${year}-${month}-${day}` }));
-                  }
-                }}
-                placeholder="Selecione a data"
-              />
-              {validationErrors.date && (
-                <p className="text-body text-destructive">{validationErrors.date}</p>
-              )}
-            </div>
+            <DayOfMonthSelect
+              value={formData.day}
+              onChange={(day) => setFormData((prev) => ({ ...prev, day }))}
+            />
 
             <div className="space-y-2">
               <Label htmlFor="category_id" className="text-caption">Categoria</Label>
@@ -354,7 +343,7 @@ export function AddFixedTransactionModal({
           </div>
 
           <div className="text-caption text-muted-foreground bg-muted/50 p-3 rounded-md">
-            O lançamento será gerado automaticamente todo dia <strong>{createDateFromString(formData.date).getDate()}</strong> de cada mês.
+            O lançamento será gerado automaticamente todo dia <strong>{formData.day}</strong>, deste mês até dezembro do mesmo ano. Para o ano seguinte, use &quot;Gerar 12 meses&quot;.
           </div>
 
           <div className="flex gap-3 pt-4">

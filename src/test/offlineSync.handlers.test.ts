@@ -200,6 +200,14 @@ describe('transações (Edge Functions / RPC atômicas)', () => {
     expect(body.id).toBeUndefined();
     expect(db.deleteLocalRecord).toHaveBeenCalledWith('temp-f');
   });
+
+  it('add_fixed_transaction: dia 31 criado em fevereiro acerta a série depois de criar', async () => {
+    invoke.mockResolvedValue({ data: { success: true, parent_id: 'p9' }, error: null });
+    rpc.mockResolvedValue(ok([{ success: true }]));
+    await run('add_fixed_transaction', { id: 'temp-g', date: '2027-02-28', day_of_month: 31, description: 'Aluguel' });
+    expect(invoke.mock.calls[0][1].body.day_of_month).toBeUndefined();
+    expect(rpc).toHaveBeenCalledWith('atomic_edit_fixed_series', expect.objectContaining({ p_parent_id: 'p9', p_updates: { day_of_month: 31 } }));
+  });
 });
 
 describe('parcelas', () => {

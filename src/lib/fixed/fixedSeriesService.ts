@@ -13,6 +13,7 @@ import type { TransactionRecord } from '@/types';
 import { offlineQueue } from '@/lib/offlineQueue';
 import { offlineDatabase } from '@/lib/offlineDatabase';
 import { logger } from '@/lib/logger';
+import { dayToAdjust } from '@/lib/fixed/dayToAdjust';
 import { isMissingRpc, newClientId } from '@/lib/clientId';
 import { isNetworkError } from '@/lib/networkErrors';
 import { generateNext12Months } from '@/lib/fixedGeneration';
@@ -55,16 +56,19 @@ export interface NewFixedInput {
   date: string;
   status?: 'pending' | 'completed';
   is_provision?: boolean;
+  /** Dia do vencimento, quando não cabe no mês de `date` (31 em fevereiro) */
+  day_of_month?: number;
 }
 
 export type CreateOutcome =
-  | { mode: 'online'; createdCount: number }
+  | { mode: 'online'; createdCount: number; dayNotAdjusted?: boolean }
   | { mode: 'offline' };
 
 async function createOffline(userId: string, input: NewFixedInput, clientId: string): Promise<CreateOutcome> {
   const tempId = `${TEMP_PREFIX}${Date.now()}`;
   const status = input.status || 'pending';
   const now = new Date().toISOString();
+  const { day_of_month: _day, ...row } = input;
 
   // Nome da categoria/conta para a tela enquanto não sincroniza
   const cat = input.category_id
@@ -75,7 +79,7 @@ async function createOffline(userId: string, input: NewFixedInput, clientId: str
     : undefined;
 
   await offlineDatabase.saveTransactions([{
-    ...input,
+    ...row,
     id: tempId,
     user_id: userId,
     is_fixed: true,
@@ -97,6 +101,7 @@ async function createOffline(userId: string, input: NewFixedInput, clientId: str
       amount: input.amount,
       // a Edge Function atomic-create-fixed exige `date`
       date: input.date,
+      ...(dayToAdjust(input) && { day_of_month: input.day_of_month }),
       recurrence: 'monthly',
       type: input.type,
       category_id: input.category_id || null,
@@ -149,6 +154,17 @@ export async function createFixedSeries(userId: string, input: NewFixedInput, is
       throw new Error(result?.error_message || 'Erro ao criar lançamento fixo');
     }
 
+    const day = dayToAdjust(input);
+    if (day && result.parent_id) {
+      // A série já existe: falhar aqui não pode parecer que nada foi criado
+      try {
+        await editFixedSeries(userId, result.parent_id, { day_of_month: day }, true);
+      } catch (error) {
+        logger.error('Série criada, mas o dia do vencimento não foi ajustado:', error);
+        return { mode: 'online', createdCount: result.created_count || 1, dayNotAdjusted: true };
+      }
+    }
+
     // Cache offline atualizado com as fixas do servidor
     await cacheFromServer(supabase.from('transactions').select('*').eq('user_id', userId).eq('is_fixed', true));
     return { mode: 'online', createdCount: result.created_count || 1 };
@@ -175,9 +191,8 @@ async function editOffline(parentId: string, seriesUpdates: Record<string, unkno
       (op) => op.type === 'add_fixed_transaction' && op.data?.id === parentId && op.status !== 'failed'
     );
     if (pending) {
-      // a criação só conhece a data completa
-      const { day_of_month: _day, ...creationUpdates } = seriesUpdates;
-      await offlineQueue.updateData(pending.id, { ...pending.data, ...creationUpdates });
+      // day_of_month vai junto: a sincronização o aplica depois de criar
+      await offlineQueue.updateData(pending.id, { ...pending.data, ...seriesUpdates });
       return { mode: 'offline' };
     }
   }

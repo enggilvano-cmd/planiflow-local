@@ -2,6 +2,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CurrencyInput } from "@/components/forms/CurrencyInput";
+import { DayOfMonthSelect } from "@/components/fixedtransactions/DayOfMonthSelect";
 import { DatePicker } from "@/components/ui/date-picker";
 import type { Account, Category} from "@/types";
 import { ACCOUNT_TYPE_LABELS } from "@/types";
@@ -65,24 +66,7 @@ export function EditTransactionFormFields({
       </div>
 
       {dayOfMonth !== undefined && onDayOfMonthChange ? (
-        <div className="space-y-2">
-          <Label htmlFor="day_of_month" className="text-caption">Dia do vencimento</Label>
-          <Select value={String(dayOfMonth)} onValueChange={(value) => onDayOfMonthChange(Number(value))}>
-            <SelectTrigger id="day_of_month">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
-                <SelectItem key={day} value={String(day)}>Dia {day}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {dayOfMonth > 28 && (
-            <p className="text-caption text-muted-foreground">
-              Nos meses mais curtos, vale o último dia do mês.
-            </p>
-          )}
-        </div>
+        <DayOfMonthSelect value={dayOfMonth} onChange={onDayOfMonthChange} />
       ) : (
         <div className="space-y-2">
           <Label className="text-caption">Data</Label>

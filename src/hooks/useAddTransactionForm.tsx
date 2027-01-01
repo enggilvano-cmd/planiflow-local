@@ -443,7 +443,7 @@ export function useAddTransactionForm({
 
     toast({
       title: 'Sucesso',
-      description: `Lançamento fixo criado com ${result.created_count} ocorrências`,
+      description: `Lançamento fixo criado com ${result.created_count - 1} ocorrência(s), até dezembro`,
     });
 
     // ✅ P2-1 FIX: Usar hook centralizado para invalidação

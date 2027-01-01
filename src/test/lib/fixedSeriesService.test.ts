@@ -74,6 +74,25 @@ describe('criar série', () => {
     expect(queue.enqueue).not.toHaveBeenCalled();
   });
 
+  it('dia 31 criado em fevereiro: acerta o dia da série depois de criar', async () => {
+    rpc.mockResolvedValue({ data: [{ success: true, created_count: 12, parent_id: 'p9' }], error: null });
+    await svc.createFixedSeries('u1', { ...input, date: '2027-02-28', day_of_month: 31 }, true);
+    expect(rpc.mock.calls[1]).toEqual(['atomic_edit_fixed_series', { p_user_id: 'u1', p_parent_id: 'p9', p_updates: { day_of_month: 31 } }]);
+  });
+
+  it('dia que cabe no mês: nenhuma chamada extra', async () => {
+    rpc.mockResolvedValue({ data: [{ success: true, created_count: 12, parent_id: 'p9' }], error: null });
+    await svc.createFixedSeries('u1', { ...input, day_of_month: 5 }, true);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha só no acerto do dia: avisa, sem parecer que nada foi criado', async () => {
+    rpc.mockResolvedValueOnce({ data: [{ success: true, created_count: 12, parent_id: 'p9' }], error: null })
+      .mockResolvedValueOnce({ data: [{ success: false, error_message: 'x' }], error: null });
+    expect(await svc.createFixedSeries('u1', { ...input, date: '2027-02-28', day_of_month: 31 }, true))
+      .toEqual({ mode: 'online', createdCount: 12, dayNotAdjusted: true });
+  });
+
   it('cai para a RPC antiga se o servidor não tem a versão idempotente', async () => {
     rpc
       .mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } })
