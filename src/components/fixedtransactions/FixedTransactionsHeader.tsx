@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Upload, FileDown, CalendarPlus, Loader2 } from "lucide-react";
+import { Plus, Upload, FileDown, CalendarPlus, FileText, Loader2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +26,7 @@ import { toLocalDateString } from '@/lib/dateUtils';
 interface FixedTransactionsHeaderProps {
   onAddFixedTransaction: () => void;
   onImport?: () => void;
+  onExportPDF?: () => void;
   transactions?: Transaction[];
   accounts?: Account[];
   isHeaderVersion?: boolean;
@@ -34,6 +35,7 @@ interface FixedTransactionsHeaderProps {
 export function FixedTransactionsHeader({
   onAddFixedTransaction,
   onImport,
+  onExportPDF,
   transactions = [],
   accounts = [],
   isHeaderVersion = false,
@@ -130,9 +132,10 @@ export function FixedTransactionsHeader({
           size="sm"
           className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
           title="Importar"
+          aria-label="Importar"
         >
           <Upload className="h-3.5 w-3.5" />
-          <span className="hidden md:inline">Importar</span>
+          <span className="hidden lg:inline">Importar</span>
         </Button>
       )}
       <Button
@@ -146,6 +149,20 @@ export function FixedTransactionsHeader({
         <FileDown className="h-3.5 w-3.5" />
         <span className="hidden md:inline">Exportar</span>
       </Button>
+      {onExportPDF && (
+        <Button
+          onClick={onExportPDF}
+          variant="outline"
+          size="sm"
+          className="gap-1.5 apple-interaction h-11 min-w-11 md:h-8 md:min-w-0 text-xs"
+          disabled={transactions.length === 0}
+          title="Exportar PDF"
+          aria-label="Exportar PDF"
+        >
+          <FileText className="h-3.5 w-3.5" />
+          <span className="hidden lg:inline">Exportar PDF</span>
+        </Button>
+      )}
       <Button
         onClick={() => setConfirmOpen(true)}
         variant="outline"

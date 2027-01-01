@@ -8,6 +8,7 @@ import { TransactionHeader } from "@/components/transactions/TransactionHeader";
 import { AccountsHeader } from "@/components/accounts/AccountsHeader";
 import { CategoriesHeader } from "@/components/categories/CategoriesHeader";
 import { FixedTransactionsHeader } from "@/components/fixedtransactions/FixedTransactionsHeader";
+import { requestFixedPdfExport } from "@/lib/fixed/exportEvent";
 import { AnalyticsHeader } from "@/components/analytics/AnalyticsHeader";
 import { requestAnalyticsPdfExport } from "@/lib/analytics/exportEvent";
 
@@ -770,6 +771,7 @@ const PlaniFlowApp = () => {
           <FixedTransactionsHeader
             onAddFixedTransaction={() => setAddFixedTransactionModalOpen(true)}
             onImport={() => setImportFixedTransactionsModalOpen(true)}
+            onExportPDF={requestFixedPdfExport}
             transactions={fixedTransactions || []}
             accounts={accounts}
             isHeaderVersion={true}

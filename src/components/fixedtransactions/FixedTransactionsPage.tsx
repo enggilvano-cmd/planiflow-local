@@ -2,7 +2,7 @@ import { useFixedTransactions, notifyFixedTransactionsChange } from "@/hooks/use
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useQueryInvalidation } from "@/hooks/useQueryInvalidation";
 import { offlineDatabase } from "@/lib/offlineDatabase";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,9 @@ import { FixedTransactionFilterChips } from "@/components/fixedtransactions/Fixe
 import { FixedTransactionList } from "./FixedTransactionList";
 import type { Category, Account, Transaction , TransactionRecord } from "@/types";
 import { changedFields, filterAndSortFixed, fixedStats, toSeriesUpdates } from '@/lib/fixed/fixedView';
+import { FIXED_REPORT_TITLE, fixedReportFileName, renderFixedReport } from '@/lib/fixed/fixedReport';
+import { FIXED_EXPORT_PDF_EVENT } from '@/lib/fixed/exportEvent';
+import { loadJsPDF } from '@/lib/lazyImports';
 import {
   createErrorMessage,
   createFixedSeries,
@@ -376,6 +379,46 @@ export function FixedTransactionsPage({
   );
 
   const stats = useMemo(() => fixedStats(filteredTransactions), [filteredTransactions]);
+
+  // Relatório com o que está na tela: mesmos filtros, busca e ordem
+  const exportingRef = useRef(false);
+  const handleExportPDF = async () => {
+    if (exportingRef.current) {return;} // clique duplo não gera dois arquivos
+    if (filteredTransactions.length === 0) {
+      toast({ title: "Nada para exportar", description: "Nenhum lançamento fixo com os filtros atuais." });
+      return;
+    }
+    exportingRef.current = true;
+    try {
+      const { jsPDF } = await loadJsPDF();
+      const generatedAt = new Date();
+      const pdf = new jsPDF("p", "mm", "a4");
+      pdf.setProperties({ title: FIXED_REPORT_TITLE, creator: "PlaniFlow" });
+      renderFixedReport(pdf, {
+        items: filteredTransactions,
+        categories,
+        accounts,
+        filters: [...filterChips.map((c) => c.label), ...(searchTerm.trim() ? [`Busca: "${searchTerm.trim()}"`] : [])],
+        generatedAt,
+      });
+      pdf.save(fixedReportFileName(generatedAt));
+      toast({ title: "Relatório exportado", description: "O download do PDF foi iniciado." });
+    } catch (error) {
+      logger.error("Erro ao gerar PDF do Planejamento:", error);
+      toast({ title: "Erro na exportação", description: "Não foi possível gerar o PDF. Tente novamente.", variant: "destructive" });
+    } finally {
+      exportingRef.current = false;
+    }
+  };
+
+  // O botão "Exportar PDF" do cabeçalho pede a exportação por evento
+  const exportPdfRef = useRef(handleExportPDF);
+  exportPdfRef.current = handleExportPDF;
+  useEffect(() => {
+    const onExport = (): void => { void exportPdfRef.current(); };
+    window.addEventListener(FIXED_EXPORT_PDF_EVENT, onExport);
+    return () => window.removeEventListener(FIXED_EXPORT_PDF_EVENT, onExport);
+  }, []);
 
   if (loading) {
     return (
