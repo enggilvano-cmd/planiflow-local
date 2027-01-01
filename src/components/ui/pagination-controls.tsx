@@ -39,7 +39,7 @@ export function PaginationControls({
             value={pageSize === null ? "all" : pageSize.toString()}
             onValueChange={(value) => onPageSizeChange(value === "all" ? null : Number(value))}
           >
-            <SelectTrigger className="h-7 w-16 text-xs">
+            <SelectTrigger className="h-7 w-24 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -117,7 +117,7 @@ export function PaginationControls({
           value={pageSize === null ? "all" : pageSize.toString()}
           onValueChange={(value) => onPageSizeChange(value === "all" ? null : Number(value))}
         >
-          <SelectTrigger className="h-8 w-[80px]">
+          <SelectTrigger className="h-8 w-24">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
