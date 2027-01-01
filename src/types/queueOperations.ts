@@ -1,4 +1,4 @@
-import type { Transaction, Account, AccountImportUpdate, Category } from './index';
+import type { Transaction, Account, AccountImportUpdate, Category, CategoryImportUpdate } from './index';
 
 /**
  * Tipos tipados para operações da fila offline
@@ -88,7 +88,8 @@ export interface DeleteCategoryOperationData {
 
 export interface ImportCategoriesOperationData {
   categories: Omit<Category, 'id' | 'user_id'>[];
-  replaceIds?: string[];
+  /** categorias existentes a atualizar ("Substituir"); nunca são excluídas */
+  updates?: CategoryImportUpdate[];
 }
 
 export interface AccountOperationData {

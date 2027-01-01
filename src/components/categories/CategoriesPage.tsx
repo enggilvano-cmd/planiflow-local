@@ -12,7 +12,7 @@ import { AddCategoryModal } from "./AddCategoryModal";
 import { EditCategoryModal } from "./EditCategoryModal";
 import { ImportCategoriesModal } from "@/components/import/ImportCategoriesModal";
 import { getUserId, withErrorHandling } from "@/lib/supabase-utils";
-import type { Category } from "@/types";
+import type { Category, CategoryImportUpdate, ImportCategoryData } from "@/types";
 import { queryKeys } from "@/lib/queryClient";
 import { CategoryFilterDialog } from "@/components/categories/CategoryFilterDialog";
 import { CategoryFilterChips } from "@/components/categories/CategoryFilterChips";
@@ -285,60 +285,15 @@ export function CategoriesPage({
     setEditModalOpen(true);
   };
 
-  const handleImportCategories = async (categoriesToAdd: Omit<Category, 'id'>[], categoriesToReplaceIds: string[]) => {
-    if (!isOnline) {
-      await offlineImportCategories(categoriesToAdd as any, categoriesToReplaceIds);
-      return;
-    }
+  // Erro é avisado pelo hook e repassado: a janela de importação continua aberta
+  const handleImportCategories = async (categoriesToAdd: ImportCategoryData[], updates: CategoryImportUpdate[]): Promise<void> => {
+    const created = await offlineImportCategories(categoriesToAdd, updates);
+    if (!isOnline) {return;}
 
-    const { data } = await withErrorHandling(
-      async () => {
-        const userId = await getUserId();
-
-        // Delete categories to be replaced
-        if (categoriesToReplaceIds.length > 0) {
-          const { error: deleteError } = await supabase
-            .from('categories')
-            .delete()
-            .in('id', categoriesToReplaceIds)
-            .eq('user_id', userId);
-
-          if (deleteError) {throw deleteError;}
-        }
-
-        // Insert new categories
-        if (categoriesToAdd.length > 0) {
-          const { data, error } = await supabase
-            .from('categories')
-            .insert(categoriesToAdd.map(cat => ({
-              ...cat,
-              user_id: userId
-            })))
-            .select();
-
-          if (error) {throw error;}
-          return { data, categoriesToReplaceIds };
-        }
-
-        return null;
-      },
-      'Error importing categories'
-    );
-
-    if (data) {
-      setCategories(prev => {
-        const filtered = prev.filter(cat => !data.categoriesToReplaceIds.includes(cat.id));
-        return [...filtered, ...(data.data || [])];
-      });
-
-      // Invalidate categories cache so other components see the imported categories
-      await helper.invalidate(queryKeys.categories, { refetch: true });
-
-      toast({
-        title: "Sucesso",
-        description: `${categoriesToAdd.length} categorias importadas`,
-      });
-    }
+    const updatesById = new Map(updates.map((u) => [u.id, u]));
+    setCategories(prev => [...prev.map((cat) => ({ ...cat, ...updatesById.get(cat.id) })), ...created]);
+    // Atualiza as outras telas que usam categorias
+    await helper.invalidate(queryKeys.categories, { refetch: true });
   };
 
   const exportToExcel = async () => {

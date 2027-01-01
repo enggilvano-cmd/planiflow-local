@@ -147,10 +147,21 @@ export const syncImportTransactions: SyncHandler = async ({ operation, payload, 
 };
 
 export const syncImportCategories: SyncHandler = async ({ payload, userId }) => {
-  const { categories } = payload;
+  const { categories, updates = [] } = payload;
   if (!categories || !Array.isArray(categories)) {
     throw new Error('Invalid payload for import_categories');
   }
+  // Atualizações antes das criações: se uma falhar, repetir a operação não duplica categorias
+  for (const { id, ...fields } of updates) {
+    assertDbOk(
+      await timed(
+        supabase.from('categories').update(fields).eq('id', id).eq('user_id', userId),
+        `Update category "${fields.name}" timed out after 30s`
+      ),
+      `Atualizar categoria ${fields.name}`
+    );
+  }
+  if (categories.length === 0 && updates.length > 0) {return;}
   let successCount = 0;
   for (const category of categories) {
     try {
