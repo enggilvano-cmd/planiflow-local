@@ -204,6 +204,9 @@ export interface ImportCategoryData {
   color: string;
 }
 
+/** "Substituir" na importação: atualiza a categoria existente (nunca exclui). */
+export type CategoryImportUpdate = ImportCategoryData & { id: string };
+
 // Navigation parameters type for dashboard
 export type DateFilterType = 'all' | 'current_month' | 'month_picker' | 'custom';
 

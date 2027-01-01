@@ -9,7 +9,7 @@ import { useAuth } from './useAuth';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import { getErrorMessage } from '@/types/errors';
-import type { Category } from '@/types';
+import type { Category, CategoryImportUpdate, ImportCategoryData } from '@/types';
 
 export function useOfflineCategoryMutations() {
   const isOnline = useOnlineStatus();
@@ -277,20 +277,23 @@ export function useOfflineCategoryMutations() {
     await processOfflineDelete(categoryId);
   }, [isOnline, user, queryClient, toast, processOfflineDelete]);
 
-  const handleImportCategories = useCallback(async (categoriesData: any[], categoriesToReplace: string[] = []) => {
+  const handleImportCategories = useCallback(async (categoriesData: ImportCategoryData[], updates: CategoryImportUpdate[] = []): Promise<Category[]> => {
     if (isOnline) {
-      // Online: usar lógica normal
-      if (!user) {return;}
+      if (!user) {throw new Error('Sessão encerrada. Entre novamente.');}
       try {
-        // Deletar categorias que serão substituídas
-        if (categoriesToReplace.length > 0) {
-          const { error: deleteError } = await supabase
+        // "Substituir" ATUALIZA a categoria. Antes ela era excluída e recriada, e os
+        // lançamentos antigos ficavam sem categoria (ON DELETE SET NULL).
+        for (const { id, ...fields } of updates) {
+          const { data: updated, error: updateError } = await supabase
             .from('categories')
-            .delete()
-            .in('id', categoriesToReplace)
-            .eq('user_id', user.id);
-
-          if (deleteError) {throw deleteError;}
+            .update(fields)
+            .eq('id', id)
+            .eq('user_id', user.id)
+            .select('id');
+          if (updateError) {throw updateError;}
+          if (!updated || updated.length === 0) {
+            throw new Error(`A categoria "${fields.name}" não existe mais. Atualize a tela e tente de novo.`);
+          }
         }
 
         // Inserir novas categorias
@@ -301,17 +304,18 @@ export function useOfflineCategoryMutations() {
           user_id: user.id,
         }));
 
-        const { error } = await supabase
-          .from('categories')
-          .insert(categoriesToAdd);
+        const { data: created, error } = categoriesToAdd.length > 0
+          ? await supabase.from('categories').insert(categoriesToAdd).select()
+          : { data: [], error: null };
 
         if (error) {throw error;}
 
         void queryClient.invalidateQueries({ queryKey: queryKeys.categories });
         toast({
           title: 'Sucesso',
-          description: `${categoriesToAdd.length} categorias importadas com sucesso`,
+          description: `Categorias criadas: ${categoriesToAdd.length}. Categorias atualizadas: ${updates.length}.`,
         });
+        return (created ?? []) as Category[];
       } catch (error: unknown) {
         logger.error('Error importing categories:', error);
         toast({
@@ -321,7 +325,6 @@ export function useOfflineCategoryMutations() {
         });
         throw error;
       }
-      return;
     }
 
     // Offline: enqueue import categories operation
@@ -330,7 +333,7 @@ export function useOfflineCategoryMutations() {
         type: 'import_categories',
         data: {
           categories: categoriesData,
-          replace_ids: categoriesToReplace,
+          updates,
         }
       });
 
@@ -341,6 +344,7 @@ export function useOfflineCategoryMutations() {
       });
 
       logger.info('Categories import queued for offline sync');
+      return [];
     } catch (error) {
       logger.error('Failed to queue categories import:', error);
       toast({

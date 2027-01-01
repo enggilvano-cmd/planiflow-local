@@ -11,7 +11,7 @@ import { Upload, FileSpreadsheet, AlertCircle, MoreVertical, PlusCircle } from "
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
 import { loadXLSX } from "@/lib/lazyImports";
-import type { ImportCategoryData } from '@/types';
+import type { CategoryImportUpdate, ImportCategoryData } from '@/types';
 import { ImportSummaryCards } from "@/components/import/ImportSummaryCards";
 
 interface Category {
@@ -25,7 +25,7 @@ interface ImportCategoriesModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   categories: Category[];
-  onImportCategories: (categories: ImportCategoryData[], categoriesToReplace: string[]) => void;
+  onImportCategories: (categories: ImportCategoryData[], updates: CategoryImportUpdate[]) => void | Promise<void>;
 }
 
 interface ImportedCategory {
@@ -252,69 +252,21 @@ export function ImportCategoriesModal({
     setIsProcessing(false);
   };
 
-  const handleImport = () => {
-    logger.debug('[ImportCategories] handleImport chamado. Estado inicial:', {
-      totalImportData: importedData.length,
-      excludedCount: excludedIndexes.size,
-      importDataSample: importedData.slice(0, 3).map(c => ({
-        nome: c.nome,
-        isValid: c.isValid,
-        isDuplicate: c.isDuplicate,
-        resolution: c.resolution
-      }))
+  const handleImport = async () => {
+    const selected = importedData.filter((c, index) => !excludedIndexes.has(index) && c.isValid);
+    const fields = (c: ImportedCategory): ImportCategoryData => ({
+      name: c.nome.trim(),
+      type: c.parsedType as ImportCategoryData['type'],
+      color: c.cor.trim().toUpperCase(),
     });
 
-    // Itens para adicionar incluem:
-    // - Itens novos (não duplicatas) com resolution='add' 
-    // - Itens duplicados com resolution='add' (adicionar como nova categoria)
-    // - Itens duplicados com resolution='replace' (substituir a existente)
-    const categoriesToAdd = importedData
-      .filter((c, index) => 
-        !excludedIndexes.has(index) && 
-        c.isValid && 
-        (c.resolution === 'add' || c.resolution === 'replace')
-      )
-      .map(c => ({
-        name: c.nome.trim(),
-        type: c.parsedType as 'income' | 'expense' | 'both',
-        color: c.cor.trim().toUpperCase(),
-      }));
+    const categoriesToAdd = selected.filter((c) => c.resolution === 'add').map(fields);
+    // "Substituir": atualiza a categoria existente; os lançamentos continuam nela
+    const updates: CategoryImportUpdate[] = selected
+      .filter((c) => c.resolution === 'replace' && c.existingCategoryId)
+      .map((c) => ({ ...fields(c), id: c.existingCategoryId as string }));
 
-    const categoriesToReplaceIds = importedData
-      .filter((c, index) => {
-        const shouldInclude = !excludedIndexes.has(index) && 
-          c.isValid && 
-          c.isDuplicate && 
-          c.resolution === 'replace' && 
-          c.existingCategoryId;
-        
-        if (shouldInclude) {
-          logger.debug('[ImportCategories] Item marcado para substituição:', {
-            index,
-            nome: c.nome,
-            existingCategoryId: c.existingCategoryId,
-            resolution: c.resolution,
-            isDuplicate: c.isDuplicate
-          });
-        }
-        
-        return shouldInclude;
-      })
-      .map(c => c.existingCategoryId!);
-
-    logger.debug('[ImportCategories] Processando importação:', {
-      total: importedData.length,
-      categoriesToAdd: categoriesToAdd.length,
-      categoriesToReplaceIds: categoriesToReplaceIds.length,
-      categoriesToReplaceDetails: categoriesToReplaceIds,
-      excluded: excludedIndexes.size
-    });
-
-    if (categoriesToAdd.length === 0 && categoriesToReplaceIds.length === 0) {
-      logger.error('[ImportCategories] Nenhum item válido para importar!', {
-        importedData,
-        excludedIndexes: Array.from(excludedIndexes)
-      });
+    if (categoriesToAdd.length === 0 && updates.length === 0) {
       toast({
         title: 'Erro',
         description: 'Nenhum item válido para importar',
@@ -323,12 +275,13 @@ export function ImportCategoriesModal({
       return;
     }
 
-    onImportCategories(categoriesToAdd, categoriesToReplaceIds);
-    
-    toast({
-      title: 'Sucesso',
-      description: `${categoriesToAdd.length} categoria(s) importada(s) com sucesso`,
-    });
+    try {
+      await onImportCategories(categoriesToAdd, updates);
+    } catch (error) {
+      // O erro já foi avisado por quem grava; a janela fica aberta para tentar de novo
+      logger.error('[ImportCategories] Erro ao importar:', error);
+      return;
+    }
 
     // Reset
     setFile(null);
@@ -521,7 +474,7 @@ export function ImportCategoriesModal({
                     Duplicatas Encontradas: {summary.duplicates} categorias
                   </p>
                   <p className="text-sm">
-                    Para cada item duplicado, escolha uma ação clicando no menu ao lado: <strong>Pular</strong> (ignorar), <strong>Adicionar</strong> (criar novo) ou <strong>Substituir</strong> (sobrescrever existente).
+                    Para cada item duplicado, escolha uma ação clicando no menu ao lado: <strong>Pular</strong> (ignorar), <strong>Adicionar</strong> (criar novo) ou <strong>Substituir</strong> (atualizar a categoria, mantendo os lançamentos nela).
                   </p>
                 </div>
               </AlertDescription>
@@ -599,9 +552,8 @@ export function ImportCategoriesModal({
                                   </DropdownMenuItem>
                                   <DropdownMenuItem 
                                     onClick={() => handleResolutionChange(index, 'replace')} 
-                                    className="text-destructive"
                                   >
-                                    Substituir existente
+                                    Substituir (mantém lançamentos)
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
@@ -632,7 +584,12 @@ export function ImportCategoriesModal({
                               <Badge variant="default" className="bg-primary/10 text-primary text-xs">Adicionar nova</Badge>
                             )}
                             {category.resolution === 'replace' && (
-                              <Badge variant="destructive" className="text-xs">Substituir</Badge>
+                              <>
+                                <Badge variant="default" className="bg-primary/10 text-primary text-xs">Substituir</Badge>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  Atualiza nome, tipo e cor. Os lançamentos continuam nesta categoria.
+                                </p>
+                              </>
                             )}
                           </div>
                         )}

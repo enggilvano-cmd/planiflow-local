@@ -355,6 +355,21 @@ describe('importações', () => {
     await expect(run('import_categories', {})).rejects.toThrow('Invalid payload for import_categories');
   });
 
+  it('import_categories: "Substituir" atualiza antes de criar, sem excluir', async () => {
+    await run('import_categories', { categories: [{ name: 'B' }], updates: [{ id: 'cat-1', name: 'A', color: '#111111' }] });
+    expect(callsTo('categories').map((c) => c.ops)).toEqual([
+      [['update', [{ name: 'A', color: '#111111' }]], ['eq', ['id', 'cat-1']], ['eq', ['user_id', 'user-1']]],
+      [['insert', [{ name: 'B', user_id: 'user-1' }]]],
+    ]);
+  });
+
+  it('import_categories: só atualizações conclui; erro ao atualizar mantém na fila sem criar nada', async () => {
+    await run('import_categories', { categories: [], updates: [{ id: 'cat-1', name: 'A' }] });
+    nextResult('categories', { error: { message: 'sem permissão' } });
+    await expect(run('import_categories', { categories: [{ name: 'B' }], updates: [{ id: 'cat-1', name: 'A' }] })).rejects.toThrow('Atualizar categoria A: sem permissão');
+    expect(callsTo('categories').some((c) => opNames(c).includes('insert'))).toBe(false);
+  });
+
   it('import_accounts: cria contas e Saldo Inicial só das que têm saldo', async () => {
     nextResult('accounts', { data: { id: 'a1', balance: 150 }, error: null });
     nextResult('accounts', { data: { id: 'a2', balance: 0 }, error: null });
