@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import * as XLSX from 'xlsx';
 import { ImportAccountsModal } from '@/components/import/ImportAccountsModal';
 import { exportAccountsToExcel } from '@/lib/exportUtils';
@@ -21,9 +22,11 @@ function sheetBook(rows: Record<string, unknown>[]): XLSX.WorkBook {
   return wb;
 }
 
-async function openWith(workbook: XLSX.WorkBook): Promise<ReturnType<typeof vi.fn>> {
+type Accounts = Parameters<typeof ImportAccountsModal>[0]['accounts'];
+
+async function openWith(workbook: XLSX.WorkBook, accounts: Accounts = []): Promise<ReturnType<typeof vi.fn>> {
   const onImport = vi.fn().mockResolvedValue(undefined);
-  render(<ImportAccountsModal open onOpenChange={vi.fn()} accounts={[]} onImportAccounts={onImport} />);
+  render(<ImportAccountsModal open onOpenChange={vi.fn()} accounts={accounts} onImportAccounts={onImport} />);
   const bytes = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
   const file = new File([bytes], 'contas.xlsx');
   Object.defineProperty(file, 'arrayBuffer', { value: () => Promise.resolve(bytes) });
@@ -37,6 +40,9 @@ async function importAll(onImport: ReturnType<typeof vi.fn>): Promise<Record<str
   await waitFor(() => expect(onImport).toHaveBeenCalled());
   return onImport.mock.calls[0][0] as Record<string, unknown>[];
 }
+
+// jsdom não implementa a rolagem usada ao achar duplicatas
+Element.prototype.scrollIntoView = vi.fn();
 
 describe('ImportAccountsModal: saldo e limite em reais', () => {
   beforeEach(() => { written.workbook = null; });
@@ -68,5 +74,33 @@ describe('ImportAccountsModal: saldo e limite em reais', () => {
     await openWith(sheetBook([row({ Saldo: 'mil reais' })]));
     expect(screen.getByText(/Saldo inválido/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Importar 0 conta/ })).toBeDisabled();
+  });
+});
+
+describe('ImportAccountsModal: Substituir', () => {
+  const existente: Accounts = [{ id: 'acc-1', name: 'Conta A', type: 'checking', balance: 777.5, credit_limit: 900, color: '#000000' }];
+
+  async function replaceWith(extra: Record<string, unknown>): Promise<ReturnType<typeof vi.fn>> {
+    const user = userEvent.setup();
+    const onImport = await openWith(sheetBook([row(extra)]), existente);
+    await user.click(document.querySelector('[aria-haspopup=menu]') as HTMLElement);
+    await user.click(await screen.findByText('Substituir (mantém lançamentos)'));
+    expect(screen.getByText(/R\$\s777,50/)).toHaveTextContent(/lançamentos são mantidos/);
+    await importAll(onImport);
+    return onImport;
+  }
+
+  it('atualiza a conta existente, sem criar outra e sem enviar o saldo da planilha', async () => {
+    const onImport = await replaceWith({ Saldo: 50, Limite: '1.200,00' });
+    const [novas, updates] = onImport.mock.calls[0] as [unknown[], Record<string, unknown>[]];
+    expect(novas).toEqual([]);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ id: 'acc-1', name: 'Conta A', type: 'checking', color: '#3B82F6', credit_limit: 1200 });
+    expect(updates[0]).not.toHaveProperty('balance');
+  });
+
+  it('limite vazio na planilha não apaga o limite da conta', async () => {
+    const onImport = await replaceWith({ Saldo: 50 });
+    expect((onImport.mock.calls[0][1] as Record<string, unknown>[])[0]).not.toHaveProperty('credit_limit');
   });
 });

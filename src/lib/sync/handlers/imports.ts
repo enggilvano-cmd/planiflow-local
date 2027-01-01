@@ -9,7 +9,7 @@ import { offlineDatabase } from '../../offlineDatabase';
 import { logger } from '../../logger';
 import { handleError } from '../../errorUtils';
 import { toLocalDateString } from '@/lib/dateUtils';
-import { assertInvokeOk, ensureClientIdList, timed, type SyncHandler, type SyncPayload } from '../syncShared';
+import { assertDbOk, assertInvokeOk, ensureClientIdList, timed, type SyncHandler, type SyncPayload } from '../syncShared';
 
 const WARNING_DURATION_MS = 15000;
 const MAX_ERROR_TEXT = 200;
@@ -209,10 +209,21 @@ async function createInitialBalances(accounts: Account[], userId: string): Promi
 }
 
 export const syncImportAccounts: SyncHandler = async ({ payload, userId }) => {
-  const { accounts } = payload;
+  const { accounts, updates = [] } = payload;
   if (!accounts || !Array.isArray(accounts)) {
     throw new Error('Invalid payload for import_accounts');
   }
+  // Atualizações antes das criações: se uma falhar, repetir a operação não duplica contas
+  for (const { id, ...fields } of updates) {
+    assertDbOk(
+      await timed(
+        supabase.from('accounts').update(fields).eq('id', id).eq('user_id', userId),
+        `Update account "${fields.name}" timed out after 30s`
+      ),
+      `Atualizar conta ${fields.name}`
+    );
+  }
+  if (accounts.length === 0 && updates.length > 0) {return;}
   let successCount = 0;
   const created: Account[] = [];
   for (const account of accounts) {

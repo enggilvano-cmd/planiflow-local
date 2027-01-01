@@ -369,6 +369,20 @@ describe('importações', () => {
     ]);
   });
 
+  it('import_accounts: "Substituir" atualiza a conta, sem excluir nem mexer no saldo', async () => {
+    await run('import_accounts', { accounts: [], updates: [{ id: 'acc-1', name: 'A', color: '#111111' }] });
+    expect(callsTo('accounts').map((c) => c.ops)).toEqual([
+      [['update', [{ name: 'A', color: '#111111' }]], ['eq', ['id', 'acc-1']], ['eq', ['user_id', 'user-1']]],
+    ]);
+    expect(callsTo('transactions')).toHaveLength(0);
+  });
+
+  it('import_accounts: erro ao atualizar mantém na fila, sem criar as outras contas', async () => {
+    nextResult('accounts', { error: { message: 'sem permissão' } });
+    await expect(run('import_accounts', { accounts: [{ name: 'B' }], updates: [{ id: 'acc-1', name: 'A' }] })).rejects.toThrow('Atualizar conta A: sem permissão');
+    expect(callsTo('accounts')).toHaveLength(1);
+  });
+
   it('import_accounts: nenhuma criada falha', async () => {
     nextResult('accounts', { data: null, error: { message: 'x' } });
     await expect(run('import_accounts', { accounts: [{ name: 'A' }] })).rejects.toThrow('Nenhuma conta foi importada com sucesso');

@@ -13,7 +13,7 @@ import { logger } from "@/lib/logger";
 import { loadXLSX } from "@/lib/lazyImports";
 import { formatCurrency } from "@/lib/formatters";
 import { parseReais } from "@/lib/import/parseReais";
-import type { ImportAccountData } from '@/types';
+import type { AccountImportUpdate, ImportAccountData } from '@/types';
 import { ImportSummaryCards } from "@/components/import/ImportSummaryCards";
 
 interface Account {
@@ -31,7 +31,7 @@ interface ImportAccountsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   accounts: Account[];
-  onImportAccounts: (accounts: ImportAccountData[], accountsToReplace: string[]) => void;
+  onImportAccounts: (accounts: ImportAccountData[], updates: AccountImportUpdate[]) => void | Promise<void>;
 }
 
 interface ImportedAccount {
@@ -41,6 +41,8 @@ interface ImportedAccount {
   saldo: number;
   /** em reais */
   limite: number;
+  /** célula de limite preenchida; vazia não altera a conta existente */
+  limiteInformado: boolean;
   fechamento: number;
   vencimento: number;
   cor: string;
@@ -227,6 +229,7 @@ export function ImportAccountsModal({
       tipo,
       saldo,
       limite,
+      limiteInformado: pick(row, HEADERS.limit) !== '',
       fechamento,
       vencimento,
       cor,
@@ -301,65 +304,32 @@ export function ImportAccountsModal({
   };
 
   const handleImport = async () => {
-    // Itens para adicionar: novos OU duplicatas com resolution='add' OU duplicatas com resolution='replace'
-    const accountsToAdd = importedData
-      .filter((a, index) => 
-        !excludedIndexes.has(index) && 
-        a.isValid && 
-        (a.resolution === 'add' || a.resolution === 'replace')
-      )
-      .map(a => {
-        // A planilha traz Saldo e Limite em REAIS (como a exportação gera).
-        // - balance é gravado em REAIS: manter os centavos (antes Math.round apagava
-        //   os centavos: R$ 1.234,56 virava 1.235)
-        // - credit_limit é gravado em REAIS, como na planilha
-        const balance = Math.round(a.saldo * 100) / 100;
-        // Aceitar limite 0 como valor válido
-        const limit = (a.limite !== undefined && a.limite !== null) ? Math.round(a.limite * 100) / 100 : undefined;
-
-        return {
-          name: a.nome.trim(),
-          type: a.parsedType as 'checking' | 'savings' | 'credit' | 'investment' | 'meal_voucher',
-          balance: balance,
-          credit_limit: limit,
-          closing_date: a.parsedType === 'credit' && a.fechamento > 0 ? a.fechamento : undefined,
-          due_date: a.parsedType === 'credit' && a.vencimento > 0 ? a.vencimento : undefined,
-          color: a.cor.toUpperCase(),
-        };
-      });
-
-    const accountsToReplaceIds = importedData
-      .filter((a, index) => {
-        const shouldInclude = !excludedIndexes.has(index) && 
-          a.isValid && 
-          a.isDuplicate && 
-          a.resolution === 'replace' && 
-          a.existingAccountId;
-        
-        if (shouldInclude) {
-          logger.debug('[ImportAccounts] Item marcado para substituição:', {
-            index,
-            nome: a.nome,
-            existingAccountId: a.existingAccountId,
-            resolution: a.resolution,
-            isDuplicate: a.isDuplicate
-          });
-        }
-        
-        return shouldInclude;
-      })
-      .map(a => a.existingAccountId!);
-
-    logger.debug('[ImportAccounts] Processando importação:', {
-      total: importedData.length,
-      accountsToAdd: accountsToAdd.length,
-      accountsToReplaceIds: accountsToReplaceIds.length,
-      accountsToReplaceDetails: accountsToReplaceIds,
-      excluded: excludedIndexes.size,
-      firstAccountSample: accountsToAdd[0]
+    const selected = importedData.filter((a, index) => !excludedIndexes.has(index) && a.isValid);
+    const cardDay = (a: ImportedAccount, day: number): number | undefined =>
+      a.parsedType === 'credit' && day > 0 ? day : undefined;
+    const baseFields = (a: ImportedAccount): Omit<ImportAccountData, 'balance' | 'credit_limit'> => ({
+      name: a.nome.trim(),
+      type: a.parsedType as ImportAccountData['type'],
+      closing_date: cardDay(a, a.fechamento),
+      due_date: cardDay(a, a.vencimento),
+      color: a.cor.toUpperCase(),
     });
 
-    if (accountsToAdd.length === 0 && accountsToReplaceIds.length === 0) {
+    // Saldo e Limite em REAIS, como na planilha e no banco
+    const accountsToAdd: ImportAccountData[] = selected
+      .filter((a) => a.resolution === 'add')
+      .map((a) => ({ ...baseFields(a), balance: a.saldo, credit_limit: a.limite }));
+
+    // "Substituir": atualiza a conta existente, sem tocar no saldo nem nos lançamentos
+    const updates: AccountImportUpdate[] = selected
+      .filter((a) => a.resolution === 'replace' && a.existingAccountId)
+      .map((a) => ({
+        ...baseFields(a),
+        id: a.existingAccountId as string,
+        ...(a.limiteInformado ? { credit_limit: a.limite } : {}),
+      }));
+
+    if (accountsToAdd.length === 0 && updates.length === 0) {
       toast({
         title: 'Erro',
         description: 'Nenhum item válido para importar',
@@ -370,7 +340,7 @@ export function ImportAccountsModal({
 
     try {
       // Chama a função de importação e aguarda
-      await onImportAccounts(accountsToAdd, accountsToReplaceIds);
+      await onImportAccounts(accountsToAdd, updates);
       
       // Só mostra toast de sucesso se não houver erro
       // (o toast de sucesso já é mostrado pelo useAccountHandlers)
@@ -590,7 +560,7 @@ export function ImportAccountsModal({
                     Duplicatas Encontradas: {summary.duplicates} contas
                   </p>
                   <p className="text-sm">
-                    Para cada item duplicado, escolha uma ação clicando no menu ao lado: <strong>Pular</strong> (ignorar), <strong>Adicionar</strong> (criar novo) ou <strong>Substituir</strong> (sobrescrever existente).
+                    Para cada item duplicado, escolha uma ação clicando no menu ao lado: <strong>Pular</strong> (ignorar), <strong>Adicionar</strong> (criar novo) ou <strong>Substituir</strong> (atualizar os dados da conta, mantendo o saldo e os lançamentos).
                   </p>
                 </div>
               </AlertDescription>
@@ -668,9 +638,8 @@ export function ImportAccountsModal({
                                   </DropdownMenuItem>
                                   <DropdownMenuItem 
                                     onClick={() => handleResolutionChange(index, 'replace')} 
-                                    className="text-destructive"
                                   >
-                                    Substituir existente
+                                    Substituir (mantém lançamentos)
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
@@ -725,7 +694,14 @@ export function ImportAccountsModal({
                               <Badge variant="default" className="bg-primary/10 text-primary text-xs">Adicionar nova</Badge>
                             )}
                             {account.resolution === 'replace' && (
-                              <Badge variant="destructive" className="text-xs">Substituir</Badge>
+                              <>
+                                <Badge variant="default" className="bg-primary/10 text-primary text-xs">Substituir</Badge>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  Atualiza tipo, cor, limite e datas. O saldo atual
+                                  ({formatCurrency((accounts.find((a) => a.id === account.existingAccountId)?.balance ?? 0) * 100)})
+                                  {' '}e os lançamentos são mantidos; o saldo da planilha é ignorado.
+                                </p>
+                              </>
                             )}
                           </div>
                         )}
