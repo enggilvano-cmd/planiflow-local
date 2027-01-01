@@ -165,7 +165,7 @@ export function FinancialEvolutionChart({
 
             {chartScale === 'monthly' && (
               <Select value={chartYear.toString()} onValueChange={(value) => setChartYear(parseInt(value))}>
-                <SelectTrigger className="h-7 w-full text-xs sm:w-20">
+                <SelectTrigger className="h-7 w-full text-xs sm:w-24">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
