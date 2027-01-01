@@ -34,7 +34,7 @@ const queue = {
 vi.mock('@/lib/offlineQueue', () => ({ offlineQueue: queue }));
 const db = {
   saveTransactions: vi.fn(async (_rows: Record<string, unknown>[]) => {}),
-  deleteTransaction: vi.fn(async (_id: string) => {}),
+  deleteFixedSeries: vi.fn(async (_id: string, _userId: string) => {}),
   getCategories: vi.fn(async () => [{ id: 'c1', name: 'Moradia', color: '#111' }]),
   getAccounts: vi.fn(async () => [{ id: 'a1', name: 'Inter' }]),
 };
@@ -134,27 +134,27 @@ describe('excluir série', () => {
   it('online: Edge Function com scope all e informa se ficaram concluídas', async () => {
     invoke.mockResolvedValue({ data: { success: true }, error: null });
     tableResults.push({ data: null, error: null, count: 2 });
-    expect(await svc.deleteFixedSeries('p1', true)).toEqual({ mode: 'online', keptCompleted: true });
+    expect(await svc.deleteFixedSeries('u1', 'p1', true)).toEqual({ mode: 'online', keptCompleted: true });
     expect(invoke).toHaveBeenCalledWith('atomic-delete-transaction', { body: { transaction_id: 'p1', scope: 'all' } });
-    expect(db.deleteTransaction).toHaveBeenCalledWith('p1');
+    expect(db.deleteFixedSeries).toHaveBeenCalledWith('p1', 'u1');
   });
 
   it('success=false é erro (antes passava como removida)', async () => {
     invoke.mockResolvedValue({ data: { success: false, error: 'Unauthorized' }, error: null });
-    await expect(svc.deleteFixedSeries('p1', true)).rejects.toThrow('Unauthorized');
-    expect(db.deleteTransaction).not.toHaveBeenCalled();
+    await expect(svc.deleteFixedSeries('u1', 'p1', true)).rejects.toThrow('Unauthorized');
+    expect(db.deleteFixedSeries).not.toHaveBeenCalled();
   });
 
   it('erro HTTP do servidor NÃO vira exclusão offline (antes virava)', async () => {
     invoke.mockResolvedValue({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code' } });
-    await expect(svc.deleteFixedSeries('p1', true)).rejects.toBeTruthy();
+    await expect(svc.deleteFixedSeries('u1', 'p1', true)).rejects.toBeTruthy();
     expect(queue.enqueue).not.toHaveBeenCalled();
-    expect(db.deleteTransaction).not.toHaveBeenCalled();
+    expect(db.deleteFixedSeries).not.toHaveBeenCalled();
   });
 
   it('sem conexão: remove local e enfileira', async () => {
     invoke.mockRejectedValue(netError);
-    expect(await svc.deleteFixedSeries('p1', true)).toEqual({ mode: 'offline' });
+    expect(await svc.deleteFixedSeries('u1', 'p1', true)).toEqual({ mode: 'offline' });
     expect(queue.enqueue).toHaveBeenCalledWith({ type: 'delete', data: { id: 'p1', scope: 'all' } });
   });
 });

@@ -68,7 +68,7 @@ export function FixedTransactionScopeDialog({
               <div className="text-sm text-muted-foreground">
                 {isDelete 
                   ? `Excluir esta e todas as futuras (${pendingCount} pendentes)`
-                  : `Editar esta e todas as futuras (${pendingCount} pendentes)`
+                  : `Editar esta e as futuras pendentes (${pendingCount}) e o Planejamento. As já pagas não mudam`
                 }
               </div>
             </div>
@@ -84,7 +84,7 @@ export function FixedTransactionScopeDialog({
               <div className="text-sm text-muted-foreground">
                 {isDelete 
                   ? "Excluir todo o histórico e remover a recorrência fixa"
-                  : "Editar todo o histórico e atualizar a recorrência fixa"
+                  : "Editar todos os meses pendentes e o Planejamento. Os já pagos não mudam"
                 }
               </div>
             </div>

@@ -175,7 +175,9 @@ async function editOffline(parentId: string, seriesUpdates: Record<string, unkno
       (op) => op.type === 'add_fixed_transaction' && op.data?.id === parentId && op.status !== 'failed'
     );
     if (pending) {
-      await offlineQueue.updateData(pending.id, { ...pending.data, ...seriesUpdates });
+      // a criação só conhece a data completa
+      const { day_of_month: _day, ...creationUpdates } = seriesUpdates;
+      await offlineQueue.updateData(pending.id, { ...pending.data, ...creationUpdates });
       return { mode: 'offline' };
     }
   }
@@ -228,8 +230,8 @@ export type DeleteOutcome =
   | { mode: 'online'; keptCompleted: boolean }
   | { mode: 'offline' };
 
-async function deleteOffline(id: string): Promise<DeleteOutcome> {
-  await offlineDatabase.deleteTransaction(id);
+async function deleteOffline(userId: string, id: string): Promise<DeleteOutcome> {
+  await offlineDatabase.deleteFixedSeries(id, userId);
   // Criação ainda na fila: o sync de 'delete' reconhece o temporário e conclui sem chamar o servidor
   await offlineQueue.enqueue({ type: 'delete', data: { id, scope: 'all' as const } });
   return { mode: 'offline' };
@@ -239,8 +241,8 @@ async function deleteOffline(id: string): Promise<DeleteOutcome> {
  * Exclui a série: remove a principal e as ocorrências PENDENTES; as concluídas
  * ficam (já afetaram o saldo).
  */
-export async function deleteFixedSeries(id: string, isOnline: boolean): Promise<DeleteOutcome> {
-  if (!isOnline || isTempId(id)) {return deleteOffline(id);}
+export async function deleteFixedSeries(userId: string, id: string, isOnline: boolean): Promise<DeleteOutcome> {
+  if (!isOnline || isTempId(id)) {return deleteOffline(userId, id);}
   try {
     const { data, error } = await supabase.functions.invoke('atomic-delete-transaction', {
       body: { transaction_id: id, scope: 'all' },
@@ -260,12 +262,12 @@ export async function deleteFixedSeries(id: string, isOnline: boolean): Promise<
       .eq('parent_transaction_id', id)
       .eq('status', 'completed');
 
-    await offlineDatabase.deleteTransaction(id);
+    await offlineDatabase.deleteFixedSeries(id, userId);
     return { mode: 'online', keptCompleted: count !== null && count > 0 };
   } catch (error) {
     if (isOfflineFailure(error)) {
       logger.warn('Sem conexão ao excluir a série; enfileirando.');
-      return deleteOffline(id);
+      return deleteOffline(userId, id);
     }
     throw error;
   }

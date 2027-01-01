@@ -24,6 +24,9 @@ interface EditTransactionFormFieldsProps {
   filteredCategories: Category[];
   isTransfer?: boolean;
   hideStatusAndInvoice?: boolean;
+  /** Série fixa: escolhe só o dia do vencimento (1 a 31) em vez de uma data */
+  dayOfMonth?: number;
+  onDayOfMonthChange?: (day: number) => void;
 }
 
 export function EditTransactionFormFields({
@@ -33,6 +36,8 @@ export function EditTransactionFormFields({
   filteredCategories,
   isTransfer = false,
   hideStatusAndInvoice = false,
+  dayOfMonth,
+  onDayOfMonthChange,
 }: EditTransactionFormFieldsProps) {
   return (
     <>
@@ -59,14 +64,35 @@ export function EditTransactionFormFields({
         />
       </div>
 
-      <div className="space-y-2">
-        <Label className="text-caption">Data</Label>
-        <DatePicker
-          date={formData.date}
-          onDateChange={(date) => date && onFormDataChange({ date })}
-          placeholder="Selecione uma data"
-        />
-      </div>
+      {dayOfMonth !== undefined && onDayOfMonthChange ? (
+        <div className="space-y-2">
+          <Label htmlFor="day_of_month" className="text-caption">Dia do vencimento</Label>
+          <Select value={String(dayOfMonth)} onValueChange={(value) => onDayOfMonthChange(Number(value))}>
+            <SelectTrigger id="day_of_month">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+                <SelectItem key={day} value={String(day)}>Dia {day}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {dayOfMonth > 28 && (
+            <p className="text-caption text-muted-foreground">
+              Nos meses mais curtos, vale o último dia do mês.
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <Label className="text-caption">Data</Label>
+          <DatePicker
+            date={formData.date}
+            onDateChange={(date) => date && onFormDataChange({ date })}
+            placeholder="Selecione uma data"
+          />
+        </div>
+      )}
 
       {!isTransfer && (
         <div className="space-y-2">

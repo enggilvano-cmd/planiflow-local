@@ -8,15 +8,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useCategories } from "@/hooks/useCategories";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { createDateFromString } from "@/lib/dateUtils";
+import { dateWithDay } from "@/lib/fixed/fixedView";
 import { EditTransactionFormFields } from "@/components/edit-transaction/EditTransactionFormFields";
 
 import type { Transaction, TransactionRecord, Account } from "@/types";
 
+/** day_of_month só vai quando o dia mudou: 31 não cabe na data de um mês curto */
+export type FixedSeriesEdit = TransactionRecord & { day_of_month?: number };
+
 interface EditFixedTransactionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onEditTransaction: (transaction: TransactionRecord) => void;
+  onEditTransaction: (transaction: FixedSeriesEdit) => void;
   transaction: Transaction;
   accounts: Account[];
   hideStatusAndInvoice?: boolean;
@@ -40,6 +46,8 @@ export function EditFixedTransactionModal({
     status: "pending" as "pending" | "completed",
     invoiceMonth: "",
   });
+  const [dayOfMonth, setDayOfMonth] = useState(1);
+  const [isProvision, setIsProvision] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const { categories } = useCategories();
@@ -54,6 +62,8 @@ export function EditFixedTransactionModal({
       const amountInReais = Math.abs(Number(transaction.amount));
       const amountInCents = Math.round(amountInReais * 100);
 
+      setDayOfMonth(dateObj.getDate());
+      setIsProvision(Boolean(transaction.is_provision));
       setFormData({
         description: transaction.description,
         amountInCents: amountInCents,
@@ -115,16 +125,28 @@ export function EditFixedTransactionModal({
       return;
     }
 
+    // Trocar despesa/receita limpa a categoria: sem escolher outra, a série
+    // ficava com uma categoria do tipo errado
+    if (!formData.category_id && (formData.type !== transaction.type || isProvision)) {
+      toast({
+        title: "Campo obrigatório",
+        description: isProvision
+          ? "Categoria é obrigatória para valores previstos."
+          : "Ao trocar o tipo, selecione uma categoria.",
+        variant: "destructive",
+      });
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
       // Lógica para preservar mês e ano da transação original, alterando apenas o dia
       const originalDateObj = typeof transaction.date === 'string' 
         ? createDateFromString(transaction.date) 
         : transaction.date;
 
-      const year = originalDateObj.getFullYear();
-      const month = String(originalDateObj.getMonth() + 1).padStart(2, '0');
-      const day = String(formData.date.getDate()).padStart(2, '0');
-      const dateString = `${year}-${month}-${day}`;
+      const dateString = dateWithDay(originalDateObj, dayOfMonth);
+      const dayChanged = dayOfMonth !== originalDateObj.getDate();
 
       // Ensure amount has correct sign based on type
       // formData.amountInCents está em CENTAVOS, converter para REAIS
@@ -138,16 +160,18 @@ export function EditFixedTransactionModal({
       // Converter centavos → reais para enviar ao banco
       const finalAmountInReais = finalAmountInCents / 100;
 
-    const transactionUpdate = {
+    const transactionUpdate: FixedSeriesEdit = {
       ...transaction, // Keep other fields
-      description: formData.description,
+      description: formData.description.trim(),
       amount: finalAmountInReais,
       date: dateString,
       type: formData.type,
       category_id: formData.category_id || "",
       account_id: formData.account_id,
       is_fixed: true,
-    };
+      is_provision: isProvision,
+      ...(dayChanged && { day_of_month: dayOfMonth }),
+    } as FixedSeriesEdit;
 
     // Só adiciona invoice_month se tiver valor (não vazio)
     if (formData.invoiceMonth && formData.invoiceMonth.trim() !== '') {
@@ -185,7 +209,14 @@ export function EditFixedTransactionModal({
             filteredCategories={filteredCategories}
             isTransfer={false}
             hideStatusAndInvoice={hideStatusAndInvoice}
+            dayOfMonth={dayOfMonth}
+            onDayOfMonthChange={setDayOfMonth}
           />
+
+          <div className="flex items-center space-x-2">
+            <Switch id="edit_is_provision" checked={isProvision} onCheckedChange={setIsProvision} />
+            <Label htmlFor="edit_is_provision">Lançamento com valor previsto</Label>
+          </div>
 
           <div className="flex gap-3 pt-4">
             <Button

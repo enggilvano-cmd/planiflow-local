@@ -230,8 +230,9 @@ class OfflineDatabase {
         const txDate = new Date(tx.date).getTime();
         const isInSyncWindow = txDate >= cutoffTime;
         const isOfficialId = !tx.id.startsWith('temp-'); 
-        // PROTEÇÃO: Não deletar transações fixas durante o sync de transações normais
-        const isFixed = tx.is_fixed === true;
+        // PROTEÇÃO: a principal da série fixa é sincronizada à parte (syncFixedTransactions).
+        // As ocorrências entram aqui: antes, as excluídas no servidor ficavam para sempre no aparelho.
+        const isFixed = tx.is_fixed === true && !tx.parent_transaction_id;
         return isInSyncWindow && isOfficialId && !serverIds.has(tx.id) && !isFixed;
     });
 
@@ -683,6 +684,23 @@ class OfflineDatabase {
       const tx = this.db!.transaction([STORES.TRANSACTIONS], 'readwrite');
       const store = tx.objectStore(STORES.TRANSACTIONS);
       store.delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  /** Remove a série fixa do aparelho: principal e ocorrências pendentes (concluídas ficam). */
+  async deleteFixedSeries(parentId: string, userId: string): Promise<void> {
+    if (!this.db) {await this.init();}
+    return new Promise((resolve, reject) => {
+      const tx = this.db!.transaction([STORES.TRANSACTIONS], 'readwrite');
+      const store = tx.objectStore(STORES.TRANSACTIONS);
+      const request = store.index('user_id').getAll(userId);
+      request.onsuccess = () => {
+        for (const t of (request.result || []) as TransactionDTO[]) {
+          if (t.id === parentId || (t.parent_transaction_id === parentId && t.status === 'pending')) {store.delete(t.id);}
+        }
+      };
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
