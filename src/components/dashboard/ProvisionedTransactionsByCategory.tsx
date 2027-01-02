@@ -37,6 +37,12 @@ export function ProvisionedTransactionsByCategory({
   const colorClass = isIncome ? 'text-success' : 'text-destructive';
   const bgColorClass = isIncome ? 'bg-success/10' : 'bg-destructive/10';
 
+  // Mesmas cores na legenda e na barra, iguais nos modos claro e escuro
+  const completedColor = isIncome ? 'bg-[var(--plan-income)]' : 'bg-[var(--plan-expense)]';
+  const pendingColor = isIncome ? 'bg-[var(--plan-income-pending)]' : 'bg-[var(--plan-expense-pending)]';
+  const pendingBorder = isIncome ? 'border-[var(--plan-income)]' : 'border-[var(--plan-expense)]';
+  const forecastColor = 'bg-[var(--plan-forecast)] border border-[var(--plan-forecast-border)]';
+
   return (
     <Card className="financial-card h-full">
       <CardHeader className="pb-3">
@@ -51,15 +57,15 @@ export function ProvisionedTransactionsByCategory({
         {categoryTotals.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden="true">
             <span className="inline-flex items-center gap-1.5">
-              <span className={`w-3 h-3 rounded-full ${isIncome ? 'bg-success' : 'bg-destructive'}`} />
+              <span className={`w-3 h-3 rounded-full ${completedColor}`} />
               Realizado
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className={`w-3 h-3 rounded-full border ${isIncome ? 'bg-success/40 border-success' : 'bg-destructive/40 border-destructive'}`} />
+              <span className={`w-3 h-3 rounded-full border ${pendingColor} ${pendingBorder}`} />
               Pendente
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full bg-forecast/50 border border-warning dark:bg-forecast/15 dark:border-forecast" />
+              <span className={`w-3 h-3 rounded-full ${forecastColor}`} />
               Previsto
             </span>
           </div>
@@ -98,13 +104,13 @@ export function ProvisionedTransactionsByCategory({
                     </div>
                   </div>
                   {/* Fundo dourado com contorno = previsto; cheio = realizado; claro = pendente (manual da marca) */}
-                  <div className="w-full h-2.5 bg-forecast/50 border border-warning dark:bg-forecast/15 dark:border-forecast rounded-full overflow-hidden flex">
+                  <div className={`w-full h-2.5 ${forecastColor} rounded-full overflow-hidden flex`}>
                     <div
-                      className={`h-full transition-all duration-300 ${pendingWidth > 0 ? 'rounded-l-full' : 'rounded-full'} ${isIncome ? 'bg-success' : 'bg-destructive'}`}
+                      className={`h-full transition-all duration-300 ${pendingWidth > 0 ? 'rounded-l-full' : 'rounded-full'} ${completedColor}`}
                       style={{ width: `${completedWidth}%` }}
                     />
                     <div
-                      className={`h-full transition-all duration-300 ${completedWidth > 0 ? 'rounded-r-full' : 'rounded-full'} ${isIncome ? 'bg-success/40' : 'bg-destructive/40'}`}
+                      className={`h-full transition-all duration-300 ${completedWidth > 0 ? 'rounded-r-full' : 'rounded-full'} ${pendingColor}`}
                       style={{ width: `${pendingWidth}%` }}
                     />
                   </div>
