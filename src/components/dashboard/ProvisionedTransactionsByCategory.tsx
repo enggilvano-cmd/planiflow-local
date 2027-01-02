@@ -70,8 +70,8 @@ export function ProvisionedTransactionsByCategory({
               const share = (value: number) => category.provisioned > 0 ? (value / category.provisioned) * 100 : 0;
               const completedShare = share(category.completed);
               const pendingShare = share(category.pending);
-              // O pendente também ocupa o previsto: o alerta considera os dois
-              const isOverBudget = completedShare + pendingShare > 100;
+              // Gastar mais que o previsto pede atenção; receber mais é bom e não vira alerta
+              const isOverBudget = !isIncome && category.over > 0;
               const completedWidth = Math.min(completedShare, 100);
               const pendingWidth = Math.min(pendingShare, 100 - completedWidth);
               
@@ -100,25 +100,22 @@ export function ProvisionedTransactionsByCategory({
                   {/* Fundo dourado com contorno = previsto; cheio = realizado; claro = pendente (manual da marca) */}
                   <div className="w-full h-2.5 bg-forecast/50 border border-warning dark:bg-forecast/15 dark:border-forecast rounded-full overflow-hidden flex">
                     <div
-                      className={`h-full transition-all duration-300 ${pendingWidth > 0 ? 'rounded-l-full' : 'rounded-full'} ${
-                        isOverBudget 
-                          ? 'bg-warning' 
-                          : isIncome ? 'bg-success' : 'bg-destructive'
-                      }`}
+                      className={`h-full transition-all duration-300 ${pendingWidth > 0 ? 'rounded-l-full' : 'rounded-full'} ${isIncome ? 'bg-success' : 'bg-destructive'}`}
                       style={{ width: `${completedWidth}%` }}
                     />
                     <div
-                      className={`h-full transition-all duration-300 ${completedWidth > 0 ? 'rounded-r-full' : 'rounded-full'} ${
-                        isOverBudget 
-                          ? 'bg-warning/40' 
-                          : isIncome ? 'bg-success/40' : 'bg-destructive/40'
-                      }`}
+                      className={`h-full transition-all duration-300 ${completedWidth > 0 ? 'rounded-r-full' : 'rounded-full'} ${isIncome ? 'bg-success/40' : 'bg-destructive/40'}`}
                       style={{ width: `${pendingWidth}%` }}
                     />
                   </div>
                   <div className={`flex flex-wrap justify-end gap-x-3 text-xs ${isOverBudget ? 'text-warning font-medium' : 'text-muted-foreground'}`}>
                     <span>{formatPercentPoints(completedShare)} realizado</span>
                     {category.pending > 0 && <span>{formatCurrency(category.pending * 100)} pendente</span>}
+                    {category.over > 0 && (
+                      <span className={`font-medium ${isIncome ? 'text-success' : ''}`}>
+                        {formatCurrency(category.over * 100)} acima do previsto
+                      </span>
+                    )}
                   </div>
                 </div>
               );

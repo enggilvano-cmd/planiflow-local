@@ -18,6 +18,7 @@ import {
 import { ptBR } from 'date-fns/locale';
 import { createDateFromString } from '@/lib/dateUtils';
 import { isTransferLike as isMovementBetweenAccounts } from '@/lib/transferFilterUtils';
+import { isOverspentProvision } from '@/lib/provisions';
 
 export interface AnalyticsAccount {
   id: string;
@@ -44,6 +45,7 @@ export interface AnalyticsTransaction {
   status: 'pending' | 'completed';
   to_account_id?: string | null;
   linked_transaction_id?: string | null;
+  is_provision?: boolean | null;
 }
 
 export interface AnalyticsCategory {
@@ -136,9 +138,9 @@ export function isTransferLike(t: AnalyticsTransaction): boolean {
   return isMovementBetweenAccounts(t);
 }
 
-/** Fica fora de receitas/despesas: o mesmo que isTransferLike. */
+/** Fica fora de receitas/despesas: movimentação entre contas e previsto ultrapassado. */
 export function isExcludedFromIncomeExpense(t: AnalyticsTransaction): boolean {
-  return isTransferLike(t);
+  return isTransferLike(t) || isOverspentProvision(t);
 }
 
 export interface CategorySlice {
@@ -211,7 +213,7 @@ export function balanceAtStartOf(day: Date, allTransactions: AnalyticsTransactio
   let completedSince = 0;
   let pendingBefore = 0;
   for (const t of allTransactions) {
-    if (isTransferLike(t)) {continue;}
+    if (isExcludedFromIncomeExpense(t)) {continue;}
     const key = format(txDate(t), 'yyyy-MM-dd');
     if (t.status === 'completed' && key >= dayKey) {completedSince += signedEffect(t);}
     else if (t.status === 'pending' && key < dayKey) {pendingBefore += signedEffect(t);}

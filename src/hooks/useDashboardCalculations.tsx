@@ -5,6 +5,7 @@ import { ptBR } from 'date-fns/locale';
 import { logger } from '@/lib/logger';
 import { supabase } from '@/integrations/supabase/client';
 import { formatInUserTimezone } from '@/lib/timezone';
+import { isOverspentProvision } from '@/lib/provisions';
 
 // ✅ BUGFIX #6: Constantes para conversão de moeda
 // Padronização: Banco armazena em REAIS, UI trabalha em CENTAVOS
@@ -70,6 +71,9 @@ export function useDashboardCalculations(
       // EXCLUIR apenas o PAI de transações fixas (templates)
       // Se for fixa (is_fixed=true) e NÃO tiver parent_transaction_id, é um template
       if (t.is_fixed && !t.parent_transaction_id) {return false;}
+
+      // Previsto ultrapassado vale zero (mesma regra da RPC)
+      if (isOverspentProvision(t)) {return false;}
 
       // Filtrar por período
       if (!isInPeriod(t.date)) {return false;}

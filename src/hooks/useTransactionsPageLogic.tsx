@@ -8,6 +8,7 @@ import type { Transaction, Account, Category } from "@/types";
 import type { EditScope } from "@/components/transactions/TransactionScopeDialog";
 import type { Database } from "@/integrations/supabase/types";
 import { parseLocalDate } from '@/lib/dateUtils';
+import { isOverspentProvision } from '@/lib/provisions';
 
 interface UseTransactionsPageLogicProps {
   transactions: Transaction[];
@@ -368,6 +369,9 @@ export function useTransactionsPageLogic({
           // Ou seja, mantem se: tem pai OU não é fixa.
           // Logo, EXCLUI se: não tem pai E é fixa.
           if (t.is_fixed && !t.parent_transaction_id) {return true;}
+
+          // 4. Previsto ultrapassado vale zero (mesma regra da RPC)
+          if (isOverspentProvision(t)) {return true;}
 
           return false;
         };
