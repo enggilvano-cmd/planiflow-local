@@ -52,6 +52,22 @@ describe('duplicatas (regressão: centavos x reais)', () => {
   });
 });
 
+describe('cobranças iguais no mesmo dia', () => {
+  const linha = row({ 'Data': '16/03/2026', 'Descrição': 'Supermercado', 'Valor': '150,50' });
+
+  it('com uma no app e duas na planilha, só a primeira é duplicata', () => {
+    const c = { ...ctx, matchedIds: new Set<string>() };
+    expect([1, 2].map(() => validateTransactionRow(linha, c).isDuplicate)).toEqual([true, false]);
+  });
+
+  it('com as duas no app, as duas são duplicatas e apontam para lançamentos diferentes', () => {
+    const igual = { ...validateTransactionRow(linha, ctx) };
+    const original = ctx.transactions.find((t) => t.id === igual.existingTransactionId)!;
+    const c = { ...ctx, transactions: [original, { ...original, id: 'gemea' }], matchedIds: new Set<string>() };
+    expect([1, 2].map(() => validateTransactionRow(linha, c).existingTransactionId)).toEqual([original.id, 'gemea']);
+  });
+});
+
 describe('validateTransactionRow', () => {
   it('linha válida: valor em centavos, status padrão concluída', () => {
     expect(validateTransactionRow(row(), ctx)).toMatchObject({

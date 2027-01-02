@@ -22,6 +22,7 @@ export function useOfflineImportMutations() {
         data: {
           transactions: transactionsData,
           replace_ids: transactionsToReplace,
+          pair_transfers: true,
         }
       });
 

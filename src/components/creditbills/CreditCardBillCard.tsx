@@ -140,10 +140,11 @@ export function CreditCardBillCard({
   });
   // --- FIM DA LÓGICA ---
 
+  // Negativa = crédito a favor: verde, não vermelho de dívida
   const billAmountColor = currentBillAmount > 0 
     ? "balance-negative" 
     : currentBillAmount < 0 
-    ? "balance-negative" 
+    ? "balance-positive" 
     : "text-muted-foreground";
   
   // Removida a duplicidade - vencimento já é exibido na seção de detalhes

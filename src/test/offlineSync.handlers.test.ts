@@ -335,6 +335,56 @@ describe('importações', () => {
       .rejects.toThrow('Importação: 1 linha(s) falharam e serão tentadas de novo');
   });
 
+  describe('transferências e pagamentos de cartão', () => {
+    const planilha = [
+      linha({ description: 'Pagamento Fatura', type: 'transfer', amount: 500, account_id: 'bb', to_account_id: 'c6', category: 'Transferência' }),
+      linha(),
+      linha({ description: 'Pagamento Recebido', type: 'income', amount: 500, account_id: 'c6', category: 'Transferência', invoice_month: '2026-11' }),
+      linha({ description: 'Para BB', type: 'transfer', amount: 80, account_id: 'cart', to_account_id: 'bb', category: 'Transferência', status: 'pending' }),
+      linha({ description: 'De Carteira', type: 'income', amount: 80, account_id: 'bb', category: 'Transferência', status: 'pending' }),
+    ];
+    const data = { transactions: planilha, pair_transfers: true, client_ids: ['k0', 'k1', 'k2', 'k3', 'k4'] };
+
+    it('gravam o par de uma vez, com a chave da saída e o mês da fatura', async () => {
+      nextResult('accounts', { data: [{ id: 'c6' }], error: null });
+      invoke.mockResolvedValue(ok({ success: true, replayed: false, transaction: { id: 'n1' } }));
+      await run('import_transactions', data);
+
+      expect(invoke.mock.calls.map(([fn]) => fn)).toEqual(['atomic-pay-bill', 'atomic-transfer', 'atomic-transaction']);
+      expect(invoke.mock.calls[0][1].body).toEqual({
+        client_id: 'k0', credit_account_id: 'c6', debit_account_id: 'bb', amount: 500,
+        payment_date: '2026-12-01', description: 'Pagamento Fatura', invoice_month: '2026-11',
+      });
+      expect(invoke.mock.calls[1][1].body).toEqual({
+        client_id: 'k3',
+        transfer: {
+          from_account_id: 'cart', to_account_id: 'bb', amount: 80, date: '2026-12-01',
+          outgoing_description: 'Para BB', incoming_description: 'De Carteira', status: 'pending',
+        },
+      });
+      expect(invoke.mock.calls[2][1].body.client_id).toBe('k1');
+    });
+
+    it('recusa do servidor deixa a importação na fila', async () => {
+      nextResult('accounts', { data: [{ id: 'c6' }], error: null });
+      invoke.mockResolvedValue(ok({ success: true, replayed: false, transaction: { id: 'n1' } }));
+      invoke.mockResolvedValueOnce(ok({ success: false, error: 'Period is locked' }));
+      await expect(run('import_transactions', data)).rejects.toThrow('Period is locked');
+    });
+
+    it('sem conseguir ler os cartões, não grava nada', async () => {
+      nextResult('accounts', { data: null, error: { message: 'sem rede' } });
+      await expect(run('import_transactions', data)).rejects.toThrow('Buscar cartões: sem rede');
+      expect(invoke).not.toHaveBeenCalled();
+    });
+
+    it('importação antiga na fila (sem a marca) segue linha a linha', async () => {
+      invoke.mockResolvedValue(ok({ success: true, replayed: false, transaction: { id: 'n1' } }));
+      await run('import_transactions', { ...data, pair_transfers: undefined });
+      expect(invoke.mock.calls.every(([fn]) => fn === 'atomic-transaction')).toBe(true);
+    });
+  });
+
   it('import_transactions: falha parcial com servidor antigo só avisa (não duplica)', async () => {
     invoke
       .mockResolvedValueOnce(ok({ success: true, transaction: { id: 'n1' } }))
