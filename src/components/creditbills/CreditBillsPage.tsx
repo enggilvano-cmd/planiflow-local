@@ -29,7 +29,7 @@ import { calculateBillDetails, effectiveInvoiceMonth, parseLocalDate } from "@/l
 import { CreditCardBillCard } from "@/components/creditbills/CreditCardBillCard";
 import { CreditBillDetailsModal } from "@/components/creditbills/CreditBillDetailsModal";
 import { cn as _cn } from "@/lib/utils";
-import { format, addMonths, isPast, subMonths } from "date-fns";
+import { format, addMonths, isPast } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CreditBillFilterDialog } from "@/components/creditbills/CreditBillFilterDialog";
 import { CreditBillFilterChips } from "@/components/creditbills/CreditBillFilterChips";
@@ -61,16 +61,13 @@ interface CreditBillsPageProps {
 export function CreditBillsPage({ onPayCreditCard, onReversePayment }: CreditBillsPageProps) {
   const { accounts: allAccounts = [] } = useAccounts();
   
-  // PERFORMANCE OPTIMIZATION: Limit to last 12 months to avoid fetching entire history
-  const dateFrom = useMemo(() => subMonths(new Date(), 12).toISOString(), []);
-
-  // ✅ P0-4 FIX: Usar pageSize: null para carregar todas sem limite artificial
+  // Histórico completo, sem corte por data: o limite usado é a soma de tudo, e um
+  // corte separa compras dos seus pagamentos (fatura quitada aparecia vencida).
   const { transactions: allTransactions = [] } = useTransactions({ 
     page: 0, 
     pageSize: null, // Carrega todas as transações de cartão (sem limite)
     type: 'all',
-    accountType: 'credit',
-    dateFrom
+    accountType: 'credit'
   });
   const { settings } = useSettings();
   
@@ -377,11 +374,10 @@ export function CreditBillsPage({ onPayCreditCard, onReversePayment }: CreditBil
       if (filterPaymentStatus === "paid" && !isPaid) {return false;}
       if (filterPaymentStatus === "pending" && isPaid) {return false;}
 
-      // Filtro de saldo zerado
-      // ✅ FIX: Ocultar se o valor atual for zero ou negativo (paga ou com crédito)
-      // Removemos a verificação do nextBillAmount para permitir ocultar cartões pagos no mês atual
-      // mesmo que tenham faturas futuras. Se o usuário quiser ver o próximo mês, ele deve navegar.
-      if (hideZeroBalance && details.currentBillAmount <= 0.01) {return false;}
+      // Oculta só a fatura zerada (em centavos, sem resíduo de soma). Fatura negativa
+      // é crédito a favor e continua visível. A próxima fatura não conta: para vê-la,
+      // basta navegar até o mês.
+      if (hideZeroBalance && Math.round(details.currentBillAmount * 100) === 0) {return false;}
 
       return true;
     }).sort((a, b) => {

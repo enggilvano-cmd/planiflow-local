@@ -81,6 +81,17 @@ export function isBillPaymentPair(
 }
 
 /**
+ * Mês da fatura que o pagamento quita. A planilha exportada o traz na linha de
+ * entrada do cartão; numa linha digitada à mão ele pode vir na de saída. Sem
+ * ele, o app deduz o mês pela data e o pagamento cai na fatura seguinte.
+ */
+export function billPaymentInvoiceMonth(
+  pair: { expense: Pick<ImportTransactionData, 'invoice_month'>; income: Pick<ImportTransactionData, 'invoice_month'> },
+): string | undefined {
+  return pair.income.invoice_month || pair.expense.invoice_month || undefined;
+}
+
+/**
  * Processa um lote de transações em paralelo com rate limiting
  * @param items - Array de itens para processar
  * @param processor - Função que processa cada item
@@ -256,6 +267,7 @@ export function useImportMutations() {
                   amount: Math.abs(pair.expense.amount),
                   payment_date: pair.expense.date,
                   description: pair.expense.description,
+                  invoice_month: billPaymentInvoiceMonth(pair),
                 },
               });
               if (bill.error) {throw bill.error;}
