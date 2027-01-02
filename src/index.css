@@ -59,6 +59,14 @@
     --brand-night: 208 74% 23%; /* #0F3D66 azul-noite */
     --brand-night-foreground: 0 0% 100%;
     --forecast: 40 100% 65%; /* #FFC24B dourado: previsto */
+    /* Cartões de previstos (Início): cores do modo claro também no escuro.
+       Só aqui no :root, de propósito: o .dark não as redefine. */
+    --plan-income: #15803D;
+    --plan-income-pending: #A1CCB1;
+    --plan-expense: #C62828;
+    --plan-expense-pending: #E8A9A9;
+    --plan-forecast: #FFE0A5;
+    --plan-forecast-border: #8A5300;
     --forecast-foreground: 210 53% 15%; /* #12263A */
 
     /* Fundo névoa e texto */
