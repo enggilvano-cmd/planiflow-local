@@ -1,9 +1,10 @@
 // Notification utilities for reminders and alerts
+import { format } from 'date-fns';
 import { logger } from '@/lib/logger';
 import type { NotificationAccount } from '@/types/export';
 import { getTodayInUserTimezone, toUserTimezone } from '@/lib/timezone';
 import { formatCurrency } from '@/lib/formatters';
-import { parseLocalDate } from '@/lib/dateUtils';
+import { effectiveInvoiceMonth, parseLocalDate } from '@/lib/dateUtils';
 
 export interface NotificationSettings {
   billReminders: boolean;
@@ -100,6 +101,47 @@ export function takeUnshownNotificationIds(ids: string[]): string[] {
   return fresh;
 }
 
+/** Próximo vencimento do cartão a partir de hoje (inclusive); dia 31 vira o último dia do mês. */
+export function nextDueDate(dueDay: number, today: Date): Date {
+  const inMonth = (offset: number): Date => {
+    const lastDay = new Date(today.getFullYear(), today.getMonth() + offset + 1, 0).getDate();
+    return new Date(today.getFullYear(), today.getMonth() + offset, Math.min(dueDay, lastDay));
+  };
+  const dueDate = inMonth(0);
+  return dueDate < today ? inMonth(1) : dueDate;
+}
+
+type BillTransaction = {
+  account_id: string;
+  type: string;
+  status: string;
+  amount: number;
+  date: string;
+  invoice_month?: string | null;
+};
+
+/**
+ * Valor em aberto (REAIS) da fatura que vence no próximo vencimento de cada
+ * cartão. O mês da fatura é o do vencimento, mesmo quando ela fecha no mês anterior.
+ */
+export function dueBillAmounts(
+  accounts: { id: string; closing_date?: number | null; due_date?: number | null }[],
+  transactions: BillTransaction[],
+  today: Date
+): Record<string, number> {
+  const amounts: Record<string, number> = {};
+  for (const account of accounts) {
+    if (!account.due_date) {continue;}
+    const billMonth = format(nextDueDate(account.due_date, today), 'yyyy-MM');
+    const total = transactions
+      .filter((t) => t.account_id === account.id && t.status === 'completed'
+        && effectiveInvoiceMonth(t, parseLocalDate(t.date), account) === billMonth)
+      .reduce((sum, t) => sum + (t.type === 'expense' ? Math.abs(t.amount) : -Math.abs(t.amount)), 0);
+    amounts[account.id] = Math.round(total * 100) / 100; // sem resíduo: fatura quitada é 0
+  }
+  return amounts;
+}
+
 // Get due date reminders for credit cards
 export function getDueDateReminders(
   accounts: NotificationAccount[], 
@@ -121,16 +163,7 @@ export function getDueDateReminders(
   accounts
     .filter(acc => acc.type === "credit" && acc.due_date)
     .forEach(account => {
-      const currentMonth = today.getMonth();
-      const currentYear = today.getFullYear();
-      
-      // Calculate due date for current month
-      const dueDate = new Date(currentYear, currentMonth, account.due_date!);
-      
-      // If due date has passed this month, calculate for next month
-      if (dueDate < today) {
-        dueDate.setMonth(dueDate.getMonth() + 1);
-      }
+      const dueDate = nextDueDate(account.due_date!, today);
       
       const daysUntilDue = Math.ceil((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
       

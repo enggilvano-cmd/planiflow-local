@@ -6,6 +6,7 @@ import { safeStorage } from '@/lib/safeStorage';
 import type { Notification, NotificationSettings } from '@/lib/notifications';
 import { noticeKey, subscriptionNotice } from '@/lib/subscriptionNotice';
 import {
+  dueBillAmounts,
   getDueDateReminders,
   getOverdueBillAlerts,
   getLowBalanceAlerts,
@@ -24,8 +25,7 @@ import {
   getPushNotificationResourceStats,
 } from '@/lib/pushNotifications';
 import { globalResourceManager } from '@/lib/globalResourceManager';
-import { calculateBillDetails, toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
-import type { AppTransaction } from '@/types';
+import { getTodayString, toLocalDateString, parseLocalDate } from '@/lib/dateUtils';
 
 export function useNotifications() {
   const { user, profile } = useAuth();
@@ -75,34 +75,26 @@ export function useNotifications() {
       if (!accounts) {return;}
 
       // Calculate bill amounts for credit cards
-      const billAmounts: Record<string, number> = {};
+      let billAmounts: Record<string, number> = {};
       const creditAccounts = accounts.filter(a => a.type === 'credit');
       
       if (creditAccounts.length > 0 && settings.billReminders) {
-         // Fetch transactions for credit accounts (last 60 days to be safe)
-         const today = new Date();
+         // Busca pelo mês da fatura, não pela data: uma parcela pode ter a data da
+         // compra, meses atrás. Sem mês gravado, olha os últimos 60 dias.
+         const today = parseLocalDate(getTodayString());
          const twoMonthsAgo = new Date(today);
          twoMonthsAgo.setDate(today.getDate() - 60);
+         const months = [0, 1].map(n => toLocalDateString(new Date(today.getFullYear(), today.getMonth() + n, 1)).slice(0, 7));
          
          const { data: transactions } = await supabase
             .from('transactions')
-            .select('*')
+            .select('account_id, type, status, amount, date, invoice_month')
             .in('account_id', creditAccounts.map(a => a.id))
-            .gte('date', toLocalDateString(twoMonthsAgo));
+            .eq('status', 'completed')
+            .or(`invoice_month.in.(${months.join(',')}),and(invoice_month.is.null,date.gte.${toLocalDateString(twoMonthsAgo)})`);
             
          if (transactions) {
-             const appTransactions = transactions.map(t => ({
-                 ...t,
-                 date: parseLocalDate(t.date) // Ensure date is Date object
-             })) as any as AppTransaction[];
-             
-             creditAccounts.forEach(account => {
-                 const accountTransactions = appTransactions.filter(t => t.account_id === account.id);
-                 // calculateBillDetails expects Account type, but we only have partial account.
-                 // It needs closing_date, due_date, credit_limit. We have those.
-                 const details = calculateBillDetails(accountTransactions, account as any, 0);
-                 billAmounts[account.id] = details.currentBillAmount;
-             });
+             billAmounts = dueBillAmounts(creditAccounts, transactions, today);
          }
       }
 
