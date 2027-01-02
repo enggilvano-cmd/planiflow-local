@@ -3,12 +3,13 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import type { TablesInsert } from '@/integrations/supabase/types';
-import type { Account } from '@/types';
+import type { Account, ImportTransactionData } from '@/types';
 import { toast } from 'sonner';
 import { offlineDatabase } from '../../offlineDatabase';
 import { logger } from '../../logger';
 import { handleError } from '../../errorUtils';
 import { toLocalDateString } from '@/lib/dateUtils';
+import { billPaymentInvoiceMonth, detectTransferPairs, isBillPaymentPair, type DetectedTransferPair } from '@/lib/import/transferPairs';
 import { assertDbOk, assertInvokeOk, ensureClientIdList, timed, type SyncHandler, type SyncPayload } from '../syncShared';
 
 const WARNING_DURATION_MS = 15000;
@@ -106,6 +107,76 @@ async function importRow(row: SyncPayload, clientId: string, categoryMap: Map<st
   }
 }
 
+/**
+ * Grava as duas pontas de uma transferência de uma vez, como na importação com
+ * internet; para cartão, como pagamento de fatura. `atomic-transaction` só
+ * aceita receita e despesa e recusava essas linhas.
+ */
+async function importPair(pair: DetectedTransferPair, clientId: string, creditIds: ReadonlySet<string>, t: ImportTally): Promise<void> {
+  const { expense, income } = pair;
+  const amount = Math.abs(expense.amount);
+  const isPending = expense.status === 'pending' || income.status === 'pending';
+  try {
+    const request = isBillPaymentPair(pair, creditIds)
+      ? supabase.functions.invoke('atomic-pay-bill', {
+        body: {
+          client_id: clientId,
+          credit_account_id: income.account_id,
+          debit_account_id: expense.account_id,
+          amount,
+          payment_date: expense.date,
+          description: expense.description,
+          invoice_month: billPaymentInvoiceMonth(pair),
+        },
+      })
+      : supabase.functions.invoke('atomic-transfer', {
+        body: {
+          client_id: clientId,
+          transfer: {
+            from_account_id: expense.account_id,
+            to_account_id: income.account_id,
+            amount,
+            date: expense.date,
+            outgoing_description: expense.description,
+            incoming_description: income.description,
+            status: isPending ? 'pending' : 'completed',
+          },
+        },
+      });
+    await assertInvokeOk(await timed(request, 'Import transfer invocation timed out after 30s'), `Transferência "${expense.description}"`);
+    t.successCount++;
+  } catch (err: unknown) {
+    const { message } = handleError(err);
+    logger.error(`Failed to import transfer "${expense.description}": ${message}`);
+    t.failCount++;
+    t.serverFailCount++;
+    t.errors.push(message);
+  }
+}
+
+/** Importa os pares e devolve as linhas que eles consumiram. */
+async function importPairs(rows: ImportTransactionData[], keys: string[], userId: string, t: ImportTally): Promise<Set<ImportTransactionData>> {
+  const used = new Set<ImportTransactionData>();
+  const isInstallment = (r: ImportTransactionData): boolean => Boolean(r.current_installment && r.installments && r.installments > 1);
+  const { pairs } = detectTransferPairs(rows.filter((r) => !isInstallment(r)));
+  if (pairs.length === 0) {return used;}
+
+  const credit = await timed(
+    supabase.from('accounts').select('id').eq('user_id', userId).eq('type', 'credit'),
+    'Credit accounts lookup timed out after 30s'
+  );
+  assertDbOk(credit, 'Buscar cartões');
+  const creditIds = new Set((credit.data ?? []).map((a) => a.id));
+
+  for (const pair of pairs) {
+    used.add(pair.expense);
+    used.add(pair.income);
+    // A chave da linha de saída identifica o par: reenviar não duplica
+    await importPair(pair, keys[rows.indexOf(pair.expense)], creditIds, t);
+  }
+  return used;
+}
+
 export const syncImportTransactions: SyncHandler = async ({ operation, payload, userId }) => {
   const { transactions, replace_ids = [] } = payload;
   if (!transactions || !Array.isArray(transactions)) {
@@ -119,7 +190,11 @@ export const syncImportTransactions: SyncHandler = async ({ operation, payload, 
   // Uma chave por linha: reenviar a importação não duplica as linhas que já entraram
   const rowKeys = await ensureClientIdList(operation, payload, transactions.length);
 
+  const paired: Set<unknown> = payload.pair_transfers
+    ? await importPairs(transactions, rowKeys, userId, tally)
+    : new Set();
   for (const [rowIndex, row] of transactions.entries()) {
+    if (paired.has(row)) {continue;}
     await importRow(row, rowKeys[rowIndex], categoryMap, tally);
   }
 

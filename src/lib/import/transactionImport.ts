@@ -59,6 +59,11 @@ export interface ImportedTransaction {
 export interface TransactionImportContext {
   accounts: TxImportAccount[];
   transactions: ExistingTransaction[];
+  /**
+   * Lançamentos do app já casados com uma linha desta planilha. Cada um vale por
+   * uma linha só: duas cobranças iguais no mesmo dia, com uma no app, deixam uma nova.
+   */
+  matchedIds?: Set<string>;
 }
 
 const CENTS = 100;
@@ -221,11 +226,13 @@ function dayKey(d: Date | string): string {
 export function findDuplicateTx(
   candidate: { descricao: string; valorCents: number; date: Date; accountId: string },
   transactions: ExistingTransaction[],
+  matchedIds?: ReadonlySet<string>,
 ): ExistingTransaction | undefined {
   const day = toLocalDateString(candidate.date);
   const desc = candidate.descricao.trim().toLowerCase();
   return transactions.find((tx) =>
-    tx.account_id === candidate.accountId
+    !matchedIds?.has(tx.id)
+    && tx.account_id === candidate.accountId
     && dayKey(tx.date) === day
     && Math.round(Math.abs(tx.amount) * CENTS) === candidate.valorCents   // amount em REAIS
     && (tx.description || '').trim().toLowerCase() === desc,
@@ -308,8 +315,9 @@ export function validateTransactionRow(row: Record<string, unknown>, ctx: Transa
   }
 
   const existing = isValidRow && parsedDate && account
-    ? findDuplicateTx({ descricao: f.descricao, valorCents: f.valor, date: parsedDate, accountId: account.id }, ctx.transactions)
+    ? findDuplicateTx({ descricao: f.descricao, valorCents: f.valor, date: parsedDate, accountId: account.id }, ctx.transactions, ctx.matchedIds)
     : undefined;
+  if (existing) {ctx.matchedIds?.add(existing.id);}
 
   return {
     data: f.data,

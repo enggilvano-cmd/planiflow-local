@@ -119,7 +119,7 @@ export function ImportTransactionsModal({
 
   /** Valida em blocos para não travar a tela em planilhas grandes. */
   const validateInChunks = async (rawData: unknown[]): Promise<ImportedTransaction[]> => {
-    const ctx: TransactionImportContext = { accounts, transactions };
+    const ctx: TransactionImportContext = { accounts, transactions, matchedIds: new Set() };
     const results: ImportedTransaction[] = [];
     const totalChunks = Math.ceil(rawData.length / CHUNK_SIZE);
 

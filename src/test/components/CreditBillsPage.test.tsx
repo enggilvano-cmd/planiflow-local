@@ -52,6 +52,14 @@ describe('CreditBillsPage', () => {
     expect(screen.getByTitle('Zerada')).toBeTruthy();
   });
 
+  it('resíduo de soma negativo não aparece como "-R$ 0,00"', () => {
+    useTransactions.mockReturnValue({ transactions: [
+      tx('Zerada', 'income', 0.1), tx('Zerada', 'income', 0.2), tx('Zerada', 'expense', -0.3),
+    ] });
+    abrir(false);
+    expect(screen.queryAllByText(/-\s*R\$\s*0,00/)).toHaveLength(0);
+  });
+
   it('busca o histórico completo e soma compras antigas no limite usado', () => {
     useTransactions.mockReturnValue({ transactions: [
       tx('A pagar', 'expense', -200, { date: subMonths(new Date(), 20), invoice_month: format(subMonths(new Date(), 20), 'yyyy-MM') }),

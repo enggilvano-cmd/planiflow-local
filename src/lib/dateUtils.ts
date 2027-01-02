@@ -260,6 +260,11 @@ export function normalizeTransactionDates<T extends { date: string | Date }>(
   return transactions.map(normalizeTransactionDate);
 }
 
+/** Reais arredondados em centavos, sem resíduo de soma nem zero negativo ("-R$ 0,00"). */
+export function roundReais(value: number): number {
+  return Math.round(value * 100) / 100 + 0;
+}
+
 /**
  * Calcula os valores da fatura atual e da próxima fatura
  * com base nas transações e datas do cartão.
@@ -409,14 +414,14 @@ export function calculateBillDetails(
   }
 
   // 4. Usa os novos valores calculados
-  const totalBalance = newTotalBalance; // Saldo devedor total (correto)
+  const totalBalance = roundReais(newTotalBalance); // Saldo devedor total (correto)
   // Limite disponível em CENTAVOS (credit_limit e totalBalance em reais)
   const availableLimit = Math.round(((account.credit_limit ?? 0) - totalBalance) * 100);
   // --- FIM DA CORREÇÃO ---
 
   return {
-    currentBillAmount, // Agora pode ser negativo (crédito)
-    nextBillAmount,    // Próxima Fatura (apenas despesas)
+    currentBillAmount: roundReais(currentBillAmount), // Agora pode ser negativo (crédito)
+    nextBillAmount: roundReais(nextBillAmount),    // Próxima Fatura (apenas despesas)
     totalBalance,      // Limite Utilizado (saldo devedor total)
     availableLimit,    // Limite Disponível
     paymentTransactions, // <-- ADICIONADO

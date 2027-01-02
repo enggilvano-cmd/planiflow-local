@@ -25,7 +25,7 @@ import {
 import { useTransactions } from "@/hooks/queries/useTransactions";
 import { useAccounts } from "@/hooks/queries/useAccounts";
 import type { AppTransaction, Account } from "@/types";
-import { calculateBillDetails, effectiveInvoiceMonth, parseLocalDate } from "@/lib/dateUtils";
+import { calculateBillDetails, effectiveInvoiceMonth, parseLocalDate, roundReais } from "@/lib/dateUtils";
 import { CreditCardBillCard } from "@/components/creditbills/CreditCardBillCard";
 import { CreditBillDetailsModal } from "@/components/creditbills/CreditBillDetailsModal";
 import { cn as _cn } from "@/lib/utils";
@@ -445,7 +445,7 @@ export function CreditBillsPage({ onPayCreditCard, onReversePayment }: CreditBil
                   Fatura Atual
                 </p>
                 <div className="balance-text">
-                  {formatCents(totalSummary.currentBill * 100)}
+                  {formatCents(roundReais(totalSummary.currentBill) * 100)}
                 </div>
               </div>
             </div>
@@ -463,7 +463,7 @@ export function CreditBillsPage({ onPayCreditCard, onReversePayment }: CreditBil
                   Próxima Fatura
                 </p>
                 <div className="balance-text balance-warning">
-                  {formatCents(totalSummary.nextBill * 100)}
+                  {formatCents(roundReais(totalSummary.nextBill) * 100)}
                 </div>
               </div>
             </div>

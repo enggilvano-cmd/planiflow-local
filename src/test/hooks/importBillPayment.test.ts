@@ -1,11 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
-vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
-vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: null }) }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock('@/hooks/useQueryInvalidation', () => ({ useQueryInvalidation: () => ({ invalidateTransactions: vi.fn() }) }));
-
-import { detectTransferPairs, isBillPaymentPair } from '@/hooks/transactions/useImportMutations';
+import { detectTransferPairs, isBillPaymentPair } from '@/lib/import/transferPairs';
 import type { ImportTransactionData } from '@/types';
 
 const tx = (o: Partial<ImportTransactionData>): ImportTransactionData => ({

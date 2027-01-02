@@ -67,6 +67,11 @@ export interface InstallmentsOperationData {
 
 export interface ImportTransactionsOperationData {
   transactions: Omit<Transaction, 'id' | 'user_id' | 'created_at' | 'updated_at'>[];
+  /**
+   * Une as duas linhas de cada transferência no envio. Importações já na fila
+   * sem esta marca seguem linha a linha: a entrada pode já ter sido gravada.
+   */
+  pair_transfers?: boolean;
 }
 
 export interface CategoryOperationData {
