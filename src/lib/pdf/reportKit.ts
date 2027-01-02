@@ -64,7 +64,8 @@ export const RIGHT = PAGE_W - MX;
 const BOTTOM = PAGE_H - 20;            // limite do conteúdo (rodapé abaixo)
 export const ROW_H = 7;
 
-export const money = (reais: number): string => formatCurrency(Math.round(reais * 100));
+/** Espaço comum depois do "R$": o jsPDF mede errado o espaço fixo e desalinha os textos à direita */
+export const money = (reais: number): string => formatCurrency(Math.round(reais * 100)).replace(/\u00a0/g, ' ');
 
 /** "#rrggbb", "#rgb", "rgb(r,g,b)" ou "hsl(h s% l%)"; o resto vira cor da paleta */
 export function colorToRgb(color: string | undefined, index: number): RGB {
@@ -289,7 +290,7 @@ export function startReport(pdf: jsPDF, m: ReportInfo) {
   /** Observações em letra pequena no fim do relatório */
   const notesSection = (notes: string[]) => {
     font(7, 'normal', MUTED);
-    const noteLines = notes.map((n) => pdf.splitTextToSize(`•  ${n}`, CONTENT_W) as string[]);
+    const noteLines = notes.map((n) => pdf.splitTextToSize(`•  ${n}`, CONTENT_W - 2) as string[]);
     ensure(noteLines.reduce((h, l) => h + l.length * 3.3 + 0.8, 4));
     doc.y += 2;
     font(7, 'normal', MUTED);

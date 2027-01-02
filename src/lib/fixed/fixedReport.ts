@@ -49,7 +49,12 @@ export function fixedByCategory(items: FixedItem[], categories: FixedReportModel
 const FORECAST: RGB = [232, 163, 61];
 const LAST_DAY = 31;
 const TOP_ROWS = 10;
-const CHART_H = 70;
+/** Altura dos dois quadros do dia a dia (mm) */
+const FLOW_H = 40;
+const BALANCE_H = 32;
+/** Fundos claros do saldo acumulado, acima e abaixo de zero */
+const ABOVE_ZERO: RGB = [219, 230, 241];
+const BELOW_ZERO: RGB = [250, 219, 217];
 
 export interface DayFlow { day: number; income: number; expense: number; balance: number }
 
@@ -132,7 +137,7 @@ export function renderFixedReport(pdf: jsPDF, m: FixedReportModel): void {
       font(7, 'bold', WARNING);
       const tagW = tag ? pdf.getTextWidth(tag) + 2 : 0;
       font(8.5, 'normal');
-      const name = fit(t.description, cols.cat - cols.desc - 3 - tagW);
+      const name = fit(t.description.trim(), cols.cat - cols.desc - 3 - tagW);
       pdf.text(name, cols.desc, doc.y);
       if (tag) {
         const x = cols.desc + pdf.getTextWidth(name) + 2;
@@ -185,6 +190,15 @@ export function renderFixedReport(pdf: jsPDF, m: FixedReportModel): void {
     pdf.text(left >= 0
       ? `As despesas fixas usam ${percent(totalExpenses, totalIncome)} das receitas fixas. Sobram ${money(left)} por mês.`
       : `As despesas fixas passam das receitas fixas em ${money(-left)} por mês.`, MX, doc.y);
+    const forecastIncome = total(income.filter((t) => t.is_provision));
+    if (forecastIncome > 0.005) {
+      // receita prevista pode não entrar: mostra o resultado sem ela
+      const without = Math.round((left - forecastIncome) * 100) / 100;
+      const result = without === 0 ? 'não sobraria nada' : without > 0 ? `sobrariam ${money(without)}` : `faltariam ${money(-without)}`;
+      doc.y += 5;
+      font(8.5, 'bold', WARNING);
+      pdf.text(`As receitas incluem ${money(forecastIncome)} previstos. Sem esse valor, ${result} por mês.`, MX, doc.y);
+    }
     doc.y += 4.5;
     const parts = [
       { label: 'Contas certas', amount: certain, color: EXPENSE },
@@ -212,9 +226,9 @@ export function renderFixedReport(pdf: jsPDF, m: FixedReportModel): void {
     doc.y += 14.5;
     parts.forEach((p, i) => legend(MX + i * (CONTENT_W / 3), doc.y, p.color, p.label, money(p.amount)));
     if (left < 0) {
-      doc.y += 5;
+      // ocupa o lugar da "Sobra", que não existe neste caso
       font(8, 'normal', MUTED);
-      pdf.text('O traço na barra marca onde as receitas acabam.', MX, doc.y);
+      pdf.text('O traço marca onde as receitas acabam.', MX + (CONTENT_W / 3) * 2, doc.y);
     }
     doc.y += 12;
   };
@@ -224,61 +238,120 @@ export function renderFixedReport(pdf: jsPDF, m: FixedReportModel): void {
   const lowest = days.reduce((a, d) => (d.balance < a.balance ? d : a));
   const dayChart = () => {
     if (m.items.length < 2 || totalIncome + totalExpenses <= 0) {return;} // sem valores não há escala
-    ensure(CHART_H + 24);
-    sectionTitle('Entradas e saídas ao longo do mês', 'Por dia do vencimento');
+    ensure(FLOW_H + BALANCE_H + 42);
+    sectionTitle('Entradas e saídas ao longo do mês', 'Por dia cadastrado');
+    const plotX = MX + 17;
+    const slot = (RIGHT - plotX) / LAST_DAY;
+    const cx = (day: number) => plotX + slot * (day - 0.5);
+    const hasLow = lowest.balance < -0.005;
+
+    /** Grade e escala de um quadro; `pad` reserva espaço (mm) para os valores escritos */
+    const panel = (height: number, max: number, min: number, padTop: number, padBottom: number) => {
+      const y0 = doc.y;
+      const yOf = (v: number) => y0 + padTop + ((max - v) / (max - min || 1)) * (height - padTop - padBottom);
+      const { step } = niceScale(max - min);
+      for (let k = Math.ceil(min / step - 1e-9); k <= Math.floor(max / step + 1e-9); k++) {
+        const v = k * step;
+        hline(plotX, RIGHT, yOf(v), HAIRLINE, 0.15);
+        font(6.5, 'normal', MUTED);
+        right(v < 0 ? `-${axisMoney(-v)}` : axisMoney(v), plotX - 2, yOf(v) + 0.8);
+      }
+      return yOf;
+    };
+    const dayNumbers = (y: number) => days.forEach((d) => {
+      const mark = hasLow && d.day === lowest.day;
+      font(6.5, mark ? 'bold' : 'normal', mark ? INK : MUTED);
+      pdf.text(String(d.day), cx(d.day), y, { align: 'center' });
+    });
+
+    // Quadro 1: o que entra e o que sai em cada dia
     let lx = MX;
     if (totalIncome > 0) {legend(lx, doc.y, INCOME, 'Receitas'); lx += 24;}
-    if (totalExpenses > 0) {legend(lx, doc.y, EXPENSE, 'Despesas'); lx += 24;}
-    hline(lx, lx + 5, doc.y - 1.1, BRAND, 0.7);
-    font(8, 'normal', MUTED);
-    pdf.text('Saldo acumulado (começa em zero)', lx + 7, doc.y);
-    doc.y += 6;
+    if (totalExpenses > 0) {legend(lx, doc.y, EXPENSE, 'Despesas');}
+    font(7, 'normal', MUTED);
+    right('Valores em reais, sem centavos', RIGHT, doc.y);
+    doc.y += 3;
+    const maxIn = Math.max(...days.map((d) => d.income));
+    const maxOut = Math.max(...days.map((d) => d.expense));
+    // espaço para os valores; em dobro se as barras mais altas são vizinhas (um dos valores se afasta)
+    const room = (key: 'income' | 'expense', most: number) => {
+      if (most <= 0) {return 1;}
+      return days.some((d, i) => i > 0 && Math.min(d[key], days[i - 1][key]) > most * 0.7) ? 7.6 : 4;
+    };
+    const flowY = panel(FLOW_H, maxIn, -maxOut, room('income', maxIn), room('expense', maxOut));
+    const barW = slot * 0.66;
+    const bars = days.flatMap((d) => [
+      { day: d.day, amount: d.income, up: true }, { day: d.day, amount: d.expense, up: false },
+    ]).filter((b) => b.amount > 0.005);
+    for (const b of bars) {
+      const h = Math.max(Math.abs(flowY(b.amount) - flowY(0)), 0.5); // valores pequenos continuam visíveis
+      fill(b.up ? INCOME : EXPENSE);
+      pdf.rect(cx(b.day) - barW / 2, b.up ? flowY(0) - h : flowY(0), barW, h, 'F');
+    }
+    hline(plotX, RIGHT, flowY(0), MUTED, 0.25);
+    // Valor escrito nas barras maiores; da maior para a menor; se encostar em outro, afasta uma linha ou fica sem
+    const placed: { x1: number; x2: number; y: number }[] = [];
+    for (const b of [...bars].sort((a, c) => c.amount - a.amount)) {
+      if (b.amount < Math.max(maxIn, maxOut) * 0.05) {break;}
+      font(6.5, 'bold');
+      const text = Math.round(b.amount).toLocaleString('pt-BR');
+      const w = pdf.getTextWidth(text);
+      const x = Math.min(cx(b.day), RIGHT - w / 2);
+      const y = b.up ? flowY(b.amount) - 1 : flowY(-b.amount) + 2.9;
+      const x1 = x - w / 2 - 0.3;
+      const x2 = x + w / 2 + 0.3;
+      const free = [y, y + (b.up ? -2.6 : 2.6), y + (b.up ? -3.6 : 3.6)].find((yy) => yy > doc.y + 1.9 && yy < doc.y + FLOW_H
+        && !placed.some((p) => Math.abs(p.y - yy) < 2.5 && p.x1 < x2 && x1 < p.x2));
+      if (free === undefined) {continue;}
+      placed.push({ x1, x2, y: free });
+      pdf.text(text, x, free, { align: 'center' });
+    }
+    doc.y += FLOW_H + 3;
+    dayNumbers(doc.y);
+    doc.y += 9;
 
-    const max = Math.max(0, ...days.map((d) => Math.max(d.income, d.balance)));
-    const min = Math.min(0, ...days.map((d) => Math.min(-d.expense, d.balance)));
-    const { step } = niceScale(max - min);
-    const top = Math.ceil(max / step) * step;
-    const bottom = Math.floor(min / step) * step;
-    const plotX = MX + 17;
-    const plotW = CONTENT_W - 17;
-    const y0 = doc.y;
-    const yOf = (v: number) => y0 + ((top - v) / (top - bottom)) * CHART_H;
-    for (let k = Math.round(bottom / step); k <= Math.round(top / step); k++) {
-      const v = k * step;
-      hline(plotX, RIGHT, yOf(v), k === 0 ? MUTED : HAIRLINE, k === 0 ? 0.25 : 0.15);
-      font(6.5, 'normal', MUTED);
-      right(v < 0 ? `-${axisMoney(-v)}` : axisMoney(v), plotX - 2, yOf(v) + 1);
-    }
-    const slot = plotW / LAST_DAY;
-    const barW = slot * 0.62;
-    const cx = (day: number) => plotX + slot * (day - 0.5);
-    days.forEach((d) => {
-      fill(INCOME);
-      if (d.income > 0) {pdf.rect(cx(d.day) - barW / 2, yOf(d.income), barW, yOf(0) - yOf(d.income), 'F');}
-      fill(EXPENSE);
-      if (d.expense > 0) {pdf.rect(cx(d.day) - barW / 2, yOf(0), barW, yOf(-d.expense) - yOf(0), 'F');}
-      if (d.day === 1 || d.day % 5 === 0) {
-        font(6.5, 'normal', MUTED);
-        pdf.text(String(d.day), cx(d.day), yOf(bottom) + 4, { align: 'center' });
-      }
-    });
-    // o saldo muda de uma vez no dia: linha em degraus
-    days.forEach((d, i) => {
-      const from = plotX + slot * (d.day - 1);
-      if (i > 0 && days[i - 1].balance !== d.balance) {
-        pdf.setDrawColor(BRAND[0], BRAND[1], BRAND[2]);
-        pdf.setLineWidth(0.7);
-        pdf.line(from, yOf(days[i - 1].balance), from, yOf(d.balance));
-      }
-      hline(from - 0.35, from + slot + 0.35, yOf(d.balance), BRAND, 0.7); // meia espessura a mais: cantos fechados, sem emendas
-    });
-    if (lowest.balance < 0) {
-      fill([255, 255, 255]);
-      pdf.circle(cx(lowest.day), yOf(lowest.balance), 1.5, 'F');
+    // Quadro 2: como fica o saldo depois de cada dia
+    hline(MX, MX + 5, doc.y - 1.1, BRAND, 0.7);
+    font(8, 'normal', MUTED);
+    pdf.text('Saldo acumulado (começa em zero)', MX + 7, doc.y);
+    if (hasLow) {legend(MX + 62, doc.y, BELOW_ZERO, 'Abaixo de zero');}
+    doc.y += 3;
+    const balances = days.map((d) => d.balance);
+    const balY = panel(BALANCE_H, Math.max(0, ...balances), Math.min(0, ...balances), 4, hasLow ? 5 : 1);
+    // O saldo muda de uma vez no dia: degraus, em um traço só para não ter emendas
+    const steps = (value: (b: number) => number): [number, number][] => [
+      [plotX, balY(0)],
+      ...balances.flatMap((b, i): [number, number][] => [[plotX + slot * i, balY(value(b))], [plotX + slot * (i + 1), balY(value(b))]]),
+    ];
+    const path = (points: [number, number][], style: 'F' | 'S') => {
+      const moves = points.slice(1).map(([x, y], i) => [x - points[i][0], y - points[i][1]]);
+      pdf.lines(moves, points[0][0], points[0][1], [1, 1], style, style === 'F');
+    };
+    const area = (value: (b: number) => number, color: RGB) => { fill(color); path([...steps(value), [RIGHT, balY(0)]], 'F'); };
+    area((b) => Math.max(b, 0), ABOVE_ZERO);
+    area((b) => Math.min(b, 0), BELOW_ZERO);
+    hline(plotX, RIGHT, balY(0), MUTED, 0.25);
+    pdf.setDrawColor(BRAND[0], BRAND[1], BRAND[2]);
+    pdf.setLineWidth(0.6);
+    path(steps((b) => b), 'S');
+    if (hasLow) {
+      const x = cx(lowest.day);
+      const y = balY(lowest.balance);
       fill(BRAND);
-      pdf.circle(cx(lowest.day), yOf(lowest.balance), 1.1, 'F');
+      pdf.circle(x, y, 1, 'F');
+      font(7.5, 'bold', EXPENSE);
+      const text = `Dia ${lowest.day}: ${money(lowest.balance)}`;
+      const half = pdf.getTextWidth(text) / 2;
+      pdf.text(text, Math.min(Math.max(x, plotX + half), RIGHT - half), y + 4, { align: 'center' }); // nada passa abaixo do ponto mais baixo
     }
-    doc.y = y0 + CHART_H + 14;
+    const end = balances[LAST_DAY - 1];
+    if (Math.max(...balances.slice(-5)) <= end + 0.005) { // só quando a linha não passa por cima do texto
+      font(7.5, 'bold');
+      right(`Fim do mês: ${money(end)}`, RIGHT, balY(Math.max(end, 0)) - 1.4);
+    }
+    doc.y += BALANCE_H + 3;
+    dayNumbers(doc.y);
+    doc.y += 9;
   };
 
   // ---- 3. Destaques -----------------------------------------------------------
@@ -296,7 +369,7 @@ export function renderFixedReport(pdf: jsPDF, m: FixedReportModel): void {
       const top5 = total(sorted.slice(0, 5));
       cards.push({ title: 'As 5 maiores despesas', value: money(top5), detail: `${percent(top5, totalExpenses)} de todas as despesas fixas` });
     }
-    ensure(26);
+    ensure(23);
     const gap = 4;
     const w = (CONTENT_W - gap * 2) / 3;
     cards.forEach((c, i) => {
@@ -321,7 +394,7 @@ export function renderFixedReport(pdf: jsPDF, m: FixedReportModel): void {
       const name = (t.account_id && accountName.get(t.account_id)) || 'Conta não encontrada';
       byAccount.set(name, (byAccount.get(name) ?? 0) + Math.abs(Number(t.amount)));
     }
-    const left = topRows(expenses.map((t) => ({ label: t.description, amount: Math.abs(Number(t.amount)) })));
+    const left = topRows(expenses.map((t) => ({ label: t.description.trim(), amount: Math.abs(Number(t.amount)) })));
     const rightRows = topRows([...byAccount].map(([label, amount]) => ({ label, amount })));
     const lineH = 9.2;
     ensure(8 + Math.max(left.length, rightRows.length) * lineH);
@@ -344,9 +417,9 @@ export function renderFixedReport(pdf: jsPDF, m: FixedReportModel): void {
         pdf.text(fit(r.label, w - valueW - 4), x, yy);
         if (r.muted) {return;} // soma de várias: uma barra aqui pareceria a maior de todas
         fill(SURFACE);
-        pdf.rect(x, yy + 1.5, w, 2.6, 'F');
+        pdf.roundedRect(x, yy + 1.5, w, 2.6, 0.8, 0.8, 'F');
         fill(EXPENSE);
-        pdf.rect(x, yy + 1.5, Math.max((r.amount / max) * w, 0.6), 2.6, 'F');
+        pdf.roundedRect(x, yy + 1.5, Math.max((r.amount / max) * w, 1.6), 2.6, 0.8, 0.8, 'F');
       });
     };
     column('Maiores despesas', left, MX);

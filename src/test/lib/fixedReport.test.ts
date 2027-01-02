@@ -105,6 +105,42 @@ describe('relatório do Planejamento', () => {
     expect(noIncome.all).not.toContain('Quanto das receitas já está comprometido');
   });
 
+  it('receita prevista: avisa quanto sobra ou falta sem ela', () => {
+    const withForecast = (certain: number, forecast: number) => draw({ ...base, items: [
+      item({ amount: -1000 }), item({ amount: certain, type: 'income' }), item({ amount: forecast, type: 'income', is_provision: true }),
+    ] }).all.find((t) => t.startsWith('As receitas incluem'));
+    expect(withForecast(700, 500)).toBe('As receitas incluem R$ 500,00 previstos. Sem esse valor, faltariam R$ 300,00 por mês.');
+    expect(withForecast(1200, 500)).toBe('As receitas incluem R$ 500,00 previstos. Sem esse valor, sobrariam R$ 200,00 por mês.');
+    expect(withForecast(1000, 500)).toBe('As receitas incluem R$ 500,00 previstos. Sem esse valor, não sobraria nada por mês.');
+    expect(draw(base).all.some((t) => t.startsWith('As receitas incluem'))).toBe(false); // só a despesa é prevista
+  });
+
+  it('valores sem espaço fixo, que o jsPDF mede errado e desalinha', () => {
+    expect(draw(base).all.filter((t) => t.includes('\u00a0'))).toEqual([]);
+  });
+
+  it('gráfico do mês: numera todos os dias, escreve os valores e o ponto mais baixo, sem sobrepor', () => {
+    const { texts, all } = draw({ ...base, items: [
+      item({ amount: -1000, date: '2026-12-26' }), item({ amount: -1118, date: '2026-12-27' }), item({ amount: 4311, type: 'income', date: '2026-12-28' }),
+    ] });
+    for (const v of ['1.000', '1.118', '4.311']) {expect(all).toContain(v);}
+    expect(all).toContain('Dia 27: -R$ 2.118,00');
+    expect(all).toContain('Fim do mês: R$ 2.193,00');
+    expect(all.filter((t) => t === '17')).toHaveLength(2); // um eixo em cada quadro
+    const [a, b] = ['1.000', '1.118'].map((v) => texts.find((t) => t.text === v));
+    expect(Math.abs((a?.y ?? 0) - (b?.y ?? 0))).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it('despesas acima das receitas, com filtro e aviso: gráfico e destaques cabem na capa', () => {
+    const items = [
+      ...Array.from({ length: 8 }, (_, i) => item({ amount: -1000, date: `2026-12-1${i}` })),
+      item({ amount: 3000, type: 'income', is_provision: true, date: '2026-12-28' }),
+    ];
+    const { texts } = draw({ ...base, items, filters: ['Conta: Inter'] });
+    expect(texts.find((t) => t.text === 'As 5 maiores despesas')?.page).toBe(1);
+    expect(texts.find((t) => t.text === 'O traço marca onde as receitas acabam.')?.page).toBe(1);
+  });
+
   it('maiores: o resto vira "Demais" e a soma fecha', () => {
     const rows = topRows(Array.from({ length: 15 }, (_, i) => ({ label: `L${i}`, amount: i + 1 })));
     expect(rows).toHaveLength(10);
