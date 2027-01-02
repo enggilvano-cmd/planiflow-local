@@ -65,6 +65,9 @@ describe('categoria e transferências', () => {
     expect(isExcludedFromIncomeExpense(tx({ type: 'expense', linked_transaction_id: 'l' }))).toBe(true);
     expect(isExcludedFromIncomeExpense(tx({ to_account_id: 'b' }))).toBe(true);
     expect(isExcludedFromIncomeExpense(tx({ type: 'income' }))).toBe(false);
+    // previsto ultrapassado (sinal invertido) vale zero; o que ainda resta conta
+    expect(isExcludedFromIncomeExpense(tx({ type: 'income', amount: -24, is_provision: true }))).toBe(true);
+    expect(isExcludedFromIncomeExpense(tx({ type: 'income', amount: 476, is_provision: true }))).toBe(false);
   });
 });
 
